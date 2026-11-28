@@ -1637,6 +1637,7 @@ uniform float u_lipAer;     // aerated lip/curl whitening on the fold geometry; 
 uniform float u_fidelityLook; // 0 current, 1 foam material, 2 + lifecycle/face/lip (#look=)
 uniform float u_pathGeo;    // 1 = Beer-Lambert path along the refracted sun and view rays; #path=0 reverts to the steepF stretch
 uniform float u_sheen;      // 1 = wet sand reflects sky and sun; #sheen=0 reverts to Lambert-only sand
+uniform float u_cliff;      // 1 = Santa Cruz Purisima mudstone cliff face; #cliff=0 reverts to flat cliffCol
 uniform float u_fpf;        // 1 = foam noise octaves fade with pixel footprint; #fpf=0 reverts
 uniform float u_churn;      // head churn gain (2026-09-10): the live head boils at ~3 Hz; #churn=0 reverts
 
@@ -1796,23 +1797,65 @@ void main() {
     cover = mix(cover, iceTip, 0.30*tip*mat);
     cover = mix(cover, brushCol, shrub);
     albedo = mix(albedo, cover, terrace);
+    float eL = 3.5;
+    float hxL = bedElevM(worldXZ + vec2(eL, 0.0)) - bedElevM(worldXZ - vec2(eL, 0.0));
+    float hzL = bedElevM(worldXZ + vec2(0.0, eL)) - bedElevM(worldXZ - vec2(0.0, eL));
+    vec3 Nl = normalize(vec3(-hxL, 2.0*eL, -hzL));
+    float steepL = 1.0 - clamp(Nl.y, 0.0, 1.0);
+    // Santa Cruz Purisima mudstone cliff face (backported from mavericks/src/lane-cliff.js;
+    // #cliff=0 reverts). Only affects steep bluff walls between the beach toe and the brow,
+    // leaving sandy beaches and the measured Pleasure Point terrace vegetation untouched.
+    float cliffFace = smoothstep(0.035, 0.16, steepL) * smoothstep(0.9, 2.2, above) * (1.0 - terrace) * u_cliff;
+    float cliffWet = 0.0;
+    if (cliffFace > 0.001) {
+      float along = worldXZ.x * 0.83 + worldXZ.y * 0.56;
+      float nBroad = vnoise2(vec2(along * 0.035, above * 0.11)) * 0.65
+                   + vnoise2(vec2(along * 0.073, above * 0.23)) * 0.35;
+      float nFine = vnoise2(vec2(along * 0.7, above * 2.6));
+      float tFace = clamp((above - 0.3) / max(brow - 0.3, 1.5), 0.0, 1.0);
+      // Weathered horizontal mudstone bedding with fwidth anti-aliasing so thin
+      // seams fade smoothly instead of resolving into dotted lines from cliff/drone.
+      float bedY = (above + (nBroad - 0.5) * 0.92 + along * 0.010) * 1.8;
+      float layer = floor(bedY);
+      float bedTone = vnoise2(vec2(layer * 0.56, along * 0.044));
+      float seamDist = min(fract(bedY), 1.0 - fract(bedY));
+      float bedPixel = fwidth(bedY);
+      float seam = (1.0 - smoothstep(0.025, 0.10 + min(0.10, bedPixel), seamDist))
+                 * (1.0 - smoothstep(0.09, 0.48, bedPixel));
+      float exposed = vnoise2(vec2(along * 0.17, layer * 0.37));
+      vec3 midRock  = vec3(0.42, 0.39, 0.33);  // olive-grey-brown lower/mid Purisima mudstone
+      vec3 buffRock = vec3(0.66, 0.60, 0.49);  // pale cream-tan upper band
+      vec3 soilLip  = vec3(0.30, 0.26, 0.21);  // thin dark soil lip under the brow
+      vec3 footRock = vec3(0.20, 0.19, 0.18);  // wet brown-black rock at the waterline
+      vec3 rock = mix(midRock, buffRock, smoothstep(0.35, 0.65, tFace + (nBroad - 0.5) * 0.27));
+      rock *= (0.85 + 0.29 * bedTone) * (1.0 - 0.36 * seam * exposed) * (0.84 + 0.24 * nFine + 0.12 * nBroad);
+      // Vertical joints and run-off stains.
+      rock *= 1.0 - 0.26 * smoothstep(0.76, 0.95, vnoise2(vec2(along * 0.42, above * 0.06)));
+      // Soil lip and patchy iceplant drape hanging over the brow.
+      rock = mix(rock, soilLip, 0.85 * smoothstep(brow - 1.1 - 0.5 * nFine, brow - 0.25, above));
+      float hang = 0.4 + 1.5 * vnoise2(vec2(along * 0.22, 5.0));
+      float patchy = smoothstep(0.38, 0.55, vnoise2(vec2(along * 0.11, 9.0)));
+      rock = mix(rock, iceCol * (0.82 + 0.36 * nFine), patchy * smoothstep(brow - hang, brow - hang + 0.5, above));
+      // Wet dark foot at the bottom 1.5-2.5 m.
+      cliffWet = 1.0 - smoothstep(0.9 + nBroad * 0.9, 2.2 + nBroad * 1.2, above);
+      rock = mix(rock, footRock + rock * 0.16, cliffWet);
+      albedo = mix(albedo, rock, cliffFace);
+      // Tighter FD normal on the bluff wall so the rim and strata catch crisp light.
+      float eC = 1.4;
+      float hxC = bedElevM(worldXZ + vec2(eC, 0.0)) - bedElevM(worldXZ - vec2(eC, 0.0));
+      float hzC = bedElevM(worldXZ + vec2(0.0, eC)) - bedElevM(worldXZ - vec2(0.0, eC));
+      vec3 Nc = normalize(vec3(-hxC, 2.0*eC, -hzC));
+      Nl = normalize(mix(Nl, Nc, 0.55 * cliffFace));
+    }
     // roughen with the same noise field the water uses, so the two surfaces
     // read as one scene rather than two asset libraries. The third, sub-metre
     // octave is the blocky-sand fix: the two coarse octaves alone left the
     // 7 m DEM posts reading as evenly-shaded squares from the drone.
     float grain = vnoise2(worldXZ*1.7)*0.42 + vnoise2(worldXZ*0.42)*0.33 + vnoise2(worldXZ*6.1)*0.25;
-    albedo *= 0.86 + 0.28*grain;
-    // second half of the blocky-sand fix: the mesh normal (vNormal) is a
-    // grid-cell FD over the bilinear bed, whose slope is piecewise-constant
-    // per 7 m post — Lambert shading drew every post as a facet. FD the bed
-    // field per fragment at half a post instead (BED_FRAG's trick, wider e),
-    // so shading crosses post edges smoothly.
-    float eL = 3.5;
-    float hxL = bedElevM(worldXZ + vec2(eL, 0.0)) - bedElevM(worldXZ - vec2(eL, 0.0));
-    float hzL = bedElevM(worldXZ + vec2(0.0, eL)) - bedElevM(worldXZ - vec2(0.0, eL));
-    vec3 Nl = normalize(vec3(-hxL, 2.0*eL, -hzL));
+    albedo *= mix(0.86 + 0.28*grain, 0.94 + 0.12*grain, cliffFace);
     float lamL = 0.42 + 0.58*clamp(dot(Nl, sunDir), 0.0, 1.0);
     landCol = albedo * lamL;
+    wetness = max(wetness, cliffWet * cliffFace);
     // WET SHEEN (2026-09-10, #sheen=0 reverts). Wetness so far only darkened
     // the albedo. What makes a beach read wet in a photograph is that the
     // saturated sand and the draining swash film REFLECT: a water-filled

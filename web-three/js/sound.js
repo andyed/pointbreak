@@ -24,12 +24,39 @@ const VOICE_COUNT = 4;
 const BUFFER_SECONDS = 6;      // long enough that the loop is not audible
 const TIME_CONST = 0.1;        // parameter smoothing; avoids zipper noise
 
+// Backported from mavericks/src/audio.js:
+// Cancels the main limiter's automatic makeup gain (measured offline, -2 dB).
+export const LIMITER_TRIM = 0.79;
+// Same for the safety limiter where main + deep buses meet (measured offline, -0.7 dB).
+export const SAFETY_TRIM = 0.92;
+// Sub-60 Hz deep bus: parallel to the main limiter so energy a phone/laptop
+// speaker can't play never pumps or turns down the main surf mix, while
+// full-range speakers and subs feel the weight of breaking sets.
+export const DEEP = Object.freeze({
+  floorHz: 24,
+  topHz: 55,
+  ceilingDb: -10,
+  trim: 0.75,
+});
+
+// r: aggregate breaking roar 0..1 from nearby crests. Underwater adds rumble.
+export function deepLevel(r, under) {
+  if (under) return 1.8;
+  const k = Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
+  return 0.15 + 1.45 * k;
+}
+
 let audioCtx = null;
 let voices = [];
 let masterGain = null;
+let deepBus = null;
+let deepGain = null;
 let limiter = null;
+let safetyLimiter = null;
 let built = false;
 let enabled = false;
+let away = false;
+let visibilityWired = false;
 
 function buildBrownNoise(ctx) {
   // Brown noise: integrated white, which is the spectral slope of distant surf.
@@ -51,25 +78,90 @@ function buildBrownNoise(ctx) {
   return buf;
 }
 
+function targetMasterLevel() {
+  return enabled && !away ? 0.5 : 0.0;
+}
+
+function applyMasterLevel(tau = 0.08) {
+  if (!built || !audioCtx) return;
+  const lvl = targetMasterLevel();
+  const now = audioCtx.currentTime;
+  masterGain.gain.setTargetAtTime(lvl, now, tau);
+  if (deepBus) deepBus.gain.setTargetAtTime(lvl, now, tau);
+}
+
+function wireVisibility() {
+  if (visibilityWired || typeof document === 'undefined' || !document.addEventListener) return;
+  visibilityWired = true;
+  away = Boolean(document.hidden);
+  document.addEventListener('visibilitychange', () => {
+    away = Boolean(document.hidden);
+    applyMasterLevel(0.05);
+  });
+}
+
 function build() {
   if (built) return true;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
   audioCtx = new AC();
+  wireVisibility();
 
-  // Limiter before the destination: four voices can each approach unity, and
-  // their sum would otherwise clip on a loud set.
+  // Safety limiter where main + deep buses meet, trimmed for Chrome's auto makeup gain.
+  safetyLimiter = audioCtx.createDynamicsCompressor();
+  safetyLimiter.threshold.value = -1;
+  safetyLimiter.knee.value = 0;
+  safetyLimiter.ratio.value = 20;
+  safetyLimiter.attack.value = 0.001;
+  safetyLimiter.release.value = 0.1;
+  const safetyTrim = audioCtx.createGain();
+  safetyTrim.gain.value = SAFETY_TRIM;
+  safetyLimiter.connect(safetyTrim);
+  safetyTrim.connect(audioCtx.destination);
+
+  // Main mix bus: gentle low shelf (+5 dB under 140 Hz) + fast limiter + makeup trim.
+  const lowShelf = audioCtx.createBiquadFilter();
+  lowShelf.type = 'lowshelf';
+  lowShelf.frequency.value = 140;
+  lowShelf.gain.value = 5;
+
   limiter = audioCtx.createDynamicsCompressor();
-  limiter.threshold.value = -6;
-  limiter.knee.value = 6;
-  limiter.ratio.value = 12;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.25;
+  limiter.threshold.value = -4;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.15;
+
+  const limiterTrim = audioCtx.createGain();
+  limiterTrim.gain.value = LIMITER_TRIM;
 
   masterGain = audioCtx.createGain();
   masterGain.gain.value = 0;            // faded in only when enabled
-  masterGain.connect(limiter);
-  limiter.connect(audioCtx.destination);
+  masterGain.connect(lowShelf);
+  lowShelf.connect(limiter);
+  limiter.connect(limiterTrim);
+  limiterTrim.connect(safetyLimiter);
+
+  // Parallel sub-60 Hz deep bus (mavericks/src/audio.js): joins after the main
+  // limiter so infrasonic/sub energy never pumps the main surf voices.
+  deepBus = audioCtx.createGain();
+  deepBus.gain.value = 0;
+  const deepHp = audioCtx.createBiquadFilter();
+  deepHp.type = 'highpass';
+  deepHp.frequency.value = DEEP.floorHz;
+  deepHp.Q.value = 0.7;
+  const deepComp = audioCtx.createDynamicsCompressor();
+  deepComp.threshold.value = DEEP.ceilingDb;
+  deepComp.knee.value = 6;
+  deepComp.ratio.value = 12;
+  deepComp.attack.value = 0.01;
+  deepComp.release.value = 0.3;
+  const deepTrim = audioCtx.createGain();
+  deepTrim.gain.value = DEEP.trim;
+  deepBus.connect(deepHp);
+  deepHp.connect(deepComp);
+  deepComp.connect(deepTrim);
+  deepTrim.connect(safetyLimiter);
 
   const noise = buildBrownNoise(audioCtx);
   for (let i = 0; i < VOICE_COUNT; i++) {
@@ -96,6 +188,27 @@ function build() {
     source.start(0, Math.random() * BUFFER_SECONDS);
     voices.push({ source, filter, gain, panner });
   }
+
+  // Deep-layer voice: decorrelated brown noise, 24 dB/oct lowpass at 55 Hz.
+  const deepSource = audioCtx.createBufferSource();
+  deepSource.buffer = noise;
+  deepSource.loop = true;
+  const deepLp1 = audioCtx.createBiquadFilter();
+  deepLp1.type = 'lowpass';
+  deepLp1.frequency.value = DEEP.topHz;
+  deepLp1.Q.value = 0.7;
+  const deepLp2 = audioCtx.createBiquadFilter();
+  deepLp2.type = 'lowpass';
+  deepLp2.frequency.value = DEEP.topHz;
+  deepLp2.Q.value = 0.7;
+  deepGain = audioCtx.createGain();
+  deepGain.gain.value = 0;
+  deepSource.connect(deepLp1);
+  deepLp1.connect(deepLp2);
+  deepLp2.connect(deepGain);
+  deepGain.connect(deepBus);
+  deepSource.start(0, Math.random() * BUFFER_SECONDS);
+
   built = true;
   return true;
 }
@@ -109,7 +222,7 @@ export function setAudioEnabled(on) {
   enabled = Boolean(on) && built;
   if (!built) return false;
   if (enabled && audioCtx.state === 'suspended') audioCtx.resume();
-  masterGain.gain.setTargetAtTime(enabled ? 0.5 : 0.0, audioCtx.currentTime, 0.08);
+  applyMasterLevel(0.08);
   return enabled;
 }
 
@@ -180,6 +293,7 @@ export function updateAudio(camera, t, P, camUnder = false, rightStage = null) {
     return null;
   };
 
+  let roarSum = 0;
   for (let i = 0; i < VOICE_COUNT; i++) {
     const n = nCam - 1 + i;
     const v = voices[i];
@@ -228,6 +342,7 @@ export function updateAudio(camera, t, P, camUnder = false, rightStage = null) {
     // 0.7 m volume. Calibrated to 1.0 at the 1.5 m model-card day.
     const sizeAmp = 0.45 + 0.55 * Math.min(P.H0 / 1.5, 2.0);
     let gain = (brk * 0.85 + 0.02) * env * distAtten * sizeAmp / VOICE_COUNT;
+    roarSum += brk * env * distAtten * sizeAmp;
     let freq = 120 + brk * 1800;
     if (P.xi > 0.5) freq *= 0.6;          // plunging: heavier, lower crash
     if (camUnder) { freq = Math.min(freq, 300); gain *= 0.5; }
@@ -243,5 +358,10 @@ export function updateAudio(camera, t, P, camUnder = false, rightStage = null) {
       const pan = Math.max(-1, Math.min(1, lateral / 50)) * distAtten;
       v.panner.pan.setTargetAtTime(pan, audioCtx.currentTime, TIME_CONST);
     }
+  }
+  if (deepGain) {
+    const roar = Math.min(1, roarSum / Math.max(1, VOICE_COUNT * 0.5));
+    const dl = deepLevel(roar, camUnder) * (P.xi > 0.5 ? 1.15 : 1.0);
+    deepGain.gain.setTargetAtTime(dl, audioCtx.currentTime, TIME_CONST);
   }
 }
