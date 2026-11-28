@@ -422,6 +422,7 @@ const uniforms = {
   u_pathGeo:    { value: 1 },   // Beer-Lambert path along refracted sun/view rays; #path=0 reverts (2026-09-10)
   u_sheen:      { value: 1 },   // wet sand reflects sky and sun; #sheen=0 reverts (2026-09-10)
   u_cliff:      { value: 1 },   // Santa Cruz Purisima mudstone cliff face; #cliff=0 reverts (mavericks backport)
+  u_froth:      { value: 1 },   // lumpy foam normal/crevices, matte broken-water spec kill, foam AA, face streaks; #froth=0 reverts
   u_fpf:        { value: 1 },   // foam noise octaves fade with pixel footprint; #fpf=0 reverts (2026-09-10)
   u_churn:      { value: 1 },   // head churn (live head boils at ~3 Hz); #churn=0 reverts (2026-09-10)
   // Lip overturn (shaders.js choppyPos). Promoted with lip/curtain/onset after
@@ -2907,6 +2908,7 @@ function applyHashParams() {
   if (h.get('path') === '0')  uniforms.u_pathGeo.value = 0;
   if (h.get('sheen') === '0') uniforms.u_sheen.value = 0;
   if (h.get('cliff') === '0') uniforms.u_cliff.value = 0;
+  if (h.get('froth') === '0') uniforms.u_froth.value = 0;
   if (h.get('fpf') === '0')   uniforms.u_fpf.value = 0;
   if (h.has('churn')) { const g = Number.parseFloat(h.get('churn')); if (Number.isFinite(g) && g >= 0 && g <= 3) uniforms.u_churn.value = g; }
   if (h.get('fft') === '0')   uniforms.u_fft.value = 0;

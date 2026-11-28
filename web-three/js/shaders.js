@@ -1638,6 +1638,7 @@ uniform float u_fidelityLook; // 0 current, 1 foam material, 2 + lifecycle/face/
 uniform float u_pathGeo;    // 1 = Beer-Lambert path along the refracted sun and view rays; #path=0 reverts to the steepF stretch
 uniform float u_sheen;      // 1 = wet sand reflects sky and sun; #sheen=0 reverts to Lambert-only sand
 uniform float u_cliff;      // 1 = Santa Cruz Purisima mudstone cliff face; #cliff=0 reverts to flat cliffCol
+uniform float u_froth;      // 1 = lumpy foam normal/crevices, matte broken-water spec kill, foam AA, face streaks; #froth=0 reverts
 uniform float u_fpf;        // 1 = foam noise octaves fade with pixel footprint; #fpf=0 reverts
 uniform float u_churn;      // head churn gain (2026-09-10): the live head boils at ~3 Hz; #churn=0 reverts
 
@@ -2347,6 +2348,45 @@ void main() {
   fg *= (1.0 - smoothstep(0.10, 0.38, footprintM(worldXZ))) * (1.0 - boreM);
 #endif
   vec3 Nf = normalize(vec3(N.x - fg.x, N.y, N.z - fg.y));
+  // Lumpy dual-plane foam normal, crevice shading, and sub-pixel foam AA
+  // (backported from mavericks/src/water.js uFoamFroth + uFoamAA; #froth=0 reverts).
+  // Derivatives are taken here in uniform control flow.
+  float frothMpp = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
+  float foamEdgeW = fwidth(foamM);
+  float frothCrevice = 1.0;
+  if (u_froth > 0.0 && foamM > 0.01) {
+    // Two scales of lumpy froth so both close-up POV/cover (~0.5 m bubbles) and
+    // Pleasure Point's cliff/free cameras (~2 m whitewater billows) read as matte,
+    // volumetric foam with darker crevices instead of a flat white plane.
+    vec2 pv = vWorldPos.xy * 1.9 + vec2(0.0, t * 0.15);
+    vec2 ph = vWorldPos.xz * 1.9 + vec2(0.0, t * 0.15);
+    float hv0 = vnoise2(pv) * 0.65 + vnoise2(pv * 2.07 + 19.3) * 0.35;
+    float hvx = vnoise2(pv + vec2(0.08, 0.0)) * 0.65 + vnoise2((pv + vec2(0.08, 0.0)) * 2.07 + 19.3) * 0.35;
+    float hvy = vnoise2(pv + vec2(0.0, 0.08)) * 0.65 + vnoise2((pv + vec2(0.0, 0.08)) * 2.07 + 19.3) * 0.35;
+    float hh0 = vnoise2(ph) * 0.65 + vnoise2(ph * 2.07 + 19.3) * 0.35;
+    float hhx = vnoise2(ph + vec2(0.08, 0.0)) * 0.65 + vnoise2((ph + vec2(0.08, 0.0)) * 2.07 + 19.3) * 0.35;
+    float hhz = vnoise2(ph + vec2(0.0, 0.08)) * 0.65 + vnoise2((ph + vec2(0.0, 0.08)) * 2.07 + 19.3) * 0.35;
+    float wv = smoothstep(0.35, 0.80, 1.0 - abs(Ng.y));
+    float h0 = mix(hh0, hv0, wv);
+    vec3 fGrad = mix(vec3(hh0 - hhx, 0.0, hh0 - hhz), vec3(hv0 - hvx, hv0 - hvy, 0.0), wv);
+    fGrad -= Ng * dot(fGrad, Ng);
+    float fkFine = u_froth * (1.0 - smoothstep(0.04, 0.16, frothMpp)) * (1.0 - 0.55 * ageK);
+    // Cliff-scale billow lumps (~1.8 m), faded past 0.65 m/px (drone).
+    vec2 pc = sourceXZ * 0.55 + vec2(0.0, -t * 0.12);
+    float hc0 = vnoise2(pc) * 0.65 + vnoise2(pc * 2.03 + 7.4) * 0.35;
+    float hcx = vnoise2(pc + vec2(0.12, 0.0)) * 0.65 + vnoise2((pc + vec2(0.12, 0.0)) * 2.03 + 7.4) * 0.35;
+    float hcz = vnoise2(pc + vec2(0.0, 0.12)) * 0.65 + vnoise2((pc + vec2(0.0, 0.12)) * 2.03 + 7.4) * 0.35;
+    vec3 cGrad = vec3(hc0 - hcx, 0.0, hc0 - hcz);
+    cGrad -= Ng * dot(cGrad, Ng);
+    float fkCliff = u_froth * (1.0 - smoothstep(0.18, 0.65, frothMpp)) * (1.0 - 0.65 * ageK);
+    Nf = normalize(Nf + fkFine * 0.75 * fGrad / 0.08 * 0.12 + fkCliff * 0.85 * cGrad / 0.12 * 0.14);
+    float fineCrev  = 1.0 - fkFine  * 0.24 * (1.0 - smoothstep(0.30, 0.62, h0));
+    float cliffCrev = 1.0 - fkCliff * 0.20 * (1.0 - smoothstep(0.28, 0.60, hc0));
+    frothCrevice = fineCrev * cliffCrev;
+  }
+  // Footprint-aware foam edge AA: dim sub-pixel lace edges instead of letting
+  // thin foam lines break into sparkling single-pixel dots at cliff/drone range.
+  foamM *= 1.0 - 0.28 * u_froth * smoothstep(0.14, 0.55, foamEdgeW) * (1.0 - smoothstep(0.45, 0.85, foamM));
 
   // base albedo: web/'s NorCal palette (slate blue -> shelf -> murky inner).
   // TONAL SEPARATION (critique, 2026-08-11): at screensaver distance the frame
@@ -2453,7 +2493,18 @@ void main() {
   // Foam kills fresnel and glitter locally — bubbles scatter, they don't reflect.
   float cosV = max(dot(Ng, V), 0.0);
   float fres = 0.02 + 0.98*pow(1.0 - cosV, 5.0);
+  // Drawn-water streaks on steep unbroken faces (backported from mavericks/src/water.js uFaceStreaks).
+  float drawnFace = steepF * (1.0 - foamM) * detailVis * u_froth;
+  if (drawnFace > 0.01) {
+    float st = vnoise2(vec2(sourceXZ.x * 0.7, sourceXZ.y * 0.18 - t * 0.15)) * 0.65
+             + vnoise2(vec2(sourceXZ.x * 2.1 + 3.7, sourceXZ.y * 0.42 - t * 0.25)) * 0.35;
+    st = smoothstep(0.32, 0.68, st);
+    base *= 1.0 + drawnFace * (st - 0.5) * 0.55;
+    fres *= 1.0 + drawnFace * (st - 0.5) * 0.40;
+  }
   float specKill = 1.0 - 0.95*foamM;
+  // Dense fresh whitewater is matte: kill remaining specular glitter bleeding through foam.
+  specKill *= 1.0 - smoothstep(0.25, 0.75, foamM) * (1.0 - 0.5 * ageK) * u_froth;
 #ifdef BREAKING_BODY
   specKill *= 1.0 - smoothstep(0.12, 0.72, boreM);
 #endif
@@ -2546,7 +2597,8 @@ void main() {
   // from 0.93 as part of the value-range stretch); with age it grades to a
   // thin blue-grey film that lets the darkened water body read through — the
   // bright->filmy gradient the aftermath was missing.
-  vec3 foamCol = vec3(0.97, 0.98, 0.99) * (0.82 + 0.18*ftex) * (0.86 + 0.14*lamF);
+  vec3 foamCol = vec3(0.97, 0.98, 0.99) * (0.82 + 0.18*ftex) * (0.86 + 0.14*lamF) * frothCrevice;
+  foamCol *= mix(1.0, 0.88 + 0.22 * vnoise2(vWorldPos.xz * 0.21 + vec2(vWorldPos.y * 0.17, -t * 0.2)), u_froth * (1.0 - 0.5 * ageK));
   foamCol *= mix(1.0, 0.68 + 0.46*churn, churnZone);   // head churn: interior boils
   // plate breaker (ice-floe critique, second half): exactly where the mask
   // saturates, deepen the clump-texture modulation so a dense sheet still

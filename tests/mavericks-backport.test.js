@@ -23,6 +23,15 @@ test('cliff shader backport is wired, anti-aliased with fwidth, and reversible v
   assert.match(MAIN, /if \(h\.get\('cliff'\) === '0'\) uniforms\.u_cliff\.value = 0;/);
 });
 
+test('foam froth, AA, and face streaks backport is wired and reversible via #froth=0', () => {
+  assert.match(SHADERS, /uniform float u_froth;/);
+  assert.match(SHADERS, /float frothCrevice = 1\.0;/);
+  assert.match(SHADERS, /float foamEdgeW = fwidth\(foamM\);/);
+  assert.match(SHADERS, /float drawnFace = steepF \* \(1\.0 - foamM\) \* detailVis \* u_froth;/);
+  assert.match(MAIN, /u_froth:\s*\{\s*value:\s*1\s*\}/);
+  assert.match(MAIN, /if \(h\.get\('froth'\) === '0'\) uniforms\.u_froth\.value = 0;/);
+});
+
 test('audio deep-bus constants and limiter trims match mavericks calibration', () => {
   assert.equal(LIMITER_TRIM, 0.79);
   assert.equal(SAFETY_TRIM, 0.92);
