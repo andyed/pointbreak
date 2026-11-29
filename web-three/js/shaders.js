@@ -22,6 +22,7 @@
 import { MODEL_GLSL } from '../../shared/model-glsl.js';
 import { BREAKER_PROFILE_GLSL } from '../../shared/breaker-profile-glsl.js';
 import { WHITEWATER_MATERIAL_GLSL } from './whitewater-material.js';
+import { GERSTNER_SEA_GLSL } from './gerstner-sea.js';
 
 // Varyings the spec names: world pos, displaced normal, foam, pocket, crest,
 // brk — plus the boil slick (recomputed in the vertex stage; ocean() keeps it
@@ -1499,9 +1500,11 @@ vec3 breakerSurfaceContactAt(float x, float t, vec3 tip, vec4 frame,
 `;
 
 export const GRID_VERT = `
+uniform float u_sea;
 ${SURFACE_PRELUDE}
 ${VARYINGS}
 ${SURFACE_GLSL}
+${GERSTNER_SEA_GLSL}
 
 #ifdef BREAKING_BODY
 // Allocate the existing grid samples to crests. This changes only WHERE the
@@ -1597,6 +1600,22 @@ void main() {
   // some real relief. The fragment slope carries the full field regardless.
   float bump = mix(detailH(P.xz, u_time), fftHeight(P.xz) * 2.0, u_fft);
   P.y += bump * vAmp * fade * (1.0 - land);  // sand doesn't ripple
+  // 10-component directional Gerstner sea (backported from mavericks/src/water.js
+  // commit e428339; #sea=0 reverts). Adds multi-directional cross-swell diamond
+  // interference and sharp trochoidal crests over the open ocean while fading
+  // cleanly out of the shallow swash, dry land, dense whitewater, boil and kelp.
+  if (u_sea > 0.0 && land < 0.5) {
+    float seaDepth = mix(1.0, smoothstep(0.6, 3.0, waterDepthM(xz)), u_depthMix);
+    float seaW = u_sea * fade * (1.0 - land) * seaDepth
+               * (1.0 - 0.85 * clamp(foam, 0.0, 1.0)) * (1.0 - 0.9 * boil) * (1.0 - 0.45 * kelp)
+               * (0.45 + 0.55 * clamp(u_H0 / 1.5, 0.2, 1.8));
+    if (seaW > 1e-4) {
+      vec3 seaG = gerstnerSeaGradY(P.xz, u_time);
+      float seaGain = seaW * VIS;
+      P.y += seaG.z * seaGain;
+      N = normalize(vec3(N.x - seaG.x * seaGain, N.y, N.z - seaG.y * seaGain));
+    }
+  }
 
   vWorldPos = P;
   vSourceXZ = xz;
