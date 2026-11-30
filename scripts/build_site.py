@@ -66,6 +66,9 @@ ITEMS = [
     ('data/model/pp_geo_profiles.js',  'sim/data/model/pp_geo_profiles.js'),
     ('data/model/pp_depth_patches.js', 'sim/data/model/pp_depth_patches.js'),
     ('data/model/pp_reef_fit.json',    'sim/data/model/pp_reef_fit.json'),   # bed.js JSON import (2026-09-24 refit)
+    ('data/osm/pp_buildings.json',     'sim/data/osm/pp_buildings.json'),    # buildings.js coastal houses
+    ('data/osm/pp_paths.json',         'sim/data/osm/pp_paths.json'),        # paths.js OSM roads/paths/stairs
+    ('data/osm/pp_trees.json',         'sim/data/osm/pp_trees.json'),        # trees.js NAIP cliffside cypresses
     ('data/climatology/pp_monthly_ocean.js',
      'sim/data/climatology/pp_monthly_ocean.js'),
 ]
