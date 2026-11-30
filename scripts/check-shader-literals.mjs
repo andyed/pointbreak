@@ -16,7 +16,8 @@ const RESERVED = new Set(['flat', 'smooth', 'noperspective', 'sample', 'patch',
 const files = ['shared/model-glsl.js', 'shared/breaker-profile-glsl.js',
                'web-three/js/shaders.js', 'web-three/js/whitewater-material.js',
                'web-three/js/tube.js', 'web-three/js/breaking-foam-volume.js',
-               'web-three/js/breaking-foam-material.js'];
+               'web-three/js/breaking-foam-material.js', 'web-three/js/buildings.js',
+               'web-three/js/paths.js', 'web-three/js/trees.js'];
 let bad = 0;
 for (const f of files) {
   const lines = readFileSync(f, 'utf8').split('\n');

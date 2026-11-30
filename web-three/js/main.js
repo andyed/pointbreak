@@ -19,13 +19,16 @@ import { TUBE_VERT, TUBE_FRAG, TUBE_SEG_X, TUBE_SEG_U, TUBE_SPAN_M } from './tub
 import { makeSurferMesh, updateSurfer } from './surfer.js';
 import { makeSurfaceQuery } from './surface-query.js';
 import { createBreakingFoamVolume } from './breaking-foam-volume.js';
+import { createBuildingsLayer } from './buildings.js';
+import { createPathsLayer } from './paths.js';
+import { createTreesLayer } from './trees.js';
 import { setAudioEnabled, toggleAudio, isAudioEnabled, updateAudio } from './sound.js';
 import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contourZ, rayPhase,
          rayS, oceanH as oceanHJS, surferState as surferStateJS,
          SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, reefWindow, sectionShift,
-         setVis } from './model-js.js';
+         setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
-import { applyBed, EMPTY_BED, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
+import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
          bakeBreakLine, breakZAt, derivedAlphaDeg, breakGapAt, BREAK_Z_MIN, BREAK_Z_MAX,
          reefFitFor, reefActivationH0, bakeRefraction, REFR_ZC_MIN, REFR_ZC_MAX,
          wavelengthAtStation, psiAt, PEEL_SMOOTH_M, setLocusSmoothing,
@@ -573,6 +576,18 @@ world.add(waterMesh);
 const breakingFoamVolume = BREAKING_BUILD
   ? createBreakingFoamVolume(THREE, uniforms, mat.defines) : null;
 if (breakingFoamVolume) world.add(breakingFoamVolume.mesh);
+const buildingsLayer = createBuildingsLayer(THREE, uniforms, {
+  enabled: readHashParams().get('buildings') !== '0',
+});
+world.add(buildingsLayer.mesh);
+const pathsLayer = createPathsLayer(THREE, uniforms, {
+  enabled: readHashParams().get('paths') !== '0',
+});
+world.add(pathsLayer.mesh);
+const treesLayer = createTreesLayer(THREE, uniforms, {
+  enabled: readHashParams().get('trees') !== '0',
+});
+world.add(treesLayer.mesh);
 
 // ---------- adaptive quality (auto-fallback) ----------
 // Reported 2026-08-12: slow on a mid-end Windows box. We cannot profile that
@@ -2388,6 +2403,24 @@ function frame(now) {
   uniforms.u_stageBounds.value.set(state.stageStart, state.stageEnd);
   uniforms.u_reefWin.value.fromArray(reefWindowKnots(state.stageStart, state.stageEnd));
   applyBed(uniforms, state.geoSpot, state.tide || 0, state.bedShape || 0);
+  buildingsLayer.setSpot(
+    state.geoSpot,
+    state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null,
+    (x, z) => bedElevAt(state.geoSpot, x, z),
+    { grid: BED_GRID, waterLevelM: MSL_ABOVE_NAVD88 },
+  );
+  pathsLayer.setSpot(
+    state.geoSpot,
+    state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null,
+    (x, z) => bedElevAt(state.geoSpot, x, z),
+    { grid: BED_GRID, waterLevelM: MSL_ABOVE_NAVD88 },
+  );
+  treesLayer.setSpot(
+    state.geoSpot,
+    state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null,
+    (x, z) => bedElevAt(state.geoSpot, x, z),
+    { grid: BED_GRID, waterLevelM: MSL_ABOVE_NAVD88 },
+  );
 
   // ---- M6 part 3: bake Psi, the depth-dependent phase field ----
   // Ahead of the M4 block because the rider solve below consumes it: with a
@@ -2706,10 +2739,30 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // would still be the load-time default one. Rebuild it explicitly.
   if (shapeChanged && !(p && PRESETS[p]))
     applyBed(uniforms, state.geoSpot, state.tide || 0, state.bedShape || 0);
+  buildingsLayer.setSpot(
+    state.geoSpot,
+    state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null,
+    (x, z) => bedElevAt(state.geoSpot, x, z),
+    { grid: BED_GRID, waterLevelM: MSL_ABOVE_NAVD88 },
+  );
+  pathsLayer.setSpot(
+    state.geoSpot,
+    state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null,
+    (x, z) => bedElevAt(state.geoSpot, x, z),
+    { grid: BED_GRID, waterLevelM: MSL_ABOVE_NAVD88 },
+  );
+  treesLayer.setSpot(
+    state.geoSpot,
+    state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null,
+    (x, z) => bedElevAt(state.geoSpot, x, z),
+    { grid: BED_GRID, waterLevelM: MSL_ABOVE_NAVD88 },
+  );
   // Conditions day rides on top of the preset (ocean over reef). Handled
   // before #tide= so an explicit tide in the hash still wins over the day's.
   const dayKey = h.get('day');
   if (dayKey === 'live') {
+    activeDayKey = 'live';
+    liveSpotKey = state.preset || liveSpotKey;
     // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
     // Async by nature; applies when it lands. Offline it falls back to the
     // localStorage cache, and with no cache it quietly keeps the preset —
@@ -2911,6 +2964,12 @@ function applyHashParams() {
   if (h.get('cliff') === '0') uniforms.u_cliff.value = 0;
   if (h.get('froth') === '0') uniforms.u_froth.value = 0;
   if (h.get('sea') === '0')   uniforms.u_sea.value = 0;
+  if (h.get('buildings') === '0') buildingsLayer.setEnabled(false);
+  else if (h.get('buildings') === '1') buildingsLayer.setEnabled(true);
+  if (h.get('paths') === '0') pathsLayer.setEnabled(false);
+  else if (h.get('paths') === '1') pathsLayer.setEnabled(true);
+  if (h.get('trees') === '0') treesLayer.setEnabled(false);
+  else if (h.get('trees') === '1') treesLayer.setEnabled(true);
   if (h.get('fpf') === '0')   uniforms.u_fpf.value = 0;
   if (h.has('churn')) { const g = Number.parseFloat(h.get('churn')); if (Number.isFinite(g) && g >= 0 && g <= 3) uniforms.u_churn.value = g; }
   if (h.get('fft') === '0')   uniforms.u_fft.value = 0;
@@ -3575,6 +3634,12 @@ window.__pointbreak = {
   // Exposed so a reef-shape sweep can prove it has not bought peel angle by
   // breaking the guarantees that let the wedge into the bed in the first place.
   reefAudit: () => reefAudit(state.geoSpot),
+  buildings: () => buildingsLayer.getStats(),
+  setBuildings: (on) => { buildingsLayer.setEnabled(!!on); },
+  paths: () => pathsLayer.getStats(),
+  setPaths: (on) => { pathsLayer.setEnabled(!!on); },
+  trees: () => treesLayer.getStats(),
+  setTrees: (on) => { treesLayer.setEnabled(!!on); },
   // Stage-median derived alpha — the ACCEPTANCE instrument since 2026-08-13.
   // The x = 0 readout samples the same neighbourhood the reef fit is tuned at
   // (bed.js reefFitFor, xs = [-16, -8, 0, 8, 16]), so it certifies the fit

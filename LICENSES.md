@@ -32,6 +32,10 @@ Data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 | `data/osm/coastline_raw.json` | verbatim Overpass extract |
 | `data/osm/refs_raw.json` | verbatim Overpass extract |
 | `data/osm/pp_geometry.json` | derivative database: OSM geometry reprojected |
+| `data/osm/pp_buildings.json` | public-domain 2015 Santa Cruz County GIS building footprints (`SCCoBldgFoot.shp`, https://purl.stanford.edu/zx559pg1400) projected onto the OSM apex frame (arrangement is ODbL 1.0) |
+| `data/osm/paths_raw.json` | verbatim Overpass highway/footway/steps extract |
+| `data/osm/pp_paths.json` | derivative database: OSM roads, bluff paths, and surf-access stairs reprojected into Pleasure Point ENU metres |
+| `data/osm/pp_trees.json` | public-domain USGS NAIPPlus 4-band NIR tree crown detections projected onto the OSM apex frame (arrangement is ODbL 1.0) |
 | `data/model/pp_geo_profiles.js` | generated from `pp_geometry.json`; encodes OSM node positions and OSM-derived stage frames |
 | `data/model/pp_depth_patches.js` | NCEI elevations (public domain) **resampled onto an OSM-derived frame**, so the arrangement is a derivative database |
 
