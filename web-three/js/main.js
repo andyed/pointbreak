@@ -26,7 +26,7 @@ import { setAudioEnabled, toggleAudio, isAudioEnabled, updateAudio } from './sou
 import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contourZ, rayPhase,
          rayS, oceanH as oceanHJS, surferState as surferStateJS,
          SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, reefWindow, sectionShift,
-         setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
+         setVis } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
 import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
          bakeBreakLine, breakZAt, derivedAlphaDeg, breakGapAt, BREAK_Z_MIN, BREAK_Z_MAX,
@@ -2761,8 +2761,6 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // before #tide= so an explicit tide in the hash still wins over the day's.
   const dayKey = h.get('day');
   if (dayKey === 'live') {
-    activeDayKey = 'live';
-    liveSpotKey = state.preset || liveSpotKey;
     // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
     // Async by nature; applies when it lands. Offline it falls back to the
     // localStorage cache, and with no cache it quietly keeps the preset —
