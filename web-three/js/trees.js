@@ -18,19 +18,26 @@ const WIND_ENU = [Math.sin(WIND_BEARING_RAD), Math.cos(WIND_BEARING_RAD)];
 
 const BARK_RIDGES = [
   [0.443, 0.412, 0.369], // 0x71695e
-  [0.514, 0.478, 0.431], // 0x837a6e
-  [0.376, 0.345, 0.298], // 0x60584c
-  [0.467, 0.431, 0.384], // 0x776e62
+  [0.533, 0.498, 0.451], // 0x887f73
+  [0.365, 0.333, 0.290], // 0x5d554a
+  [0.482, 0.451, 0.404], // 0x7b7367
 ];
-const LIMB = [0.318, 0.286, 0.247];   // 0x51493f
-const SILVER = [0.718, 0.698, 0.651]; // 0xb7b2a6
+const BARK = [0.424, 0.392, 0.353];      // 0x6c645a
+const LIMB = [0.361, 0.329, 0.286];      // 0x5c5449
+const WEATHERED = [0.561, 0.533, 0.486]; // 0x8f887c
+const SILVER = [0.741, 0.722, 0.675];    // 0xbdb8ac
 const TOP = [
-  [0.212, 0.286, 0.173], // 0x36492c
-  [0.184, 0.263, 0.153], // 0x2f4327
-  [0.231, 0.310, 0.188], // 0x3b4f30
+  [0.208, 0.278, 0.165], // 0x35472a
+  [0.176, 0.247, 0.141], // 0x2d3f24
+  [0.231, 0.306, 0.184], // 0x3b4e2f
 ];
-const SIDE = [0.122, 0.180, 0.102];  // 0x1f2e1a
-const UNDER = [0.071, 0.106, 0.059]; // 0x121b0f
+const FRINGE = [
+  [0.161, 0.227, 0.125], // 0x293a20
+  [0.125, 0.184, 0.098], // 0x202f19
+  [0.192, 0.267, 0.153], // 0x314427
+];
+const SIDE = [0.110, 0.165, 0.090];  // 0x1c2a17
+const UNDER = [0.063, 0.094, 0.051]; // 0x10180d
 
 function hash01(n) {
   let x = (Math.floor(n * 131071) | 0) ^ 0x9e3779b9;
@@ -124,83 +131,132 @@ function bole(S, joints, sides, seed) {
   }
 }
 
-function lump(S, c, r, t, rnd, topRgb, W) {
-  const n = 7, spin = rnd() * Math.PI;
+// One wind-torn foliage plate: a thin, flat-bottomed horizontal shelf with deep
+// notches alternating with jagged downwind plumes. The windward rim is sheared
+// back and low; the leeward rim streams out and combs upward into ragged sprays.
+function plate(S, c, r, t, rnd, topRgb, W, spokes = 8) {
+  const spin = rnd() * Math.PI * 2;
   const rim = [], cap = [];
-  for (let i = 0; i < n; i++) {
-    const a = spin + (i / n) * Math.PI * 2;
-    const rr = r * (0.68 + rnd() * 0.58);
+  for (let i = 0; i < spokes; i++) {
+    const a = spin + (i / spokes) * Math.PI * 2;
+    const spike = i % 2 === 0;
+    const rr = r * (spike ? 1.05 + rnd() * 0.45 : 0.42 + rnd() * 0.24);
     const lx = Math.cos(a) * rr, lz = Math.sin(a) * rr;
     const along = lx * W.x + lz * W.z;
-    const s = along > 0 ? 0.38 : 0.08;
-    const rise = along * 0.12;
+    const s = along > 0 ? 0.62 : -0.14;
+    const rise = along * 0.16;
     const px = c[0] + lx + W.x * along * s;
     const pz = c[2] + lz + W.z * along * s;
-    rim.push([px, c[1] + rise - t * (0.05 + rnd() * 0.40), pz]);
+    const jag = spike ? t * (0.05 + rnd() * 0.28) : -t * (0.14 + rnd() * 0.24);
+    rim.push([px, c[1] + rise + jag, pz]);
+    const inset = spike ? 0.54 : 0.68;
     cap.push([
-      c[0] + (px - c[0]) * 0.62,
-      c[1] + rise * 0.62 + t * (0.44 + rnd() * 0.10),
-      c[2] + (pz - c[2]) * 0.62,
+      c[0] + (px - c[0]) * inset,
+      c[1] + rise * 0.58 + t * (spike ? 0.42 + rnd() * 0.22 : 0.28 + rnd() * 0.12),
+      c[2] + (pz - c[2]) * inset,
     ]);
   }
-  const up = [c[0], c[1] + t * 0.5, c[2]];
-  const down = [c[0], c[1] - t * 0.5, c[2]];
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
+  const up = [c[0] + W.x * r * 0.12, c[1] + t * 0.48, c[2] + W.z * r * 0.12];
+  const down = [c[0], c[1] - t * 0.26, c[2]];
+  for (let i = 0; i < spokes; i++) {
+    const j = (i + 1) % spokes;
     S.tri(up, cap[i], cap[j], c, topRgb);
-    S.tri(cap[i], rim[i], rim[j], c, SIDE);
+    S.tri(cap[i], rim[i], rim[j], c, FRINGE[i % FRINGE.length]);
     S.tri(cap[i], rim[j], cap[j], c, SIDE);
     S.tri(down, rim[i], rim[j], c, UNDER);
   }
+}
+
+function limb(S, from, to, ra, rb, bendY, bendLat, W, sides, rgb) {
+  const mid = [
+    (from[0] + to[0]) * 0.5 - W.z * bendLat,
+    (from[1] + to[1]) * 0.5 + bendY,
+    (from[2] + to[2]) * 0.5 + W.x * bendLat,
+  ];
+  const rm = (ra + rb) * 0.52;
+  tube(S, from, mid, ra, rm, sides, rgb);
+  tube(S, mid, to, rm, rb, sides, rgb);
+  return mid;
 }
 
 function addCypress(S, x, y, z, d, seed, W) {
   let k = 0;
   const rnd = () => hash01(seed * 37.7 + (k++) * 1.37 + 3.1);
   const R = d * 0.5;
-  const h = Math.min(16.5, Math.max(6.5, 4.8 + d * 0.48 + rnd() * 2.5));
-  const T = Math.min(7.2, Math.max(3.2, d / 2.6));
-  const base = h - T;
-  const at = (lx, ly, lz) => [x + lx, y + ly, z + lz];
+  const landmark = d >= 12.5 && seed % 5 === 0;
+  const h = landmark
+    ? Math.min(19.5, 14.5 + d * 0.22 + rnd() * 1.8)
+    : Math.min(16.5, Math.max(6.5, 5.2 + d * 0.46 + rnd() * 2.5));
+  const at = (lat, ly, along) => [x + W.x * along - W.z * lat, y + ly, z + W.z * along + W.x * lat];
+  const side = seed % 2 ? 1 : -1;
 
-  const rb = 0.32 + d * 0.036;
-  const forkY = base * (0.42 + rnd() * 0.18);
-  const lean = h * 0.07;
-  const fork = at(W.x * lean + (rnd() - 0.5) * 0.5, forkY, W.z * lean + (rnd() - 0.5) * 0.5);
-  bole(S, [[at(0, -0.6, 0), rb * 1.25], [at(0, 0.8, 0), rb], [fork, rb * 0.72]], 5, seed);
+  // Leaning, sinuous bole with flared root foot, bare for the lower 45-60%.
+  const rb = (landmark ? 0.42 : 0.34) + d * 0.032;
+  const lean = h * (landmark ? 0.2 + rnd() * 0.14 : 0.15 + rnd() * 0.13);
+  const forkY = h * (0.28 + rnd() * 0.14);
+  const knee = at(-side * R * 0.08, forkY * 0.55, lean * 0.22);
+  const fork = at(side * R * 0.06, forkY, lean * 0.52);
+  const crownStem = at(-side * R * 0.05, h * (0.76 + rnd() * 0.1), lean * 0.94);
+  bole(S, [
+    [at(0, -0.6, 0), rb * 1.35],
+    [at(0, 0.85, 0), rb],
+    [knee, rb * 0.82],
+    [fork, rb * 0.66],
+  ], 5, seed);
+  limb(S, fork, crownStem, rb * 0.56, rb * 0.18, h * 0.03, side * R * 0.08, W, 4, WEATHERED);
 
-  const drift = R * (0.24 + rnd() * 0.14);
-  const cx = W.x * drift, cz = W.z * drift;
-  const mid = at(cx, h - T * 0.5, cz);
-  tube(S, fork, [mid[0], mid[1] - T * 0.2, mid[2]], rb * 0.58, rb * 0.32, 4, LIMB);
-  lump(S, mid, R * (0.62 + rnd() * 0.10), T, rnd, TOP[(seed + 1) % TOP.length], W);
+  // Thin, flat-bottomed horizontal plates separated by sky gaps rather than
+  // a single closed dome.
+  const thin = Math.min(2.2, Math.max(1.0, d * 0.11 + rnd() * 0.32));
 
-  const limbs = 3 + Math.floor(rnd() * 2.99);
-  const a0 = rnd() * Math.PI * 2;
+  // Upper wind-combed crown plate carried downwind of the upper stem.
+  const topCenter = at(side * R * (0.04 + rnd() * 0.16), h - thin * 0.55, lean + R * (0.28 + rnd() * 0.18));
+  tube(S, crownStem, [topCenter[0], topCenter[1] - thin * 0.25, topCenter[2]], rb * 0.24, rb * 0.09, 3, WEATHERED);
+  plate(S, topCenter, R * (0.56 + rnd() * 0.14), thin * 1.05, rnd, TOP[(seed + 1) % TOP.length], W, 8);
+
+  // Two or three diverging bare scaffold limbs carrying staggered horizontal shelves.
+  const limbs = 2 + (rnd() > 0.48 ? 1 : 0);
   for (let i = 0; i < limbs; i++) {
-    const a = a0 + ((i + (rnd() - 0.5) * 0.5) / limbs) * Math.PI * 2;
-    const dx = Math.cos(a), dz = Math.sin(a);
-    const lee = dx * W.x + dz * W.z;
-    const out = R * (0.46 + rnd() * 0.16) * (lee < 0 ? 0.75 : 1.15);
-    const lr = R * (0.44 + rnd() * 0.14) * (lee < 0 ? 0.8 : 1.0);
-    const lt = T * (0.58 + rnd() * 0.24);
-    const ly = base + lt * 0.5 + (T - lt) * rnd() * 0.75 + lee * T * 0.08;
-    const c = at(cx + dx * out, ly, cz + dz * out);
-    const r0 = rb * (0.52 - 0.04 * i);
-    tube(S, fork, [c[0], c[1] - lt * 0.2, c[2]], r0, r0 * 0.42, 4, LIMB);
-    lump(S, c, lr, lt, rnd, TOP[(i + seed) % TOP.length], W);
+    const sgn = i === 0 ? side : (i === 1 ? -side : side * (rnd() > 0.5 ? 1 : -1));
+    const spread = R * (0.48 + rnd() * 0.28);
+    const along = lean + R * (0.18 + i * 0.22 + rnd() * 0.34);
+    const shelfY = h * (0.5 + i * 0.13 + rnd() * 0.09);
+    const c = at(sgn * spread, shelfY, along);
+    const r0 = rb * (0.48 - i * 0.07);
+    const rgb = i === 0 ? LIMB : WEATHERED;
+    limb(S, fork, [c[0], c[1] - thin * 0.18, c[2]], r0, r0 * 0.28, -h * (0.04 + rnd() * 0.04), sgn * R * 0.08, W, 3, rgb);
+    plate(S, c, R * (0.4 + rnd() * 0.18), thin * (0.78 + rnd() * 0.22), rnd, TOP[(i + seed) % TOP.length], W, 7);
   }
 
-  // Leeward wind-flagged streamer
-  lump(S, at(cx + W.x * R * 0.90, base + T * 0.25, cz + W.z * R * 0.90), R * 0.48, T * 0.52, rnd, TOP[seed % TOP.length], W);
+  // Low cantilevered leeward streamer limb swooping downwind with daylight above it.
+  const swoop = at(-side * R * (0.2 + rnd() * 0.26), h * (0.4 + rnd() * 0.12), lean + R * (0.78 + rnd() * 0.32));
+  limb(S, fork, [swoop[0], swoop[1] - thin * 0.15, swoop[2]], rb * 0.36, rb * 0.12, -h * 0.06, -side * R * 0.1, W, 3, LIMB);
+  plate(S, swoop, R * (0.38 + rnd() * 0.14), thin * 0.72, rnd, TOP[seed % TOP.length], W, 7);
 
-  // Occasional silver windward deadwood snag
-  if (rnd() < 0.30) {
-    const a = Math.atan2(-W.z, -W.x) + (rnd() - 0.5) * 1.4;
-    const len = R * (0.65 + rnd() * 0.28);
-    const knee = [fork[0] + Math.cos(a) * len * 0.6, fork[1] + (base - forkY) * 0.5, fork[2] + Math.sin(a) * len * 0.6];
-    tube(S, fork, knee, rb * 0.28, rb * 0.18, 3, SILVER);
-    tube(S, knee, [knee[0] + Math.cos(a) * len * 0.38, knee[1] + h * 0.12, knee[2] + Math.sin(a) * len * 0.38], rb * 0.18, 0, 3, SILVER);
+  // Salt-stripped silvered windward deadwood snag on most trees.
+  if (rnd() < 0.72) {
+    const snagLat = -side * R * (0.25 + rnd() * 0.35);
+    const snagLen = R * (0.42 + rnd() * 0.36);
+    const snagMid = at(snagLat * 0.6, forkY + h * (0.14 + rnd() * 0.14), lean * 0.25 - snagLen * 0.55);
+    const snagTip = at(snagLat, snagMid[1] - y + h * (0.08 + rnd() * 0.12), lean * 0.15 - snagLen);
+    tube(S, fork, snagMid, rb * 0.26, rb * 0.14, 3, SILVER);
+    tube(S, snagMid, snagTip, rb * 0.14, 0, 3, SILVER);
+  }
+
+  // Snapped bare twin dead stem on tall coastal landmarks, or storm-split leaning
+  // limb on roughly one tree in five.
+  if (landmark) {
+    const deadMid = at(-side * R * 0.22, h * 0.44, -R * 0.12);
+    const deadTop = at(-side * R * 0.3, h * 0.68, -R * 0.24);
+    tube(S, at(-side * rb * 0.55, 0.7, 0), deadMid, rb * 0.42, rb * 0.24, 4, WEATHERED);
+    tube(S, deadMid, deadTop, rb * 0.24, 0, 4, SILVER);
+    tube(S, deadMid, at(-side * R * 0.54, h * 0.47, -R * 0.24), rb * 0.13, 0, 3, SILVER);
+  } else if (rnd() < 0.22) {
+    const fSide = -side;
+    const fStart = at(fSide * rb * 0.4, forkY * (0.55 + rnd() * 0.3), lean * 0.25);
+    const fEnd = at(fSide * R * (0.55 + rnd() * 0.35), 0.25 + rnd() * 0.6, lean + R * (0.55 + rnd() * 0.35));
+    const fMid = limb(S, fStart, fEnd, rb * 0.32, rb * 0.1, h * 0.06, fSide * 0.35, W, 3, SILVER);
+    tube(S, fMid, [fMid[0] + W.x * 1.2, fMid[1] + 1.4, fMid[2] + W.z * 1.2], rb * 0.11, 0, 3, BARK);
   }
 }
 
