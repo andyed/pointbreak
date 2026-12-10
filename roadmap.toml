@@ -544,11 +544,15 @@ notes = "Donor: src/replay-video.js (Share Clip, hard camera cuts). Low priority
 
 [item.remove-surfer]
 area = "scene"
-title = "The drawn surfer is removed from the simulation"
+title = "The surfer rides on its own; nothing a visitor does steers it"
 kind = "feature"
-asked = "i think we can remove the surfer from PP as well, backlog that"
+asked = "i think we can remove the surfer from PP as well, backlog that ... maybe we keep the idea of a surfer, but don't ship any of the ability for a user to control the surfer"
 relates = ["mission-open-simulation", "ride-mechanics-stay", "second-peak-validation"]
-notes = "Unplaced. What goes: the procedural rider (web-three/js/surfer.js, 195 lines, behind #surfer=1 and off by default), its flags (#surfer, #riderscale, #ridersurface) and the two cameras that ride on it, follow and pov. Open when this is picked up: the research milestones still need a reference surfer as numbers (takeoff, sustained speed, ground recovered), computed headless by scripts/measure_makeability.mjs with nothing drawn. Removing the figure does not remove that calculation, and the tests that pin the rider's surface authority (tests/m4-rider, rider-dynamics, glsl-rider-authority, surface-authority, scripts/measure_rider_surface.mjs) need sorting into which guard the drawn rider and which guard the makeability maths."
+done_when = [
+  { id = "no-input", text = "No key, pointer or touch input changes the surfer's line, trim or speed in the shipped page" },
+  { id = "automatic", text = "With the surfer shown it rides the automatic line the model gives, the same on every load at the same clock" },
+]
+notes = "Unplaced. Andy first asked to remove the surfer, then revised it the same day: keep the idea of a surfer, ship no control. What goes: the steering input in web-three/js/main.js (held keys integrated per frame into riderTrim, around line 928 to 985). What stays: the procedural rider (web-three/js/surfer.js, behind #surfer=1, off by default), the follow and pov cameras, and the headless reference surfer the research milestones use (scripts/measure_makeability.mjs). An uncontrolled surfer is a scale figure and a makeability witness: it shows whether the reference surfer makes the section. The item keeps its id from the first ask."
 
 # ---- Milestones 2 and 3 (ROADMAP.md) ----
 
