@@ -49,6 +49,7 @@ import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, s
 import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { coverScale, clearStation } from './camera-framing.js';
+import { createGestureTracker } from './saver-gestures.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -2381,10 +2382,34 @@ function stepScreensaverBreak(dir) {
   tourLeg = -1;                       // cut at once, so the new break is on screen
   showBreakToast();
 }
-// A click or a tap leaves; leaving fullscreen by the browser's own Escape does too.
-window.addEventListener('pointerup', (e) => {
-  if (screensaverOn && !e.target.closest?.('[data-action="screensaver"]')) exitScreensaver();
+// Pointer input while the screensaver runs (saver-gestures.js): a tap or a
+// click leaves, a sideways swipe steps the break, two fingers pinch the lens.
+// Pointer events cover mouse, pen and touch alike. The press that STARTED the
+// screensaver (on its drawer button) is not tracked, so its release is not
+// read as the tap that leaves.
+const saverGestures = createGestureTracker();
+const saverTracked = new Set();
+window.addEventListener('pointerdown', (e) => {
+  if (!screensaverOn) return;
+  saverTracked.add(e.pointerId);
+  saverGestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 });
+window.addEventListener('pointermove', (e) => {
+  if (!screensaverOn || !saverTracked.has(e.pointerId)) return;
+  const act = saverGestures.move(e.pointerId, e.clientX, e.clientY);
+  if (act?.type === 'pinch') tourZoom = Math.min(2.5, Math.max(0.5, tourZoom * act.factor));
+});
+window.addEventListener('pointerup', (e) => {
+  if (!saverTracked.delete(e.pointerId)) return;
+  const act = saverGestures.up(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+  if (!screensaverOn || !act) return;
+  if (act.type === 'swipe') stepScreensaverBreak(act.dir);
+  else if (act.type === 'tap') exitScreensaver();
+});
+window.addEventListener('pointercancel', (e) => {
+  if (saverTracked.delete(e.pointerId)) saverGestures.cancel(e.pointerId);
+});
+// Leaving fullscreen by the browser's own Escape leaves the screensaver too.
 document.addEventListener('fullscreenchange', () => {
   if (screensaverOn && screensaverPrior?.wentFullscreen && !document.fullscreenElement) exitScreensaver();
   if (screensaverOn && document.fullscreenElement && screensaverPrior) screensaverPrior.wentFullscreen = true;

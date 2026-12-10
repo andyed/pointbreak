@@ -445,4 +445,6 @@ body.essay-controlled .section-panel {
 .break-toast.on { opacity: 1; }
 .break-toast-name { color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1.2; }
 .break-toast-sub { color: var(--secondary); font-size: 14px; line-height: 1.4; }
-body.screensaver { cursor: none; }
+/* touch-action: none keeps a swipe from scrolling or going back a page and a
+   pinch from zooming the page; the gestures belong to the screensaver. */
+body.screensaver, body.screensaver canvas { cursor: none; touch-action: none; }

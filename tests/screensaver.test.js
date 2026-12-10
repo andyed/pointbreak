@@ -32,8 +32,9 @@ test('it runs the tour on the wall clock with the night light, and gives everyth
 
 test('left and right step the break; any other key, a click or a tap leaves', () => {
   assert.match(main, /if \(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\) stepScreensaverBreak\(e\.key === 'ArrowRight' \? 1 : -1\);\s*\n\s*else exitScreensaver\(\);/);
-  assert.match(main, /window\.addEventListener\('pointerup', \(e\) => \{\s*\n\s*if \(screensaverOn && /);
-  const step = main.slice(main.indexOf('function stepScreensaverBreak'), main.indexOf("window.addEventListener('pointerup'"));
+  // Clicks and taps go through the gesture tracker (tests/saver-gestures.test.js).
+  assert.match(main, /else if \(act\.type === 'tap'\) exitScreensaver\(\);/);
+  const step = main.slice(main.indexOf('function stepScreensaverBreak'), main.indexOf('// Pointer input while the screensaver runs'));
   assert.match(step, /selectPreset\(keys\[\(i \+ dir \+ keys\.length\) % keys\.length\]\);/);
   assert.match(step, /showBreakToast\(\);/);
 });
