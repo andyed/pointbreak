@@ -10,8 +10,9 @@
 //
 // What this file does NOT do: clamp the tide to the model's MLLW..MHHW band
 // (the caller decides, and should say when it clamps), choose a swell height
-// (the month key is handed to the existing climatology), or light the scene
-// (shaders.js still authors sunDir; that is the bp-sun-by-date item).
+// (the month key is handed to the existing climatology), or decide how bright
+// the day is (sunStageDir gives a direction; sky colour and exposure by hour
+// are the bp-sky item).
 
 import { TIDE_CONSTITUENTS } from '../../data/tide/monterey_9413450.js';
 
@@ -208,6 +209,45 @@ export function sunAt(utcMs, site = SITE) {
   const az = Math.atan2(-Math.sin(H) * Math.cos(dec),
     Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(H));
   return { azimuth: mod360(az / DEG), elevation: el / DEG };
+}
+
+// The direction the scene was lit from before the clock: toward the sun, in
+// stage coordinates (x along-shore, y up, z shore-normal). At Second Peak this
+// is a sun 38 degrees up at a true bearing of about 191.
+export const AUTHORED_SUN_STAGE = Object.freeze((() => {
+  const v = [-0.45, 0.42, -0.28];
+  const n = Math.hypot(...v);
+  return v.map((c) => c / n);
+})());
+
+// The lowest sun the light direction follows. Below this the direction holds
+// its bearing at the floor: a light from under the horizon turns the
+// shaders' back-lighting terms on for every upward face, and the scene has no
+// night to draw yet. The readout still reports the true elevation.
+export const SUN_LIGHT_FLOOR_DEG = 2;
+
+// A sun (azimuth clockwise from true north, elevation) as a unit vector
+// toward it in a break's stage frame. `profile` carries the stage's own
+// compass basis (pp_geo_profiles.js stageAlongENU / stageShoreENU), so this
+// is a change of basis, the same one buildings and paths use.
+export function sunStageDir(sun, profile, floorDeg = SUN_LIGHT_FLOOR_DEG) {
+  const el = Math.max(sun.elevation, floorDeg) * DEG;
+  const az = sun.azimuth * DEG;
+  const e = Math.cos(el) * Math.sin(az), n = Math.cos(el) * Math.cos(az), u = Math.sin(el);
+  const [ax, ay] = profile.stageAlongENU;
+  const [sx, sy] = profile.stageShoreENU;
+  const v = [e * ax + n * ay, u, e * sx + n * sy];
+  const len = Math.hypot(...v);
+  return (Number.isFinite(len) && len > 0) ? v.map((c) => c / len) : [...AUTHORED_SUN_STAGE];
+}
+
+// How much of the sun itself shows: 1 at the horizon and above, 0 by the end
+// of civil twilight (6 degrees under), smooth between. Drives the sky glow
+// and the glitter path; the light direction is sunStageDir's business.
+export function sunVisibility(elevationDeg) {
+  if (!Number.isFinite(elevationDeg)) return 1;
+  const x = Math.min(1, Math.max(0, (elevationDeg + 6) / 6));
+  return x * x * (3 - 2 * x);
 }
 
 // ---- the clock ----------------------------------------------------------------

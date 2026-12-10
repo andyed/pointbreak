@@ -42,7 +42,7 @@ import { applyConditionDay, nextGoodDay, CONDITION_DAYS } from './conditions.js'
 import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
-import { parseClock, formatClock, clockState } from './clock.js';
+import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility } from './clock.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -416,6 +416,10 @@ const uniforms = {
   // envelope (fog.js) when state.burnoff is armed.
   u_fogAmt:     { value: 1 },
   u_fogBank:    { value: 0 },
+  // The sun, toward it, in stage coordinates (shaders.js SKY_GLSL). Authored
+  // direction until the clock is on; syncSun() moves it with #date=.
+  u_sunDir:     { value: new THREE.Vector3(...AUTHORED_SUN_STAGE) },
+  u_sunUp:      { value: 1 },
   // modeled-domain matte (shaders.js provenanceAt) — #matte=0 reverts
   u_matte:      { value: 1 },
   u_wwArea:     { value: 1 },  // 4a' whitewater-area coupling; #wwarea=0 is the pre-fix A/B
@@ -882,7 +886,7 @@ const skyMat = new THREE.ShaderMaterial({
   fragmentShader: SKY_FRAG,
   // shared objects — one sim time, and the fog dial so a socked-in day
   // flattens the dome to the same haze the surface fog fades toward
-  uniforms: { u_time: uniforms.u_time, u_fogAmt: uniforms.u_fogAmt },
+  uniforms: { u_time: uniforms.u_time, u_fogAmt: uniforms.u_fogAmt, u_sunDir: uniforms.u_sunDir, u_sunUp: uniforms.u_sunUp },
   side: THREE.BackSide,
   depthWrite: false,
 });
@@ -1765,6 +1769,7 @@ function refreshHUD() {
     + (activeDayLabel ? ` · ${activeDayLabel}` : '')
     + (monthLabel ? ` · ${monthLabel}` : '')
     + (activeClock ? ` · ${clockReadout()}` : '');
+  syncSun();
   syncControlUI();
   // Every control mutator already ends here, so this is the one place a
   // permalink write can be hung without threading syncHash() through a
@@ -1967,6 +1972,17 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
   if (!keepOcean) setMonth(activeClock.monthKey);
   refreshHUD();
   return activeClock;
+}
+
+// Point the scene's sun where the clock puts it. The compass direction goes
+// through the active break's own stage basis, so the same instant lights
+// every preset from the same true bearing. Clock off, or a preset with no
+// mapped profile (a synthetic stage has no north): the authored direction.
+function syncSun() {
+  const pr = state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null;
+  const dir = (activeClock && pr) ? sunStageDir(activeClock.sun, pr) : AUTHORED_SUN_STAGE;
+  uniforms.u_sunDir.value.fromArray(dir);
+  uniforms.u_sunUp.value = (activeClock && pr) ? sunVisibility(activeClock.sun.elevation) : 1;
 }
 
 function stepClock(hours) {

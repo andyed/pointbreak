@@ -241,6 +241,8 @@ export function createPathsLayer(THREE, uniforms, { enabled = true } = {}) {
       u_waterLevel: uniforms.u_waterLevel,
       u_camStage: uniforms.u_camStage,
       u_fogAmt: uniforms.u_fogAmt,
+      u_sunDir: uniforms.u_sunDir,
+      u_sunUp: uniforms.u_sunUp,
       u_fogBank: uniforms.u_fogBank,
     },
     side: THREE.DoubleSide,

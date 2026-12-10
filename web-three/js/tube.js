@@ -302,9 +302,10 @@ uniform float u_time;
 uniform vec3  u_camStage;   // the eye in STAGE coordinates (main.js frame loop)
 uniform float u_tubeLook;   // 1 aerated (default in a TUBE build), 0 the glass ribbon (#tubelook=0)
 
-// SKY_GLSL's sunDir, copied rather than spliced: this pass needs one vector,
-// not the dome. Keep in step with shaders.js if the sun ever moves.
-const vec3 TUBE_SUN = normalize(vec3(-0.45, 0.42, -0.28));
+// The shared sun (shaders.js SKY_GLSL's u_sunDir), declared here rather than
+// spliced: this pass needs one vector, not the dome.
+uniform vec3 u_sunDir;
+#define TUBE_SUN u_sunDir
 // Leg boundaries in u, mirroring BP_U_APEX / BP_U_TIP / BP_U_ROOT: the profile
 // GLSL is spliced into the vertex prelude, not into this fragment.
 const float TL_U_APEX = 0.10;

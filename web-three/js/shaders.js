@@ -252,7 +252,16 @@ export const SKY_GLSL = `
 // toward, so sky and fog cannot disagree about what a thick day looks like.
 uniform float u_fogAmt;
 
-vec3 sunDir = normalize(vec3(-0.45, 0.42, -0.28));
+// The sun, a unit vector toward it in STAGE coordinates. A uniform since
+// 2026-12-10 so the tide and season clock (#date=) can move it; with the clock
+// off main.js holds it at the authored direction, normalize(-0.45, 0.42, -0.28).
+// Every material that splices this block must pass uniforms.u_sunDir.
+uniform vec3 u_sunDir;
+#define sunDir u_sunDir
+// 1 with the sun up, fading to 0 through civil twilight (clock.js
+// sunVisibility). Scales only what shows the sun itself: the sky glow and the
+// specular paths toward it. x1.0 is exact, so the clock-off image is unchanged.
+uniform float u_sunUp;
 
 float skyHash21(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float skyNoise2(vec2 p){
@@ -265,7 +274,7 @@ vec3 skyColor(vec3 rd, float t){
   float horiz = pow(1.0 - max(rd.y, 0.0), 2.2);
   vec3 sky = mix(vec3(0.52, 0.62, 0.72), vec3(0.88, 0.90, 0.91), horiz);
   float sun = pow(max(dot(rd, sunDir), 0.0), 300.0);
-  sky += vec3(0.9, 0.85, 0.75)*sun*0.8;          // diffuse glow, no hard disc
+  sky += vec3(0.9, 0.85, 0.75)*sun*0.8*u_sunUp;  // diffuse glow, no hard disc
   // thin high overcast rather than puffy cumulus
   if (rd.y > 0.02) {
     vec2 cp = rd.xz/(rd.y+0.08)*1.6 + vec2(t*0.004, 0.0);
@@ -1895,7 +1904,7 @@ void main() {
     vec3 skyL = skyColor(reflect(-V, Nl), t) * 0.74;
     landCol = mix(landCol, skyL, clamp(fresL * gloss * 0.55, 0.0, 0.6));
     float RdotVL = max(dot(reflect(-sunDir, Nl), V), 0.0);
-    landCol += vec3(0.90, 0.88, 0.84) * pow(RdotVL, mix(18.0, 60.0, film)) * 0.22 * gloss;
+    landCol += vec3(0.90, 0.88, 0.84) * pow(RdotVL, mix(18.0, 60.0, film)) * 0.22 * gloss * u_sunUp;
   }
   if (landF > 0.997) {
     // solidly ashore: fog and return, skipping the whole water stack.
@@ -2541,8 +2550,8 @@ void main() {
   float RdotV = max(dot(reflect(-sunDir, N), V), 0.0);
   float glitExp  = mix(90.0, 750.0, detailVis);
   float glitGain = mix(0.9,  2.60,  detailVis);
-  col += vec3(0.90, 0.88, 0.84) * pow(RdotV, 40.0)    * 0.30 * specKill;
-  col += vec3(1.00, 0.96, 0.86) * pow(RdotV, glitExp) * glitGain * specKill;
+  col += vec3(0.90, 0.88, 0.84) * pow(RdotV, 40.0)    * 0.30 * specKill * u_sunUp;
+  col += vec3(1.00, 0.96, 0.86) * pow(RdotV, glitExp) * glitGain * specKill * u_sunUp;
 
   // ---- 3. subsurface transmission ----
   // backlit thin water glows green-teal; crest lines are thin, the pocket is
@@ -3330,8 +3339,9 @@ const float PLUME_OVER      = 1.00;   // hump / splashUpPeakM(hC) outward from t
 const float PLUME_REACH_MIN_HC = 0.35; // contact floor ahead of the drawn lip (tube.js's landing floor)
 const float PLUME_TOP_HC    = 0.15;   // puff centres never above lip + this x hC (CURL_TRUTH 1.3: forward, not up)
 const float PLUME_SPREAD_HC = 1.40;   // alongshore reach of thrown mass, crest heights
-// Same sun the water is lit by (SKY_GLSL sunDir; not spliced here — change both together).
-const vec3  PLUME_SUN = normalize(vec3(-0.45, 0.42, -0.28));
+// Same sun the water is lit by: the shared u_sunDir uniform (see SKY_GLSL).
+uniform vec3 u_sunDir;
+#define PLUME_SUN u_sunDir
 
 // Life envelope of one station's landing: (height factor, life 0..1, alpha gate).
 vec3 plumeEnvelope(float tauD, float strength){
@@ -3592,7 +3602,7 @@ ${SKY_GLSL}
 ${BED_OUTSIDE_GLSL}
 ${FOG_GLSL}
 
-vec3 sunDirB = normalize(vec3(-0.45, 0.42, -0.28));
+#define sunDirB u_sunDir
 
 float bedCaustic(vec2 p, float t) {
     p *= 0.35;

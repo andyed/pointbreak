@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { tideAt, clampTide, monthKeyAt, parseClock, formatClock, sunAt, clockState,
-         TIDE_OMITTED, SITE } from '../web-three/js/clock.js';
+         TIDE_OMITTED, SITE, AUTHORED_SUN_STAGE, SUN_LIGHT_FLOOR_DEG, sunStageDir, sunVisibility } from '../web-three/js/clock.js';
+import { PP_GEO_DATA } from '../data/model/pp_geo_profiles.js';
 import { TIDE_DATUMS_M } from '../data/tide/monterey_9413450.js';
 // bed.js exports TIDE_RANGE from this same table but imports three, which
 // node tests do not load; read the band from its source.
@@ -98,4 +99,80 @@ test('clockState is deterministic and complete', () => {
   assert.equal(a.date, '2026-08-15T07:30');
   assert.equal(a.daylight, true);
   assert.ok(a.tide.drawn >= TIDE_RANGE[0] && a.tide.drawn <= TIDE_RANGE[1]);
+});
+
+// ---- the sun in the scene -------------------------------------------------------
+
+const RAD = Math.PI / 180;
+// Invert sunStageDir: a stage vector back to compass azimuth and elevation.
+function stageToCompass(v, pr) {
+  const [ax, ay] = pr.stageAlongENU, [sx, sy] = pr.stageShoreENU;
+  const e = v[0] * ax + v[2] * sx, n = v[0] * ay + v[2] * sy;   // the basis is orthonormal
+  return { azimuth: ((Math.atan2(e, n) / RAD) + 360) % 360, elevation: Math.asin(v[1]) / RAD };
+}
+
+test('every mapped break has an orthonormal compass basis', () => {
+  const profiles = Object.entries(PP_GEO_DATA.profiles);
+  assert.ok(profiles.length >= 7);
+  for (const [key, pr] of profiles) {
+    const [ax, ay] = pr.stageAlongENU, [sx, sy] = pr.stageShoreENU;
+    assert.ok(Math.abs(Math.hypot(ax, ay) - 1) < 1e-4 && Math.abs(Math.hypot(sx, sy) - 1) < 1e-4, key);
+    assert.ok(Math.abs(ax * sx + ay * sy) < 1e-4, key);
+  }
+});
+
+test('a compass sun round-trips through every break\'s stage frame', () => {
+  for (const [key, pr] of Object.entries(PP_GEO_DATA.profiles)) {
+    for (const sun of [{ azimuth: 90, elevation: 10 }, { azimuth: 180, elevation: 76 }, { azimuth: 285, elevation: 4 }]) {
+      const v = sunStageDir(sun, pr);
+      assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-9, key);
+      const back = stageToCompass(v, pr);
+      assert.ok(Math.abs(back.azimuth - sun.azimuth) < 1e-3, `${key} az ${back.azimuth}`);
+      assert.ok(Math.abs(back.elevation - sun.elevation) < 1e-3, `${key} el ${back.elevation}`);
+    }
+  }
+});
+
+test('the same instant lights every break from the same true bearing', () => {
+  const sun = sunAt(parseClock('2026-08-15T07:30'));
+  for (const pr of Object.values(PP_GEO_DATA.profiles)) {
+    const back = stageToCompass(sunStageDir(sun, pr), pr);
+    assert.ok(Math.abs(back.azimuth - sun.azimuth) < 1e-3);
+  }
+});
+
+test('a sun under the horizon holds its bearing at the light floor', () => {
+  const pr = Object.values(PP_GEO_DATA.profiles)[0];
+  const v = sunStageDir({ azimuth: 300, elevation: -30 }, pr);
+  const back = stageToCompass(v, pr);
+  assert.ok(Math.abs(back.elevation - SUN_LIGHT_FLOOR_DEG) < 1e-3);
+  assert.ok(Math.abs(back.azimuth - 300) < 1e-3);
+  assert.ok(v[1] > 0, 'the light never comes from below');
+});
+
+test('the authored sun is unchanged, and no shader hard-codes a sun any more', () => {
+  const n = Math.hypot(-0.45, 0.42, -0.28);
+  assert.deepEqual([...AUTHORED_SUN_STAGE], [-0.45 / n, 0.42 / n, -0.28 / n]);
+  for (const f of ['shaders.js', 'tube.js', 'buildings.js', 'trees.js', 'paths.js', 'breaking-foam-material.js']) {
+    const src = readFileSync(new URL(`../web-three/js/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /vec3\(-0\.45, 0\.42, -0\.28\)/, f);
+  }
+  // Every material that splices the sky block has to pass the uniform, or
+  // its sun is the zero vector and it renders unlit.
+  for (const f of ['buildings.js', 'trees.js', 'paths.js']) {
+    const src = readFileSync(new URL(`../web-three/js/${f}`, import.meta.url), 'utf8');
+    assert.match(src, /u_sunDir: uniforms\.u_sunDir/, f);
+    assert.match(src, /u_sunUp: uniforms\.u_sunUp/, f);
+  }
+  const main = readFileSync(new URL('../web-three/js/main.js', import.meta.url), 'utf8');
+  assert.match(main, /u_fogAmt: uniforms\.u_fogAmt, u_sunDir: uniforms\.u_sunDir, u_sunUp: uniforms\.u_sunUp/, 'sky dome');
+});
+
+test('the sun shows fully by day and not at all after civil twilight', () => {
+  assert.equal(sunVisibility(30), 1);
+  assert.equal(sunVisibility(0), 1);
+  assert.equal(sunVisibility(-6), 0);
+  assert.equal(sunVisibility(-40), 0);
+  assert.ok(sunVisibility(-3) > 0 && sunVisibility(-3) < 1);
+  assert.equal(sunVisibility(NaN), 1);
 });
