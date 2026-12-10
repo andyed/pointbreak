@@ -171,6 +171,10 @@ compose rather than compete:
   source for measured swell direction and real spectral components.
 - [Meta Surf Forecast](https://github.com/swellnet/meta-surf-forecast) —
   aggregates buoys and forecast sources.
+- [NeuralSpecOcean](https://github.com/bgbg108555/NeuralSpecOcean) (MIT, WebGL2) —
+  a coastal ocean rendering and simulation reference, with spectral seas,
+  shallow-water swash, foam and underwater optics. It complements this
+  project's focus on how a surveyed reef shapes a surfable break.
 - [Surfline's Pleasure Point cam](https://www.surfline.com/surf-report/pleasure-point/5842041f4e65fad6a7708807)
   — the visual ground truth renders are graded against.
 
