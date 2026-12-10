@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pointbreak — Pleasure Point wave model</title>
+<link rel="stylesheet" href="vendor/fisheye/fisheye-menu.css">
+<link rel="stylesheet" href="css/style.css">
+<!-- import map so OrbitControls' bare `import ... from 'three'` resolves to
+     the vendored module (same pinned release; see vendor/VENDOR.md) -->
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="nogl">WebGL2 required.</div>
+
+<header id="appbar" class="appbar">
+  <div class="brand">
+    <span class="brand-name">pointbreak</span>
+    <span class="brand-place">Pleasure Point wave model</span>
+  </div>
+  <div class="top-status">
+    <nav id="topMenus" class="spot-menu" aria-label="Surf break and camera"></nav>
+    <span id="topPaused" class="top-paused" hidden>paused</span>
+  </div>
+  <button id="menuToggle" class="icon-button menu-toggle" type="button"
+          aria-label="Open controls" aria-controls="controlDrawer" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  </button>
+</header>
+
+<button id="drawerBackdrop" class="drawer-backdrop" type="button" tabindex="-1"
+        aria-label="Close controls"></button>
+
+<aside id="controlDrawer" class="control-drawer" role="dialog" aria-modal="true"
+       aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="drawer-header">
+    <div>
+      <p class="eyebrow">Pleasure Point</p>
+      <h1 id="drawerTitle">Explore the break</h1>
+    </div>
+    <button id="menuClose" class="icon-button" type="button" aria-label="Close controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="drawer-scroll">
+    <section class="control-section" aria-labelledby="breakHeading">
+      <div class="section-heading">
+        <h2 id="breakHeading">Break</h2>
+        <span>Apex to down-point</span>
+      </div>
+      <div id="siteControls" class="site-controls"></div>
+    </section>
+
+    <section class="control-section" aria-labelledby="conditionsHeading">
+      <div class="section-heading">
+        <h2 id="conditionsHeading">Conditions</h2>
+        <span>Shape the arriving swell</span>
+      </div>
+      <div class="mode-controls">
+        <button type="button" data-cycle="condition-day">
+          <span>Condition day</span><span class="control-state">Preset ocean</span>
+        </button>
+      </div>
+      <div class="select-control clock-control">
+        <label class="range-label" for="clockControl"><span>Date and hour</span></label>
+        <span class="clock-row">
+          <button type="button" id="clockBack" aria-label="One hour earlier">&minus;1 h</button>
+          <input id="clockControl" type="datetime-local" step="900">
+          <button type="button" id="clockFwd" aria-label="One hour later">+1 h</button>
+          <button type="button" id="clockOff" aria-label="Turn the date off">Off</button>
+        </span>
+        <output id="clockValue" class="select-note clock-note" for="clockControl"></output>
+      </div>
+      <label class="select-control" for="monthControl">
+        <span class="range-label">
+          <span>Month of year</span>
+          <output id="monthValue" for="monthControl">Preset ocean</output>
+        </span>
+        <select id="monthControl">
+          <option value="card">Preset ocean</option>
+        </select>
+        <span class="select-note">Typical size for the month — 25 y of CDIP SC116</span>
+      </label>
+      <div class="range-controls">
+        <label class="range-control" for="waveSizeControl">
+          <span class="range-label">
+            <span>Wave size</span>
+            <output id="waveSizeValue" for="waveSizeControl">—</output>
+          </span>
+          <input id="waveSizeControl" type="range" min="0.4" max="3" step="0.1">
+        </label>
+        <label class="range-control" for="tideControl">
+          <span class="range-label">
+            <span>Tide</span>
+            <output id="tideValue" for="tideControl">—</output>
+          </span>
+          <input id="tideControl" type="range" step="0.001">
+        </label>
+        <label class="range-control" for="fogControl">
+          <span class="range-label">
+            <span>Fog</span>
+            <output id="fogValue" for="fogControl">—</output>
+          </span>
+          <input id="fogControl" type="range" min="0.3" max="8" step="0.1">
+        </label>
+        <label class="range-control" for="fogBankControl">
+          <span class="range-label">
+            <span>Fog banks</span>
+            <output id="fogBankValue" for="fogBankControl">—</output>
+          </span>
+          <input id="fogBankControl" type="range" min="0" max="1" step="0.05">
+        </label>
+      </div>
+      <div class="toggle-controls">
+        <button type="button" data-action="burnoff" aria-pressed="false">
+          <span>Morning burn-off</span><span class="control-state">Off</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="control-section" aria-labelledby="viewHeading">
+      <div class="section-heading">
+        <h2 id="viewHeading">View</h2>
+        <span>Choose a vantage</span>
+      </div>
+      <div id="cameraControls" class="camera-controls"></div>
+      <div class="toggle-controls">
+        <button type="button" data-action="surfer" aria-pressed="false">
+          <span>Surfer</span><span class="control-state">Off</span>
+        </button>
+        <button type="button" data-action="audio" aria-pressed="false">
+          <span>Ocean audio</span><span class="control-state">Off</span>
+        </button>
+        <button type="button" data-action="pause" aria-pressed="false">
+          <span>Pause motion</span><span class="control-state">Off</span>
+        </button>
+        <button type="button" data-action="section" aria-pressed="false">
+          <span>Seabed section</span><span class="control-state">Off</span>
+        </button>
+      </div>
+      <div class="mode-controls">
+        <button type="button" data-cycle="bed">
+          <span>Seabed mode</span><span class="control-state">Measured + reef</span>
+        </button>
+      </div>
+      <label id="sectionPositionControl" class="range-control section-position-control" for="sectionPosition" hidden>
+        <span class="range-label">
+          <span>Section position</span>
+          <output id="sectionPositionValue" for="sectionPosition">0 m</output>
+        </span>
+        <input id="sectionPosition" type="range" min="-250" max="250" step="25" value="0">
+      </label>
+    </section>
+
+    <details class="readout">
+      <summary>Model readout</summary>
+      <div id="hud">
+        <span class="k">preset</span> <span id="hudPreset" class="v">—</span>
+        <span class="k">camera</span> <span id="hudCam" class="v">—</span>
+        <span class="k">surfer</span> <span id="hudSurfer" class="v">off</span>
+        <span class="k">audio</span> <span id="hudAudio" class="v">off (M)</span>
+        <span class="k">peel α</span> <span id="hudAlpha" class="v">—</span>
+        <span class="k">swell</span> <span id="hudSwell" class="v">—</span>
+        <span class="k" id="hudRideKey" hidden>ride</span> <span id="hudRide" class="v" hidden>—</span>
+        <span class="k" id="hudClampKey" hidden>peel floor</span> <span id="hudClamp" class="v" hidden>—</span>
+        <span class="k">barrel ξ</span> <span id="hudXi" class="v">—</span>
+        <span class="k">wavelength</span> <span id="hudLam" class="v">—</span>
+        <span class="k">stage</span> <span id="hudGeo" class="v geo">—</span>
+      </div>
+    </details>
+
+    <section class="key-deck" aria-labelledby="keyDeckHeading">
+      <div class="section-heading">
+        <h2 id="keyDeckHeading">Shortcut keys</h2>
+        <span>Tap or type</span>
+      </div>
+      <p class="key-group-label">Break</p>
+      <div id="breakKeys" class="break-keys" aria-label="Break shortcuts"></div>
+      <div class="command-keys" aria-label="View shortcuts">
+        <button type="button" data-shortcut="v" aria-label="V — next camera">
+          <kbd>V</kbd><span>Camera</span>
+        </button>
+        <button type="button" data-shortcut="s" aria-label="S — toggle surfer" aria-pressed="false">
+          <kbd>S</kbd><span>Surfer</span>
+        </button>
+        <button type="button" data-shortcut="c" aria-label="C — toggle seabed section" aria-pressed="false">
+          <kbd>C</kbd><span>Section</span>
+        </button>
+        <button type="button" data-shortcut="m" aria-label="M — toggle ocean audio" aria-pressed="false">
+          <kbd>M</kbd><span>Audio</span>
+        </button>
+        <button type="button" data-shortcut=" " class="space-key" aria-label="Space — toggle pause" aria-pressed="false">
+          <kbd>Space</kbd><span>Pause</span>
+        </button>
+        <button type="button" data-shortcut="h" aria-label="H — hide interface">
+          <kbd>H</kbd><span>Hide UI</span>
+        </button>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<button id="uiReveal" class="ui-reveal" type="button">Show controls</button>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
