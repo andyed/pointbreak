@@ -1,0 +1,416 @@
+{
+ "benchmark": "Wave-set benchmark: CDIP 433, Duck FRF 17 m, NC vs. the sim height path",
+ "command": "uv run scripts/bench_wave_sets.py --station 433",
+ "generated_utc": "2026-12-10T18:08:41Z",
+ "git_commit_base": "1a87d6b0b945f6901f91b9fdfb87d3dbe90bf628",
+ "scripts": {
+  "scripts/bench_wave_sets.py": "3d2bd2764902ec432e2e68d6a4758f5bb863974416a1d84e08077347a898ae57",
+  "scripts/export_sim_elevation.mjs": "d8482e79b8e8c55561d3f73e11c9c56e910c97ba3077f7157eb139bb15d0e044"
+ },
+ "comparison": {
+  "title": "Wave groups measured one way: CDIP 433, Duck FRF 17 m, NC vs. the sim's height path",
+  "status": "crest spacing and height correlation illustrative; sets and lulls illustrative",
+  "crest_spacing_and_height_correlation": "illustrative",
+  "sets_and_lulls": "illustrative",
+  "matched": "peak period only, by published Tp band",
+  "confounded_by": [
+   "depth: the buoy is in 18 m; the sim point is 40 m outside its break line and the height twin defines no depth there (the only depth it implies is the 2-3 m breaking depth). Shoaling and refraction between the two are not represented.",
+   "height: only peak period was matched. Published Hs is 1.52 m (vs preset H0 1.5 m) and 1.19 m (vs preset H0 2.2 m). The three reported quantities are scale-free, so this does not enter them directly.",
+   "spectrum: a real half hour at a given peak period still carries other frequencies and directions; published mean period is 12.1 s against Tp 14.3 s and 11.9 s against Tp 15.4 s. The sim is one carrier times one envelope.",
+   "instrument: buoy displacement against a fixed-point model sample.",
+   "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface."
+  ],
+  "set_statistics_below_minimum_count": [],
+  "one_line": "Peak period is matched by published Tp; depth, height and spectral shape are not, and the sim trace is the CPU height twin. Nothing here calibrates anything."
+ },
+ "observed": {
+  "station": "DUCK FRF 17M, NC BUOY - 433p1",
+  "operator": "Coastal Data Information Program (CDIP), Scripps Institution of Oceanography",
+  "instrument": "Datawell directional Waverider buoy",
+  "latitude": 36.19965,
+  "longitude": -75.71498,
+  "water_depth_m": 18.14,
+  "vertical_reference": "displacement about the buoy's mean position",
+  "dataset_url": "https://thredds.cdip.ucsd.edu/thredds/dodsC/cdip/archive/433p1/433p1_d13.nc",
+  "why_this_file": "most recent deployment whose displacement record has been recovered (2023-10-11 to 2025-07-25). The realtime file for the later deployment has no usable displacement.",
+  "fetched_utc": "2026-12-10T18:08:05Z",
+  "access": "OPeNDAP ASCII subset: timing scalars, half-hourly bulk and QC vectors, then xyzZDisplacement and both xyz QC flags for the selected windows only",
+  "sample_cadence_s": 0.78125,
+  "sample_rate_hz": 1.28,
+  "filter_delay_s": 133.3,
+  "time_rule": "sample time = xyzStartTime + index/xyzSampleRate - xyzFilterDelay (from the variable's own comment)",
+  "window_length_s": 1800.0,
+  "qc_flag_meanings": "1=good, 2=not_evaluated, 3=questionable, 4=bad, 9=missing",
+  "wave_record_qc_counts": {
+   "1": 30586,
+   "4": 748
+  },
+  "xyz_flags_accepted": [
+   1,
+   2
+  ],
+  "note_on_xyz_qc": "CDIP does not evaluate recovered displacement sample by sample, so it carries flag 2 (not_evaluated). 'QC-good' here means: the half-hour wave record's primary flag is 1, and no displacement sample in the window is a fill value or flagged outside the accepted set.",
+  "selection_rule": "per sim preset: wave records with primary flag 1; Tp in the spectral band nearest the preset T; longest Ta; skip any record within 24 h of a window already chosen; first remaining record whose displacement window has no missing samples. The displacement series is read only for that missing-sample check.",
+  "note_on_instrument_response": "a moored buoy follows the surface and its onboard filter shapes the record; crests are rounder than a fixed gauge would see. The 0.04-0.5 Hz band used here sits inside the buoy's response.",
+  "license_acknowledgement": "Data furnished by the Coastal Data Information Program (CDIP), Integrative Oceanography Division, operated by the Scripps Institution of Oceanography, under the sponsorship of the U.S. Army Corps of Engineers and the California Department of Parks and Recreation.",
+  "windows": [
+   {
+    "matched_to_preset": "secondpeak",
+    "file": "data/benchmarks/cdip_433_duck17m/window_secondpeak_20241007T200000Z.csv",
+    "sha256": "bdb3f49dc7b17f6f24d19f0fd63ffe0d1ba971747ba56b06be483a7614083525",
+    "window_utc": [
+     "2024-10-07T20:00:00Z",
+     "2024-10-07T20:29:59Z"
+    ],
+    "array_index": [
+     40048299,
+     40050602
+    ],
+    "n_samples": 2304,
+    "n_missing": 0,
+    "missing_fraction": 0.0,
+    "missing_runs_sample_index": [],
+    "xyzFlagPrimary_counts": {
+     "2": 2304
+    },
+    "xyzFlagSecondary_counts": {
+     "0": 2304
+    },
+    "waveFlagPrimary": 1.0,
+    "waveFlagSecondary": 0.0,
+    "published_bulk": {
+     "waveHs_m": 1.52,
+     "waveTp_s": 14.285714,
+     "waveTa_s": 12.101516
+    },
+    "preset_forcing": {
+     "T_s": 14.0,
+     "H0_m": 1.5
+    },
+    "selection": {
+     "records_good": 30586,
+     "records_in_Tp_band": 726,
+     "Tp_band_values_s": [
+      14.29
+     ],
+     "rank_by_Ta": 1,
+     "rejected_before_it": []
+    }
+   },
+   {
+    "matched_to_preset": "sewers",
+    "file": "data/benchmarks/cdip_433_duck17m/window_sewers_20240211T060000Z.csv",
+    "sha256": "dbfb1c8469f4e247d53a4f8405fed26b676c8214f0f676522a2993d664f15378",
+    "window_utc": [
+     "2024-02-11T06:00:00Z",
+     "2024-02-11T06:29:59Z"
+    ],
+    "array_index": [
+     13552299,
+     13554602
+    ],
+    "n_samples": 2304,
+    "n_missing": 0,
+    "missing_fraction": 0.0,
+    "missing_runs_sample_index": [],
+    "xyzFlagPrimary_counts": {
+     "2": 2304
+    },
+    "xyzFlagSecondary_counts": {
+     "0": 2304
+    },
+    "waveFlagPrimary": 1.0,
+    "waveFlagSecondary": 0.0,
+    "published_bulk": {
+     "waveHs_m": 1.19,
+     "waveTp_s": 15.384616,
+     "waveTa_s": 11.891205
+    },
+    "preset_forcing": {
+     "T_s": 15.0,
+     "H0_m": 2.2
+    },
+    "selection": {
+     "records_good": 30586,
+     "records_in_Tp_band": 508,
+     "Tp_band_values_s": [
+      15.38
+     ],
+     "rank_by_Ta": 1,
+     "rejected_before_it": []
+    }
+   }
+  ]
+ },
+ "simulated": [
+  {
+   "source": "web-three/js/model-js.js oceanH (CPU twin of the shader height path)",
+   "preset": "secondpeak",
+   "label": "Second Peak",
+   "T_s": 14,
+   "H0_m": 1.5,
+   "dF_hz": 0.006,
+   "chop": 0.1,
+   "setDepth": 0.425,
+   "envelopeFloor": 0.15000000000000002,
+   "vis": 1,
+   "setCycle_s": 166.66666666666666,
+   "displayWavelength_m": 90,
+   "gauge": {
+    "x_m": 80,
+    "z_m": -41.28,
+    "seawardOfBreakLine_m": 40
+   },
+   "breakingDepthAtLine_m": 1.923,
+   "depthAtGauge_m": null,
+   "dt_s": 0.78125,
+   "n": 2304,
+   "t0_s": 0,
+   "sha256_eta": "cd3efe56595fd0ed1eb9f53653bee563fecbecda19df0a1b3d469abaefb99c62",
+   "command": "node scripts/export_sim_elevation.mjs --preset=secondpeak --dt=0.78125 --n=2304"
+  },
+  {
+   "source": "web-three/js/model-js.js oceanH (CPU twin of the shader height path)",
+   "preset": "sewers",
+   "label": "Sewers",
+   "T_s": 15,
+   "H0_m": 2.2,
+   "dF_hz": 0.008,
+   "chop": 0.2,
+   "setDepth": 0.425,
+   "envelopeFloor": 0.15000000000000002,
+   "vis": 1,
+   "setCycle_s": 125,
+   "displayWavelength_m": 90,
+   "gauge": {
+    "x_m": 80,
+    "z_m": -41.28,
+    "seawardOfBreakLine_m": 40
+   },
+   "breakingDepthAtLine_m": 2.821,
+   "depthAtGauge_m": null,
+   "dt_s": 0.78125,
+   "n": 2304,
+   "t0_s": 0,
+   "sha256_eta": "27185a06b1788cb635f4115a41dcbbb936b9572df60260f711c6ff95f9ab4c46",
+   "command": "node scripts/export_sim_elevation.mjs --preset=sewers --dt=0.78125 --n=2304"
+  }
+ ],
+ "common_trace": {
+  "n_samples": 2304,
+  "dt_s": 0.78125,
+  "length_s": 1799.21875
+ },
+ "procedure": {
+  "band_hz": [
+   0.04,
+   0.5
+  ],
+  "band_taper_hz": [
+   0.03,
+   0.6
+  ],
+  "reflect_pad_s": 60.0,
+  "min_segment_s": 120.0,
+  "edge_guard_s": 25.0,
+  "hysteresis_frac_of_4sigma": 0.02,
+  "set_min_waves": 2,
+  "thresholds": {
+   "A_H13": "mean of the highest third of wave heights",
+   "B_median": "median wave height"
+  },
+  "min_sets_for_set_stats": 5,
+  "null_shuffles": 2000,
+  "null_seed": 0,
+  "min_waves_for_wave_stats": 100
+ },
+ "fixture": {
+  "definition": {
+   "period_s": 10.0,
+   "lull_H": [
+    0.5,
+    0.5,
+    1.2,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "set_H": [
+    1.8,
+    2.8,
+    3.0,
+    2.8,
+    1.8
+   ],
+   "gap_s": [
+    690.0,
+    720.0
+   ]
+  },
+  "expected": {
+   "n_waves": 165,
+   "spacing_s": 10.0,
+   "per_threshold": {
+    "A_H13": {
+     "theta_m": 2.690909090909093,
+     "n_sets": 15,
+     "n_sets_censored": 0,
+     "n_lulls": 13,
+     "waves_per_set": 3,
+     "set_duration_s": 30.0,
+     "lull_duration_s": 80.0
+    },
+    "B_median": {
+     "theta_m": 1.2,
+     "n_sets": 14,
+     "n_sets_censored": 2,
+     "n_lulls": 14,
+     "waves_per_set": 5,
+     "set_duration_s": 50.0,
+     "lull_duration_s": 60.0
+    }
+   }
+  },
+  "checks": [
+   {
+    "check": "segments (the gap must split the trace)",
+    "measured": 2,
+    "expected": 2,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "waves kept",
+    "measured": 165,
+    "expected": 165,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "crest spacing mean, s",
+    "measured": 10.000814479367154,
+    "expected": 10.0,
+    "tol": 0.02,
+    "pass": true
+   },
+   {
+    "check": "crest spacing p10, s",
+    "measured": 9.911830384947132,
+    "expected": 10.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "crest spacing p90, s",
+    "measured": 10.08557131353309,
+    "expected": 10.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "largest wave height, m",
+    "measured": 2.967187824902445,
+    "expected": 3.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "crests reported inside the gap or its guard band",
+    "measured": 0,
+    "expected": 0,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: complete sets",
+    "measured": 15,
+    "expected": 15,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: censored sets (the gap cuts one)",
+    "measured": 0,
+    "expected": 0,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: complete lulls",
+    "measured": 13,
+    "expected": 13,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: waves per set",
+    "measured": 3.0,
+    "expected": 3,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: set duration, s",
+    "measured": 29.882878482473814,
+    "expected": 30.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "A_H13: lull duration, s",
+    "measured": 80.10706612607578,
+    "expected": 80.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "B_median: complete sets",
+    "measured": 14,
+    "expected": 14,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: censored sets (the gap cuts one)",
+    "measured": 2,
+    "expected": 2,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: complete lulls",
+    "measured": 14,
+    "expected": 14,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: waves per set",
+    "measured": 5.0,
+    "expected": 5,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: set duration, s",
+    "measured": 49.74504754972804,
+    "expected": 50.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "B_median: lull duration, s",
+    "measured": 60.16291961675552,
+    "expected": 60.0,
+    "tol": 0.5,
+    "pass": true
+   }
+  ],
+  "pass": true
+ },
+ "outputs": {
+  "figure": "docs/figures/wave_sets_cdip433.png",
+  "summary_md": "data/benchmarks/cdip_433_duck17m/summary.md",
+  "summary_json": "data/benchmarks/cdip_433_duck17m/summary.json"
+ }
+}
