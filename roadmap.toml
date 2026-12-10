@@ -253,7 +253,14 @@ done_when = [
   { id = "sweep", text = "Stepping the clock through one tide cycle moves the break as #tide= does, and the page says when a break goes off its reef" },
   { id = "year", text = "Stepping through twelve months shows the winter and summer swell the SC116 climatology gives, including months too small to break" },
 ]
-notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so."
+notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so. Status 2026-12-10: built and on staging in v0.1.0 (web-three/js/clock.js; #date= and a Date and hour control). The date criterion is met. The sweep criterion is partly exercised (stepped at Second Peak; not stepped at a break that goes off its reef). The year criterion is open: there is no month step and the months too small to break are untested. #date=now follows the wall clock since 9b09768."
+
+[[item.tide-season-clock.receipt]]
+criterion = "date"
+kind = "commit"
+ref = "1ea4d66"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-sun-by-date]
 area = "scene"
@@ -268,7 +275,14 @@ done_when = [
   { id = "ephemeris", text = "Sun azimuth and elevation come from the date, hour and the site's latitude and longitude, in world space" },
   { id = "frames", text = "Dawn, midday and dusk renders are set beside camera frames from the same bay at the same hours" },
 ]
-notes = "Donor: the Steamer Lane sunrise and sunset item (mavericks/roadmap.toml, steamer-lane-sunrise-sunset), still planned there, and its Cowells coast-camera archive of half-hourly stills three miles west (research/steamer-lane/cowells-coastcam). The reference frames are the reusable part. TODO.md:168: the sun azimuth here is authored in stage space since the unmirror."
+notes = "Donor: the Steamer Lane sunrise and sunset item (mavericks/roadmap.toml, steamer-lane-sunrise-sunset), still planned there, and its Cowells coast-camera archive of half-hourly stills three miles west (research/steamer-lane/cowells-coastcam). The reference frames are the reusable part. TODO.md:168: the sun azimuth here is authored in stage space since the unmirror. Status 2026-12-10: the ephemeris criterion is met and staged in v0.1.0 (one u_sunDir uniform, each break's compass basis). The frames criterion is open: nothing has been set beside the Cowells stills. Sky colour and brightness do not follow the hour. A night light (9b09768, #nightlight=1, on in the screensaver) cross-fades to one constant lamp after sunset; Andy asked for it as a v1 pretence."
+
+[[item.bp-sun-by-date.receipt]]
+criterion = "ephemeris"
+kind = "commit"
+ref = "f85fb6e"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-whitewater-body]
 area = "water"
@@ -297,7 +311,26 @@ done_when = [
   { id = "sized", text = "The veil scales with crest height and with the offshore wind component, and is absent in an onshore wind" },
   { id = "small-day", text = "On a small card day the veil does not make a waist-high wave read as a big one" },
 ]
-notes = "Donor: src/spray.js (crest veil per break) and src/spray-rainbow.js. The donor sizes it for 40 to 60 ft faces; here it has to stay honest at Pleasure Point sizes."
+notes = "Donor: src/spray.js (crest veil per break) and src/spray-rainbow.js. The donor sizes it for 40 to 60 ft faces; here it has to stay honest at Pleasure Point sizes. Status 2026-12-10: staged in v0.1.0 (web-three/js/crest-veil.js): 9,000 stateless puffs that sample the model's own crest, strength from the wind, fogged (b1620fe), with the donor's sea-water rainbow where the sun's position allows (d458ee2). Both criteria are met by test and render; Andy has not judged the look. Changed from the donor: the size gate (0.5 m to 2 m of physical face, donor 0.8 m to 3 m) and the rainbow mix (0.3, donor 0.8)."
+
+[[item.bp-crest-veil.receipt]]
+criterion = "sized"
+kind = "commit"
+ref = "9164aa0"
+at = 2026-12-10
+by = "agent"
+
+[[item.bp-crest-veil.receipt]]
+kind = "commit"
+ref = "d458ee2"
+at = 2026-12-10
+by = "agent"
+
+[[item.bp-crest-veil.receipt]]
+kind = "commit"
+ref = "b1620fe"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-wind-data]
 area = "scene"
@@ -313,7 +346,20 @@ done_when = [
   { id = "live", text = "With live conditions on, the wind comes from a named station record beside the SC116 swell" },
   { id = "glassy", text = "A zero-wind state draws a glassy sea, the morning the site is known for" },
 ]
-notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make."
+notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make. Status 2026-12-10: staged in v0.1.0 as climatology, not observation: medians by month and hour from NDBC 46092 (web-three/js/wind.js, data/climatology/pp_wind_hourly.js) set the chop, turn the FFT wind sea, and drive whitecaps (d458ee2) and the crest veil. Glassy criterion met. One-state is partly met: the value-noise ripple and the ten Gerstner trains keep their authored directions. Live is open: no observed wind. Andy, 2026-12-10: \"NE is offshore and clean\", applied in 9164aa0 (a wind is off the land by the break's shore or the regional coast). The fetch factor, the speed-to-chop mapping and the whitecap coverage formula (written from memory, not looked up) are assumptions."
+
+[[item.bp-wind-data.receipt]]
+criterion = "glassy"
+kind = "commit"
+ref = "4ae2771"
+at = 2026-12-10
+by = "agent"
+
+[[item.bp-wind-data.receipt]]
+kind = "commit"
+ref = "d458ee2"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-sky]
 area = "scene"
@@ -349,7 +395,19 @@ done_when = [
   { id = "varied", text = "Ten consecutive tour cuts use at least three different transitions" },
   { id = "measured-cams", text = "Lookout and pov stay out of the tour, as CONTROLS.md says" },
 ]
-notes = "Donor: src/waveTour.js and src/tour-transition.js (variable transitions, and the underwater scene that watches the waves go over; the animal scenes do not come across). The screensaver has been this repo's stated mission since 2026-08-11 and the hero read failed on 2026-08-14."
+notes = "Donor: src/waveTour.js and src/tour-transition.js (variable transitions, and the underwater scene that watches the waves go over; the animal scenes do not come across). The screensaver has been this repo's stated mission since 2026-08-11 and the hero read failed on 2026-08-14. Status 2026-12-10: screensaver mode is on staging (9b09768, touch in b363423): #screensaver=1 or the drawer button hides the interface, runs the Tour (now Drone, Cliff, Follow, Dive) on the wall clock, steps breaks with left and right or a swipe with a corner toast, zooms with the wheel or a pinch, and leaves on any other key or a tap. Andy asked for it synced to local time with a constant light at night for v1. Both criteria here are still open: the Tour cuts on a fixed cadence with no varied transitions, and the gliding flight of the donor was not built. Touch was driven with emulated events only."
+
+[[item.bp-tour-transitions.receipt]]
+kind = "commit"
+ref = "9b09768"
+at = 2026-12-10
+by = "agent"
+
+[[item.bp-tour-transitions.receipt]]
+kind = "commit"
+ref = "b363423"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-seabed-under]
 area = "scene"
@@ -362,7 +420,14 @@ done_when = [
   { id = "bed", text = "The underwater view draws the same CUDEM bed the model breaks on, not a second authored floor" },
   { id = "flora", text = "Flora sits where the survey or imagery puts it, with the source named" },
 ]
-notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view. Survey 2026-12-10 (Andy: \"our underwater experience and seabed floor seem weak compared to elnino, what can we import?\"): today's underwater view is a looking-up pass on the surface with one flat murk tint, and a bed shader built to be seen from above. Four things to bring, in order of gain: (1) src/dolphin/seabed-detail.js, the lit seabed whose rockiness comes from measured slope and ridge curvature, with per-break bedrock shading and low outcrops; its Steamer Lane profile (flat bedded mudstone ledges) is the same geology three miles west; (2) src/dolphin/seabed-flora.js, kelp and surfgrass on the surveyed bed, to stand where this repo's kelp canopy mask already is; (3) the underwater optics in src/water.js (UNDER_EXTINCTION, colour and visibility falling off with distance, glints in the window overhead); (4) the camera-under-wave rule, so the tour can go under on purpose. The donor's sunbeams are Cortes-only and tied to its fish schools."
+notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view. Survey 2026-12-10 (Andy: \"our underwater experience and seabed floor seem weak compared to elnino, what can we import?\"): today's underwater view is a looking-up pass on the surface with one flat murk tint, and a bed shader built to be seen from above. Four things to bring, in order of gain: (1) src/dolphin/seabed-detail.js, the lit seabed whose rockiness comes from measured slope and ridge curvature, with per-break bedrock shading and low outcrops; its Steamer Lane profile (flat bedded mudstone ledges) is the same geology three miles west; (2) src/dolphin/seabed-flora.js, kelp and surfgrass on the surveyed bed, to stand where this repo's kelp canopy mask already is; (3) the underwater optics in src/water.js (UNDER_EXTINCTION, colour and visibility falling off with distance, glints in the window overhead); (4) the camera-under-wave rule, so the tour can go under on purpose. The donor's sunbeams are Cortes-only and tied to its fish schools. Status 2026-12-10: a first pass is on staging (9e3a105): cam=dive, one underwater optical law (UNDER_GLSL), an underwater seabed path (rockiness measured from the survey's slope and ridge curvature; ledges, ripples, algae and surfgrass generated), and an instanced kelp forest under the canopy mask. The bed criterion is met. The flora criterion is partly met: plants stand where the photo-tuned canopy mask is on, but each plant's exact place is generated. None of the donor's code was used. Open: the kelp is sparse single stems, the bed is bright and low in rock-to-sand contrast, no light shafts."
+
+[[item.bp-seabed-under.receipt]]
+criterion = "bed"
+kind = "commit"
+ref = "9e3a105"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-camera-dial]
 area = "camera"
@@ -419,7 +484,14 @@ done_when = [
   { id = "wide", text = "On an ultrawide window the horizontal field of view is capped, so the wave does not shrink to a strip" },
   { id = "size", text = "Shot distance scales with wave height, so a knee-high month and an overhead day both fill the frame" },
 ]
-notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. Since 2026-12-10 the default is physical scale (physical-scale-default), and the presets were framed for a wave 3.2x taller: the cover camera shows a low swell near the horizon. This item is now what makes the default view read. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before."
+notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. Since 2026-12-10 the default is physical scale (physical-scale-default), and the presets were framed for a wave 3.2x taller: the cover camera shows a low swell near the horizon. This item is now what makes the default view read. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before. Status 2026-12-10 (a4cbeef, staged): the size criterion is met for the close-up, which scales with the drawn wave and floats on the surface. Found on the way: the cliff camera stood inside a house at Second Peak since the houses were added, breaking Cliff, Follow and two Tour legs; it now clears the footprints and stands at the cliff edge where blocked. The portrait criterion is open: the fixes were checked in landscape, and the tour's drone leg is a dark, mostly empty frame at 390x844."
+
+[[item.bp-peel-framing.receipt]]
+criterion = "size"
+kind = "commit"
+ref = "a4cbeef"
+at = 2026-12-10
+by = "agent"
 
 [item.bp-landmark-shot]
 area = "camera"
@@ -554,6 +626,29 @@ title = "Save a clip of the tour from the page"
 kind = "feature"
 asked = "what should we prop back to pleasure point from el nino?"
 notes = "Donor: src/replay-video.js (Share Clip, hard camera cuts). Low priority: the donor records a ride, and here there is no ride to record, only the tour."
+
+# ---- Releases ----
+
+[item.release-v0-1-0]
+area = "platform"
+title = "v0.1.0 is tagged: a date and hour drive the simulation"
+kind = "release"
+asked = "merge to main and deploy to staging. we should tag this as a release in git"
+closed = { resolution = "done", at = 2026-12-10, by = "agent" }
+relates = ["tide-season-clock", "bp-sun-by-date", "bp-wind-data", "bp-crest-veil"]
+notes = "The repo's first tag, at 915776f, with CHANGELOG.md. The name v0.1.0 was the agent's choice; Andy has not objected. Staging was created for it: scripts/deploy-staging.sh publishes a pushed commit to GitHub Pages at andyed.github.io/pointbreak after running the tests. Production (mindbendingpixels.com/pleasurepoint) was not deployed and still shows the pre-clock build at 3.2x. Work landed after the tag (physical-scale default, cameras, underwater, screensaver) is on main and staging, under Unreleased in the changelog."
+
+[[item.release-v0-1-0.receipt]]
+kind = "external"
+ref = "git tag v0.1.0 at 915776fcc3e61a5bd83dae33b7d447841ef6fac2, pushed to origin"
+at = 2026-12-10
+by = "agent"
+
+[[item.release-v0-1-0.receipt]]
+kind = "url"
+ref = "https://andyed.github.io/pointbreak/build.json"
+at = 2026-12-10
+by = "agent"
 
 # ---- Backlog ----
 
