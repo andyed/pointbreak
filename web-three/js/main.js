@@ -42,6 +42,7 @@ import { applyConditionDay, nextGoodDay, CONDITION_DAYS } from './conditions.js'
 import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
+import { parseClock, formatClock, clockState } from './clock.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -242,6 +243,12 @@ const DRIFT_PERIOD_S = 300;
 let activeDayKey = null;     // conditions.js key currently applied (drift cursor)
 let activeDayLabel = null;   // HUD suffix; also set by day=live from the nowcast
 let activeMonthKey = null;   // climatological month currently applied (#month=)
+// The tide and season clock (#date=): one Pacific instant that sets the tide
+// and the month together. null = off, which is the shipped bare-URL state.
+// A hand-moved tide or a hand-picked month turns it off: the date would
+// otherwise name a tide or a month the screen no longer shows.
+let activeClockMs = null;
+let activeClock = null;      // clockState() of activeClockMs, for the readout
 let clampEnabled = true;     // #clamp=0 A/B revert: draw the requested H0 raw
 let activeClamp = null;      // set by setDerivedH0() when the peel floor binds
 
@@ -1470,6 +1477,11 @@ const monthControl = document.getElementById('monthControl');
 const monthValue = document.getElementById('monthValue');
 const tideControl = document.getElementById('tideControl');
 const tideValue = document.getElementById('tideValue');
+const clockControl = document.getElementById('clockControl');
+const clockValue = document.getElementById('clockValue');
+const clockBack = document.getElementById('clockBack');
+const clockFwd = document.getElementById('clockFwd');
+const clockOff = document.getElementById('clockOff');
 const fogControl = document.getElementById('fogControl');
 const fogValue = document.getElementById('fogValue');
 const fogBankControl = document.getElementById('fogBankControl');
@@ -1523,6 +1535,10 @@ function syncControlUI() {
     const ft = state.H0 * 3.28084;
     waveSizeValue.textContent = `${state.H0.toFixed(1)} m · ${ft.toFixed(1)} ft`;
   }
+  if (clockControl) clockControl.value = activeClock ? activeClock.date : '';
+  // Off, the line says what the control does; on, it is the readout.
+  if (clockValue) clockValue.textContent = clockReadout()
+    || 'Sets tide (NOAA Monterey) and month together, Pacific time';
   if (tideControl) tideControl.value = String(state.tide || 0);
   if (tideValue) {
     const tide = state.tide || 0;
@@ -1747,7 +1763,8 @@ function refreshHUD() {
   hudGeo.textContent = `${describeGeoState(state)} · ${structuralBreaker ? 'breaker anatomy' : 'legacy breaker'}`
     + (state.geoSpot ? ` · ${bedMode}` : '')
     + (activeDayLabel ? ` · ${activeDayLabel}` : '')
-    + (monthLabel ? ` · ${monthLabel}` : '');
+    + (monthLabel ? ` · ${monthLabel}` : '')
+    + (activeClock ? ` · ${clockReadout()}` : '');
   syncControlUI();
   // Every control mutator already ends here, so this is the one place a
   // permalink write can be hung without threading syncHash() through a
@@ -1929,6 +1946,46 @@ function setH0(value) {
 
 function stepH0(dir) {
   setH0((state.H0 || 0) + dir * H0_DEF.step);
+}
+
+// ---- the tide and season clock -----------------------------------------------
+function clearClock() {
+  activeClockMs = null;
+  activeClock = null;
+}
+
+// Apply an instant: predicted tide (clamped to the band the bed can draw) and
+// the Pacific month's climatological size. `keep` lets a permalink's explicit
+// #tide= or #month= win for its own part, the way an explicit #h0 beats a month.
+function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
+  if (!Number.isFinite(utcMs)) return null;
+  activeClockMs = utcMs;
+  activeClock = clockState(utcMs, { tideRange: TIDE_RANGE });
+  if (!keepTide) state.tide = activeClock.tide.drawn;
+  // Tide first, then the month: setMonth decides the peel floor against the
+  // tide it finds (same order as the hash parser).
+  if (!keepOcean) setMonth(activeClock.monthKey);
+  refreshHUD();
+  return activeClock;
+}
+
+function stepClock(hours) {
+  setClock((activeClockMs ?? Date.now()) + hours * 3600000);
+}
+
+// One line for the drawer and the HUD. Says so when the predicted tide is
+// outside the band the model draws, and when the sun is down.
+function clockReadout() {
+  if (!activeClock) return null;
+  const c = activeClock;
+  const sgn = (v) => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)}`;
+  const tide = c.tide.clamped
+    ? `tide ${sgn(c.tide.predicted)} m predicted, drawn ${sgn(c.tide.drawn)} m (model limit)`
+    : `tide ${sgn(c.tide.predicted)} m`;
+  const sun = c.daylight
+    ? `sun ${c.sun.elevation.toFixed(0)}\u00b0 up at ${c.sun.azimuth.toFixed(0)}\u00b0`
+    : 'sun down';
+  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide} \u00b7 ${sun}`;
 }
 
 function setTide(value) {
@@ -2296,10 +2353,16 @@ function initControlUI() {
       opt.textContent = `${m.label} — ${m.H0.toFixed(2)} m`;
       monthControl.append(opt);
     }
-    monthControl.addEventListener('change', () => setMonth(monthControl.value));
+    monthControl.addEventListener('change', () => { clearClock(); setMonth(monthControl.value); });
   }
   waveSizeControl.addEventListener('input', () => setH0(waveSizeControl.value));
-  tideControl.addEventListener('input', () => setTide(tideControl.value));
+  tideControl.addEventListener('input', () => { clearClock(); setTide(tideControl.value); });
+  // datetime-local speaks wall time with no zone, which is exactly the
+  // #date= form: both mean Pacific time at the site, wherever the reader is.
+  clockControl?.addEventListener('change', () => setClock(parseClock(clockControl.value)));
+  clockBack?.addEventListener('click', () => stepClock(-1));
+  clockFwd?.addEventListener('click', () => stepClock(1));
+  clockOff?.addEventListener('click', () => { clearClock(); refreshHUD(); });
   fogControl?.addEventListener('input', () => setFog(fogControl.value));
   fogBankControl?.addEventListener('input', () => setFogBank(fogBankControl.value));
   document.querySelector('[data-action="burnoff"]')?.addEventListener('click', () => {
@@ -2813,6 +2876,13 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // decide the clamp against a tide the state is about to leave.
   if (h.has('tide')) state.tide = Math.min(Math.max(parseFloat(h.get('tide')) || 0, TIDE_RANGE[0]), TIDE_RANGE[1]);
   setMonth(h.has('month') ? h.get('month') : null);
+  // #date= supplies the tide and the month a permalink did not pin itself. A
+  // named #day= keeps its own ocean (the date then moves only the tide). It
+  // runs after the two lines above, and setClock sets its tide before its
+  // month, so the peel floor still sees the tide the state will have.
+  const clockMs = h.has('date') ? parseClock(h.get('date')) : null;
+  if (clockMs === null) clearClock();
+  else setClock(clockMs, { keepTide: h.has('tide'), keepOcean: h.has('month') || h.has('day') });
   // Fog rides on the day the way #tide= does: the day names a whole morning,
   // and an explicit value in the permalink is the author's own air — parsed
   // after the day block so the specific number wins.
@@ -3171,15 +3241,23 @@ function currentHashSnapshot() {
   return {
     preset: state.preset || null,
     cam: CAM_PRESETS[camIdx]?.name.toLowerCase() || null,
+    // Pacific wall time to the minute. Written whenever the clock is on; the
+    // tide and month it implies are then left out, below.
+    date: activeClock ? activeClock.date : null,
     day: activeDayKey,
     // No month under a day (the day claims the ocean); 'card' is written
     // explicitly when no month is on, because with January as the shipped
     // default a bare URL now MEANS January — silence no longer spells "card".
-    month: activeDayKey ? null : (activeMonthKey || 'card'),
+    month: activeDayKey ? null
+      : (activeClock && activeMonthKey === activeClock.monthKey) ? null
+      : (activeMonthKey || 'card'),
     // A month or a day already implies its own H0; writing h0 as well would
     // pin the size and make the named ocean unfalsifiable on reload.
     h0: (activeDayKey || activeMonthKey) ? null : state.H0?.toFixed(2),
-    tide: state.tide ? state.tide.toFixed(3) : null,
+    // Under the clock the tide is the date's own; pinning it as well would
+    // make the date unfalsifiable on reload (same rule as h0 under a month).
+    tide: (activeClock && state.tide === activeClock.tide.drawn) ? null
+      : (state.tide ? state.tide.toFixed(3) : null),
     // A day claims the air like it claims the ocean: under a named day the
     // fog values are the day's own, and writing them as well would pin the
     // day's air and make it unfalsifiable on reload (same rule as h0 above).

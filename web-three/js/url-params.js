@@ -58,7 +58,7 @@ export function wrapWidthSeconds(spec, T, LAM) {
 // so the same view always serialises to the same string — otherwise two people
 // on the same screen produce different links and neither can tell why.
 export const ROUND_TRIP_PARAMS = [
-  'preset', 'cam', 'day', 'month', 'h0', 'tide', 'fog', 'bank', 'burnoff',
+  'preset', 'cam', 'date', 'day', 'month', 'h0', 'tide', 'fog', 'bank', 'burnoff',
   'bed', 'surfer', 'board', 'look', 'section', 'audio', 'speed', 'controls',
 ];
 

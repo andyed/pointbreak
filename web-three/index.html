@@ -69,6 +69,16 @@
           <span>Condition day</span><span class="control-state">Preset ocean</span>
         </button>
       </div>
+      <div class="select-control clock-control">
+        <label class="range-label" for="clockControl"><span>Date and hour</span></label>
+        <span class="clock-row">
+          <button type="button" id="clockBack" aria-label="One hour earlier">&minus;1 h</button>
+          <input id="clockControl" type="datetime-local" step="900">
+          <button type="button" id="clockFwd" aria-label="One hour later">+1 h</button>
+          <button type="button" id="clockOff" aria-label="Turn the date off">Off</button>
+        </span>
+        <output id="clockValue" class="select-note clock-note" for="clockControl"></output>
+      </div>
       <label class="select-control" for="monthControl">
         <span class="range-label">
           <span>Month of year</span>

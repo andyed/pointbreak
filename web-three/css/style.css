@@ -201,6 +201,32 @@ body.menu-open .control-drawer { transform: translateX(0); visibility: visible; 
 .select-control select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .select-note { color: var(--secondary); font-size: 12px; line-height: 1.4; }
 
+/* The tide and season clock: one row, the date between its hour steps. Same
+   ink-on-raised-panel pair as the select above (#f4f7f8 on #141e23, over 15:1).
+   The row never changes height: the readout sits in the label line. */
+.clock-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; }
+.clock-row input,
+.clock-row button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
+/* Tighter than the buttons: a native date-and-time field needs about 185 px
+   for its AM/PM part at 390 px wide. */
+.clock-row input { width: 100%; min-width: 0; padding: 0 6px; font-size: 13px; color-scheme: dark; }
+.clock-row button { cursor: pointer; white-space: nowrap; }
+.clock-row input:focus-visible,
+.clock-row button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Two lines are reserved whether the clock is on or off, so the controls
+   below never move when the readout changes length. */
+.clock-note { display: block; min-height: calc(2 * 1.4em); }
+
 .readout { border-bottom: 1px solid var(--line); }
 .readout summary {
   min-height: 52px;
