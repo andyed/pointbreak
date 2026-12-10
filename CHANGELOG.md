@@ -15,6 +15,7 @@ Work from October 2026 that had been sitting uncommitted in the main checkout, a
 
 ### Added
 
+- **Under water.** A `dive` camera, and a dive leg in the screensaver tour. One optical law for everything seen from below (colour lost with distance, red first; scattered light brighter looking up). The seabed has its own underwater shading: rock where the survey is steep or stands proud, drawn as bedded mudstone ledges with algae and shallow surfgrass, sand with ripples elsewhere, and caustics that drift instead of sitting on a grid. A kelp forest stands under the canopy the surface already paints. The ledges, ripples, algae and plant placement are generated detail below the survey's resolution. The white seam at the far edge of the underwater view is gone.
 - **Equivalent deep-water forcing** (`#deshoal=1`, off by default): live and monthly heights observed at the 15 m site are divided by the finite-depth shoaling coefficient before the model re-shoals them, so they are not shoaled twice.
 - **Essay experiments.** The essay drives embedded simulations from one clock and one tide slider (`web-three/js/essay-bridge.js`, `docs/figures/js/wave-experiments.js`).
 - A typed `#h0` survives a month or a day in a shared link; a stale live-ocean fetch can no longer replace a later choice.

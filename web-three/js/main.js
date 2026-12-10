@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { makeState, applyPreset, PRESETS, describeGeoState, PARAM_DEFS,
          reefWindowKnots, PEEL_FLOOR, peelFloorH0 } from '../../shared/params.js';
-import { GRID_VERT, GRID_FRAG, SKY_VERT, SKY_FRAG, BED_VERT, BED_FRAG,
+import { GRID_VERT, GRID_FRAG, SKY_VERT, SKY_FRAG, BED_VERT, BED_FRAG, KELP_FOREST_VERT, KELP_FOREST_FRAG, KELP_FOREST_COUNT,
          SPRAY_VERT, SPRAY_FRAG, CURTAIN_VERT, CURTAIN_FRAG, SPLASHUP_VERT, SPLASHUP_FRAG,
          PLUME_VERT, PLUME_FRAG,
          SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
@@ -748,6 +748,35 @@ veilMesh.visible = false;
 veilMesh.renderOrder = 2;    // over the water and the spray it rises from
 world.add(veilMesh);
 
+// ---------- the kelp forest (under water only) ----------
+// Instanced ribbons placed in the vertex shader from the surveyed bed and the
+// canopy mask (shaders.js KELP_FOREST_*). Drawn only while the eye is under
+// water: from above the opaque surface hides every plant, so it would be cost
+// with nothing to show.
+const kelpGeo = new THREE.InstancedBufferGeometry();
+{
+  const SEG = 12, pos = [], idx = [];
+  for (let i = 0; i <= SEG; i++) { const y = i / SEG - 0.5; pos.push(-0.5, y, 0, 0.5, y, 0); }
+  for (let i = 0; i < SEG; i++) { const a = 2*i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  kelpGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  kelpGeo.setIndex(idx);
+  let seed = 0x6b656c70;
+  const random = () => { seed = (1664525*seed + 1013904223) >>> 0; return seed/4294967296; };
+  const seeds = new Float32Array(KELP_FOREST_COUNT*3);
+  for (let i = 0; i < KELP_FOREST_COUNT; i++) {
+    seeds[i*3] = -300 + 600*random(); seeds[i*3 + 1] = random(); seeds[i*3 + 2] = random();
+  }
+  kelpGeo.setAttribute('aKelpSeed', new THREE.InstancedBufferAttribute(seeds, 3));
+  kelpGeo.instanceCount = KELP_FOREST_COUNT;
+}
+const kelpForest = new THREE.Mesh(kelpGeo, new THREE.ShaderMaterial({
+  vertexShader: KELP_FOREST_VERT, fragmentShader: KELP_FOREST_FRAG, uniforms,
+  side: THREE.DoubleSide,
+}));
+kelpForest.frustumCulled = false;
+kelpForest.visible = false;
+world.add(kelpForest);
+
 // ---------- the curtain (default ON; #curtain=0 reverts) ----------
 // The falling sheet joining the bent lip back down to the face — the geometry
 // the 2026-08-22 overhang measurement said was missing (TODO, top). A strip:
@@ -935,7 +964,8 @@ const skyMat = new THREE.ShaderMaterial({
   fragmentShader: SKY_FRAG,
   // shared objects — one sim time, and the fog dial so a socked-in day
   // flattens the dome to the same haze the surface fog fades toward
-  uniforms: { u_time: uniforms.u_time, u_fogAmt: uniforms.u_fogAmt, u_sunDir: uniforms.u_sunDir, u_sunUp: uniforms.u_sunUp },
+  uniforms: { u_time: uniforms.u_time, u_fogAmt: uniforms.u_fogAmt, u_sunDir: uniforms.u_sunDir, u_sunUp: uniforms.u_sunUp,
+              u_camUnder: uniforms.u_camUnder },
   side: THREE.BackSide,
   depthWrite: false,
 });
@@ -1363,6 +1393,16 @@ const CAM_PRESETS = [
       : [coverK()*COVER_STANDOFF_M, coverEyeM(), breakLineJS(coverK()*COVER_STANDOFF_M) + coverK()*COVER_STANDOFF_M*0.55],
     target: () => aimOn() ? [aimState.cx, coverK()*COVER_AIM_Y_M, aimState.cz]
                           : [0, coverK()*COVER_AIM_Y_M, breakLineJS(0)], fov: 28, near: 0.15 },
+  // ---- Dive: under the wave (2026-12-10) -----------------------------------
+  // The underwater shot: outside the break and down-point of the aim station,
+  // at about half the water's depth, looking in and up at the breaking crest
+  // from below with the seabed running away under it. Parked on the same
+  // set-peak station as Cover, so the two are the same wave from either side
+  // of the surface. The frame loop holds it under the surface (DIVE_UNDER_M)
+  // and the world clamp holds it off the bed.
+  { name: 'Dive',   pos: () => { const [x, z] = diveStation(); return [x, diveEyeY(x, z), z]; },
+    target: () => aimOn() ? [aimState.cx - 4, -0.15, aimState.cz + 3]
+                          : [-4, -0.15, breakLineJS(-4) + 3], fov: 62, near: 0.15 },
   { name: 'Point',  pos: () => [0, 560, 200],                                 target: () => [0, 0, 140] },
   { name: 'Follow', pos: () => cliffStation(cliffStationX()),                 target: () => [0, 2, breakLineJS(0) - 11] },
   { name: 'POV',    pos: () => [0, 2, breakLineJS(0) - 11],                   target: () => [30, 2, breakLineJS(30) - 11],
@@ -1379,7 +1419,8 @@ const BASE_FOV = 50;
 // SIM-time cadence (rate independence: pausing freezes the cut clock too, and
 // speed scaling shortens the shots with the waves). No easing by design — a
 // cut reads as a camera change; a glide reads as a mistake.
-const TOUR_SHOTS = ['Drone', 'Cliff', 'Follow'];
+// Dive joined on 2026-12-10: the tour goes under once per round.
+const TOUR_SHOTS = ['Drone', 'Cliff', 'Follow', 'Dive'];
 const TOUR_CUT_S = 24;
 let tourLeg = -1;   // last leg applied; -1 forces a cut on the first frame
 
@@ -1409,11 +1450,23 @@ controls.addEventListener('start', () => { userOrbited = true; });
 // The shots that follow the aim point per frame while the user has not taken
 // over. Follow is deliberately absent — it tracks the rider, who already rides
 // the baked line (m4RideSolve), so it aims off the bake by construction.
-const AIM_SHOTS = new Set(['Cliff', 'Lineup', 'Drone', 'Cover']);
+const AIM_SHOTS = new Set(['Cliff', 'Lineup', 'Drone', 'Cover', 'Dive']);
 // Cover follows the drawn wave (camera-framing.js): the three COVER_* numbers
 // are its geometry at the reference wave, scaled by how tall this one is drawn.
 // The eye keeps a floor so the lens stays above the chop on the smallest days.
 const COVER_FLOAT_M = 0.5;
+// Dive stands 8 m down-point and 12 m seaward of the aim station.
+const DIVE_UNDER_M = 0.6;             // never closer to the surface than this
+function diveStation() {
+  return aimOn() ? [aimState.cx + 8, aimState.cz - 12] : [8, breakLineJS(8) - 12];
+}
+// Eye height in stage y (0 = still water): 0.55 of the way down, at most 2.2 m
+// under. Where there is no bed to measure, a declared 1.8 m.
+function diveEyeY(x, z) {
+  if (!state.geoSpot) return -1.8;
+  const depth = uniforms.u_waterLevel.value - bedElevAt(state.geoSpot, x, z);
+  return Number.isFinite(depth) && depth > 0.9 ? -Math.min(2.2, 0.55 * depth) : -0.9;
+}
 function coverK() { return coverScale(state.H0, getVis()); }
 function coverEyeM() { return Math.max(0.55, coverK()*COVER_EYE_M); }
 
@@ -2916,6 +2969,10 @@ function frame(now) {
   // photographer instead: never lower than COVER_FLOAT_M above the water at
   // its own position. Only while the preset is in charge; an orbit is the
   // reader's own camera and may dive.
+  if (!userOrbited && CAM_PRESETS[camIdx].name === 'Dive') {
+    const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    if (Number.isFinite(s)) camera.position.y = Math.min(camera.position.y, s - DIVE_UNDER_M);
+  }
   if (!userOrbited && CAM_PRESETS[camIdx].name === 'Cover') {
     const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
     if (Number.isFinite(s)) camera.position.y = Math.max(camera.position.y, s + COVER_FLOAT_M);
@@ -2927,6 +2984,7 @@ function frame(now) {
     ? lastRiderSurface.position.y
     : oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
   uniforms.u_camUnder.value = camera.position.y < camSurfaceY ? 1 : 0;
+  kelpForest.visible = uniforms.u_camUnder.value > 0.5 && uniforms.u_depthMix.value > 0.5;
   // The dome sits under `world`, so its position is the eye in STAGE
   // coordinates; the same vector is the fragment shaders' eye (u_camStage).
   skyMesh.position.set(camera.position.x, camera.position.y, camera.position.z * Z_SIGN);

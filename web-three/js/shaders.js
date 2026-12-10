@@ -299,6 +299,39 @@ vec3 skyColor(vec3 rd, float t){
 }
 `;
 
+// ---------- under water: the colour of the water and what it takes away ----------
+// One law for everything seen from below the surface (2026-12-10): the seabed,
+// the underside of the surface, the kelp and the backdrop. Before this the bed
+// faded to one murk constant, the surface to another, and the dome stayed sky,
+// which showed as a white seam where the far bed and the far surface failed to
+// meet.
+//
+// underWaterColor(dir) is the light scattered back along a view ray: brighter
+// looking up toward the surface, darker looking down, scaled by daylight.
+// underFog() attenuates a surface colour over the sight distance and fills in
+// that scattered light. Red is absorbed fastest, so distance turns things teal
+// before it hides them (the idea is the donor's UNDER_EXTINCTION, mavericks
+// src/water.js; the coefficients are this repo's).
+//
+// Sight distance is a stated legibility allowance, as it already was: the
+// green e-fold is 33 m, where Monterey Bay's is a few metres.
+// Requires SKY_GLSL (u_sunUp). Does not declare u_camUnder; each shader that
+// branches on it declares it.
+export const UNDER_GLSL = `
+const vec3 UNDER_K = vec3(0.058, 0.030, 0.034);    // per metre of sight, r g b
+vec3 underWaterColor(vec3 dir){
+  float up = clamp(dir.y, -1.0, 1.0);
+  vec3 level = vec3(0.062, 0.200, 0.205);
+  vec3 c = up < 0.0 ? mix(level, vec3(0.020, 0.080, 0.092), smoothstep(0.0, 0.7, -up))
+                    : mix(level, vec3(0.190, 0.420, 0.415), smoothstep(0.0, 0.9, up));
+  return c*(0.30 + 0.70*u_sunUp);
+}
+vec3 underFog(vec3 col, float dist, vec3 dir){
+  vec3 T = exp(-UNDER_K*max(dist, 0.0));
+  return col*T + underWaterColor(dir)*(1.0 - T);
+}
+`;
+
 // ---------- marine-layer fog ----------
 // ONE fog law for water, land and seabed: GRID_FRAG and BED_FRAG both splice
 // this chunk (it replaced constants duplicated across them, 2026-08-27), so
@@ -1662,6 +1695,7 @@ ${SKY_GLSL}
 ${DETAIL_GLSL}
 ${KELP_GLSL}
 ${FOG_GLSL}
+${UNDER_GLSL}
 ${WHITEWATER_MATERIAL_GLSL}
 
 uniform float u_camUnder;   // 1 when the eye is below the water surface
@@ -1938,6 +1972,9 @@ void main() {
     }
     float dyL = max(u_camStage.y - vWorldPos.y, 0.0);
     vec3 colL = mix(landCol, skyColor(-V, t), fogAmount(dist, dyL, worldXZ, t));
+    // From under water the beach is behind water, not air: without this the
+    // strip at the waterline printed as a white seam across the dive view.
+    if (u_camUnder > 0.5) colL = underFog(landCol*0.45, dist, -V);
     gl_FragColor = vec4(colL, 1.0);
     return;
   }
@@ -2821,10 +2858,13 @@ void main() {
     float up = clamp(dot(Ng, normalize(vWorldPos - u_camStage)), 0.0, 1.0);
     float window = smoothstep(0.62, 0.80, up);       // sin(48.6deg) ~ 0.75
     vec3 through = skyColor(refract(-V, -Ng, 1.0/1.333), t);
-    vec3 mirror  = vec3(0.07, 0.16, 0.17) * 1.4;     // the water column, mirrored back
+    // Outside the window the surface is a mirror of the water below it.
+    vec3 viewDir = normalize(vWorldPos - u_camStage);
+    vec3 mirror  = underWaterColor(reflect(viewDir, -Ng))*1.25;
     col = mix(mirror, through, window);
-    col = mix(col, vec3(0.93, 0.95, 0.96), clamp(foamM, 0.0, 0.9));  // foam from below
-    col = mix(vec3(0.06, 0.15, 0.16), col, exp(-0.022*dist));        // murk
+    // Foam from below is a bright, soft-edged ceiling of bubbles, lit from above.
+    col = mix(col, vec3(0.86, 0.93, 0.93), clamp(foamM, 0.0, 0.9));
+    col = underFog(col, dist, viewDir);
   }
 
   // gentle grade for parity with web/'s output transform
@@ -3575,10 +3615,15 @@ void main() {
 
 export const SKY_FRAG = `
 uniform float u_time;
+uniform float u_camUnder;
 varying vec3 vDir;
 ${SKY_GLSL}
+${UNDER_GLSL}
 void main() {
   vec3 col = skyColor(normalize(vDir), u_time);
+  // Under water the backdrop is water: where the far bed and the far surface
+  // do not quite meet, this is what shows, and it must not be sky.
+  if (u_camUnder > 0.5) col = underWaterColor(normalize(vDir));
   col = pow(clamp(col, 0.0, 1.0), vec3(0.92));   // same grade as the water
   gl_FragColor = vec4(col, 1.0);
 }
@@ -3638,6 +3683,8 @@ ${DETAIL_GLSL}
 ${SKY_GLSL}
 ${BED_OUTSIDE_GLSL}
 ${FOG_GLSL}
+${UNDER_GLSL}
+uniform float u_camUnder;   // 1 when the eye is below the water surface
 
 #define sunDirB u_sunDir
 
@@ -3703,6 +3750,87 @@ void main(){
   float grain = vnoise2(xz*1.9)*0.55 + vnoise2(xz*0.5)*0.45;
   vec3 albedo = mix(sand, reef, smoothstep(0.05, 0.35, slope)) * (0.85 + 0.3*grain);
 
+  // ---- seen from under water (2026-12-10) ----
+  // A separate path, so the bed as seen through the surface from above is
+  // byte-for-byte what it was. From below, the plain sand-to-reef ramp read as
+  // an empty plane: the survey's 7 m posts carry the bench but none of what a
+  // diver sees on it.
+  //
+  // MEASURED here: depth, slope and ridge curvature, all from the survey.
+  // GENERATED here: the bedding ledges, sand ripples, algae and surfgrass
+  // patterns. They follow the measured rockiness and depth, but their detail
+  // is illustration at a scale the survey does not resolve. The rock is drawn
+  // as Purisima-style bedded mudstone, the formation the point is cut from.
+  if (u_camUnder > 0.5) {
+    float sightU = length(u_camStage - vBedPos);
+    vec3 viewU = (vBedPos - u_camStage)/max(sightU, 1e-3);
+    float nearK = 1.0 - smoothstep(18.0, 60.0, sightU);        // fine detail only where a pixel can hold it
+
+    // Rockiness: steep ground, and ground that stands proud of its surroundings.
+    float e3 = 3.0;
+    float lap = (bedElevM(xz + vec2(e3,0.0)) + bedElevM(xz - vec2(e3,0.0))
+               + bedElevM(xz + vec2(0.0,e3)) + bedElevM(xz - vec2(0.0,e3))
+               - 4.0*bedElevM(xz))/(e3*e3);
+    float ridge = smoothstep(0.002, 0.020, -lap);
+    float benchN = vnoise2(xz*0.045 + vec2(3.1, -7.7))*0.6 + vnoise2(xz*0.13 - vec2(9.2, 1.4))*0.4;
+    // The bench is mostly rock in the kelp band's depths and gives way to sand
+    // in deeper water and in the low, sheltered pockets between ridges.
+    float bench = 1.0 - smoothstep(7.0, 13.0, vBedDepth);
+    float rock = clamp(max(smoothstep(0.04, 0.24, slope), ridge)
+                     + bench*smoothstep(0.34, 0.62, benchN), 0.0, 1.0);
+
+    // Bedding: thin tilted beds outcrop as parallel ledges. A sawtooth across
+    // the strike gives each bed a lit tread and a shadowed riser.
+    vec2 strike = normalize(vec2(0.92, 0.39));
+    vec2 dip = vec2(-strike.y, strike.x);
+    float warp = (vnoise2(xz*0.07) - 0.5)*5.0 + (vnoise2(xz*0.31 + 4.0) - 0.5)*1.1;
+    float q = dot(xz, dip)/2.4 + warp;
+    float saw = fract(q);
+    float riser = smoothstep(0.80, 0.96, saw);                  // the last fifth of each bed is its face
+    float bedTone = 0.82 + 0.30*vnoise2(vec2(floor(q)*7.13, 2.0));   // beds differ in colour
+    vec3 mud = vec3(0.335, 0.315, 0.265)*bedTone;
+    vec3 rockCol = mix(mud, mud*0.42, riser*nearK);
+    // Living cover on the rock: dark turf on the treads, pink crust in patches.
+    float turfN = vnoise2(xz*0.9 + vec2(1.7, 5.3));
+    float crustN = vnoise2(xz*0.36 - vec2(6.1, 2.2));
+    rockCol = mix(rockCol, vec3(0.115, 0.155, 0.095), 0.55*smoothstep(0.42, 0.75, turfN)*(1.0 - riser));
+    rockCol = mix(rockCol, vec3(0.360, 0.215, 0.235), 0.40*smoothstep(0.58, 0.82, crustN)*nearK);
+    // Surfgrass on the shallow rock, in beds, where the waves keep the sand off.
+    float grassBand = smoothstep(0.4, 1.0, vBedDepth)*(1.0 - smoothstep(2.6, 4.2, vBedDepth));
+    float grass = grassBand*smoothstep(0.46, 0.70, vnoise2(xz*0.11 + vec2(-13.0, 8.0)));
+    rockCol = mix(rockCol, vec3(0.150, 0.300, 0.105)*(0.75 + 0.5*vnoise2(xz*2.6)), 0.75*grass);
+
+    // Sand: pale, with ripples lying along the crests of the waves that make them.
+    float rip = sin(dot(xz, vec2(0.21, 0.98))*17.0 + (vnoise2(xz*0.5) - 0.5)*6.0);
+    vec3 sandCol = sand*(0.88 + 0.22*grain)*(1.0 + 0.07*rip*nearK);
+
+    vec3 albedoU = mix(sandCol, rockCol, rock);
+    // Relief the survey cannot give: tilt the normal across each bed's riser
+    // and along the sand ripples.
+    vec3 Nu = normalize(N + vec3(dip.x, 0.0, dip.y)*(rock*nearK*(riser*1.6 - 0.10))
+                          + vec3(0.21, 0.0, 0.98)*((1.0 - rock)*nearK*0.10*rip));
+
+    // Light: what the column lets down, on the slope facing it, plus caustics.
+    // Gentler than the above-water bottom tint's coefficients: at the 2 to 4 m
+    // this view lives in, a real bed keeps its warm tones (first render was a
+    // uniform teal).
+    vec3 kDown = vec3(0.26, 0.10, 0.09);
+    vec3 down = mix(vec3(0.40), exp(-kDown*vBedDepth), 0.70)*2.45*(0.30 + 0.70*u_sunUp);
+    float lamU = 0.40 + 0.60*clamp(dot(Nu, sunDirB), 0.0, 1.0);
+    // Caustics drift and tear instead of sitting on a lattice: the cell
+    // pattern is carried on a slow warp, so no two patches of floor match.
+    vec2 cw = xz + 2.2*vec2(vnoise2(xz*0.16 + vec2(u_time*0.06, 0.0)),
+                            vnoise2(xz*0.16 + vec2(7.3, -u_time*0.05)));
+    float cF = smoothstep(9.0, 0.8, vBedDepth)*clamp(dot(Nu, sunDirB), 0.0, 1.0)*u_sunUp;
+    float caus = cF > 0.01 ? bedCaustic(cw, u_time)*cF : 0.0;
+    vec3 colU = albedoU*lamU*down*(1.0 + 1.25*caus) + vec3(0.55, 0.62, 0.58)*caus*0.10;
+    // A soft contact shadow under each riser so the ledges sit on the bed.
+    colU *= 1.0 - 0.25*rock*nearK*smoothstep(0.62, 0.80, saw)*(1.0 - riser);
+
+    gl_FragColor = vec4(underFog(colU, sightU, viewU), 1.0);
+    return;
+  }
+
   float lam = 0.35 + 0.65*clamp(dot(N, sunDirB), 0.0, 1.0);
 
   // Beer-Lambert down from the surface and back to the eye. Same coastal
@@ -3747,5 +3875,111 @@ void main(){
   vec3 VB = normalize(u_camStage - vBedPos);
   col = mix(col, skyColor(-VB, u_time), fogAmount(sight, dyB, xz, u_time));
   gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+// ---------- the kelp forest (under water only, 2026-12-10) ----------
+// From above, the kelp is the dark canopy the water shader paints from
+// kelpMask(), tuned against the aerial photograph. Under water that canopy
+// had nothing holding it up. These are the plants: instanced ribbons standing
+// from the surveyed bed to the surface wherever the SAME mask says there is
+// canopy, so the forest below is under the canopy above by construction.
+//
+// MEASURED: where the bed is, how deep, and (through the mask's depth band)
+// which depths carry kelp. GENERATED: which exact metre a plant stands on
+// inside a canopy patch, its blades, and its sway. The sway follows the
+// swell's own phase at the plant, so the forest leans with each wave.
+// Idea from the donor's seabed flora (mavericks src/dolphin/seabed-flora.js);
+// none of its code is used.
+export const KELP_FOREST_COUNT = 5200;
+export const KELP_FOREST_VERT = `
+attribute vec3 aKelpSeed;     // (station x, two uniform randoms)
+uniform float u_time;
+uniform vec3  u_camStage;
+varying vec2  vKelpUV;        // x across the ribbon -1..1, y along the plant 0..1
+varying vec3  vKelpPos;
+varying float vKelpSeed;
+varying float vKelpOn;
+varying float vKelpH;         // the plant's height, m
+${MODEL_GLSL}
+${KELP_GLSL}
+${BED_OUTSIDE_GLSL}
+
+void main(){
+  vKelpUV = vec2(position.x*2.0, position.y + 0.5);
+  vKelpSeed = aKelpSeed.z;
+  vKelpOn = 0.0;
+  vKelpH = 1.0;
+  vKelpPos = vec3(0.0);
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+
+  float x0 = aKelpSeed.x, r1 = aKelpSeed.y, r2 = aKelpSeed.z;
+  // Scatter across the band the canopy can occupy: from well outside the break
+  // line to just inside it.
+  vec2 xz = vec2(x0, breakLine(x0) + mix(-240.0, 50.0, r1));
+  float bedY = bedElevM(xz) - u_waterLevel;
+  float depth = -bedY;
+  if (!(depth > 1.4)) return;
+  // A plant stands only where the canopy mask is on, more of them where it is denser.
+  float k = kelpMask(xz, depth);
+  if (k < 0.30 + 0.5*r2) return;
+
+  float v = position.y + 0.5;                       // 0 at the holdfast, 1 at the surface
+  float h = depth*0.97;
+  vKelpH = h;
+  // Sway: the swell pushes the plant shoreward and back once per wave, more
+  // toward the top; a slower lean rides on it so neighbours do not move as one.
+  float w = 2.0*PI/u_T;
+  float ph = w*u_time - rayPhase(xz);
+  float reach = (0.35 + 0.10*depth)*pow(v, 1.6);
+  vec2 lean = vec2(0.25*sin(u_time*0.21 + r2*31.0), sin(ph) + 0.35*sin(u_time*0.33 + r1*17.0))*reach;
+  vec3 P = vec3(xz.x + lean.x, bedY + v*h, xz.y + lean.y);
+  if (!(P.x == P.x && P.y == P.y && P.z == P.z)) return;   // NaN guard (house rule)
+
+  // A ribbon turned to the camera about its own (near-vertical) axis.
+  vec3 toCam = u_camStage - P;
+  vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toCam) + vec3(1e-4, 0.0, 0.0));
+  // The ribbon is the reach of the blades either side of the stipe; the
+  // fragment shader cuts the stipe and the blades out of it.
+  float width = (0.75 + 0.45*v)*(0.6 + 0.4*r2);
+  P += side*(position.x*width);
+  vKelpPos = P;
+  vKelpOn = 1.0;
+  gl_Position = projectionMatrix*modelViewMatrix*vec4(P, 1.0);
+}
+`;
+
+export const KELP_FOREST_FRAG = `
+uniform float u_time;
+uniform vec3  u_camStage;
+varying vec2  vKelpUV;
+varying vec3  vKelpPos;
+varying float vKelpSeed;
+varying float vKelpOn;
+varying float vKelpH;
+${SKY_GLSL}
+${UNDER_GLSL}
+void main(){
+  if (vKelpOn < 0.5) discard;
+  float ux = vKelpUV.x, u = abs(ux), v = vKelpUV.y;
+  // A thin stipe up the middle, and blades leaving it alternately left and
+  // right about every 0.4 m, narrow and pointed, swept up toward their tips.
+  // (The first cut bulged symmetric lobes off the stipe and read as beads on
+  // a skewer.)
+  float ph = v*vKelpH*7.5 + vKelpSeed*40.0 - u*2.6;
+  float sideSign = sin(ph) > 0.0 ? 1.0 : -1.0;
+  float blade = pow(abs(sin(ph)), 3.2)*smoothstep(0.03, 0.14, v);
+  float onStipe = step(u, 0.045);
+  float onBlade = step(0.0, ux*sideSign)*step(u, 0.92*blade);
+  if (onStipe + onBlade < 0.5) discard;
+  // Olive-brown, translucent: a blade between the eye and the light glows amber.
+  vec3 dir = normalize(vKelpPos - u_camStage);
+  float back = pow(clamp(dot(dir, sunDir), 0.0, 1.0), 2.0)*u_sunUp;
+  float rib = 1.0 - smoothstep(0.0, 0.9, u/max(blade, 1e-3));   // lighter along a blade's midline
+  vec3 col = mix(vec3(0.085, 0.090, 0.032), vec3(0.200, 0.175, 0.060), onStipe > 0.5 ? 0.15 : 0.35 + 0.5*rib);
+  col *= 0.60 + 0.65*v;                                   // darker in the understorey
+  col += vec3(0.36, 0.29, 0.07)*back*(0.25 + 0.75*rib)*(1.0 - onStipe);
+  col *= 0.30 + 0.70*u_sunUp;
+  gl_FragColor = vec4(underFog(col, length(vKelpPos - u_camStage), dir), 1.0);
 }
 `;
