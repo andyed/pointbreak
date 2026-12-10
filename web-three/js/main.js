@@ -47,6 +47,7 @@ import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/cl
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility } from './clock.js';
 import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
+import { coverScale, clearStation } from './camera-framing.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -1193,8 +1194,23 @@ function cliffStation(x) {
   // "+" is the land side. The unmapped site has no measured cliff to stand on.
   if (!state.geoSpot) return [x, 16, breakLineJS(x) + 60];
   const top = cliffTop(state.geoSpot, x, MSL_ABOVE_NAVD88);
-  return [x, top.elev + EYE_H, top.z];
+  // Houses stand on the cliff since 2026-11-30 and one sat on this station at
+  // Second Peak: Cliff, Follow and two of the Tour's three legs showed a wall.
+  // Step to the nearest clear ground still on the cliff top, seaward first.
+  // Cached: Follow asks every frame. The key changes when the footprints load.
+  const key = `${state.geoSpot}|${x}|${buildingsLayer.loaded()}`;
+  if (cliffStationCache.key !== key) {
+    const st = clearStation(x, top.z, top.elev, {
+      blocked: (cx, cz) => buildingsLayer.blocked(cx, cz, CLIFF_CLEARANCE_M),
+      ground: (cx, cz) => bedElevAt(state.geoSpot, cx, cz) - MSL_ABOVE_NAVD88,
+    });
+    cliffStationCache.key = key;
+    cliffStationCache.value = [st.x, st.elev + EYE_H, st.z];
+  }
+  return cliffStationCache.value.slice();
 }
+const CLIFF_CLEARANCE_M = 3;          // keep a wall this far from the lens
+const cliffStationCache = { key: null, value: null };
 // The along-shore station Cliff/Follow stand at. 210 was tuned on Second Peak
 // and is past stageEnd for EVERY mapped spot (Sewers ends at x=75.6): each
 // preset re-centers the world on its own surf node, and off the measured
@@ -1343,10 +1359,10 @@ const CAM_PRESETS = [
   // framing, that is the clamp doing its job and the standoff wants raising,
   // not the clamp disabling.
   { name: 'Cover',  pos: () => aimOn()
-      ? [aimState.cx + COVER_STANDOFF_M, COVER_EYE_M, aimState.cz + COVER_STANDOFF_M*0.55]
-      : [COVER_STANDOFF_M, COVER_EYE_M, breakLineJS(COVER_STANDOFF_M) + COVER_STANDOFF_M*0.55],
-    target: () => aimOn() ? [aimState.cx, COVER_AIM_Y_M, aimState.cz]
-                          : [0, COVER_AIM_Y_M, breakLineJS(0)], fov: 28 },
+      ? [aimState.cx + coverK()*COVER_STANDOFF_M, coverEyeM(), aimState.cz + coverK()*COVER_STANDOFF_M*0.55]
+      : [coverK()*COVER_STANDOFF_M, coverEyeM(), breakLineJS(coverK()*COVER_STANDOFF_M) + coverK()*COVER_STANDOFF_M*0.55],
+    target: () => aimOn() ? [aimState.cx, coverK()*COVER_AIM_Y_M, aimState.cz]
+                          : [0, coverK()*COVER_AIM_Y_M, breakLineJS(0)], fov: 28, near: 0.15 },
   { name: 'Point',  pos: () => [0, 560, 200],                                 target: () => [0, 0, 140] },
   { name: 'Follow', pos: () => cliffStation(cliffStationX()),                 target: () => [0, 2, breakLineJS(0) - 11] },
   { name: 'POV',    pos: () => [0, 2, breakLineJS(0) - 11],                   target: () => [30, 2, breakLineJS(30) - 11],
@@ -1394,6 +1410,12 @@ controls.addEventListener('start', () => { userOrbited = true; });
 // over. Follow is deliberately absent — it tracks the rider, who already rides
 // the baked line (m4RideSolve), so it aims off the bake by construction.
 const AIM_SHOTS = new Set(['Cliff', 'Lineup', 'Drone', 'Cover']);
+// Cover follows the drawn wave (camera-framing.js): the three COVER_* numbers
+// are its geometry at the reference wave, scaled by how tall this one is drawn.
+// The eye keeps a floor so the lens stays above the chop on the smallest days.
+const COVER_FLOAT_M = 0.5;
+function coverK() { return coverScale(state.H0, getVis()); }
+function coverEyeM() { return Math.max(0.55, coverK()*COVER_EYE_M); }
 
 function applyCam(i) {
   camIdx = i;
@@ -2887,6 +2909,16 @@ function frame(now) {
     };
     clampEye(camera.position, false);
     if (!following && !pov && !touring) clampEye(controls.target, true);
+  }
+  // The close-up floats. At physical scale its eye is well under a metre off
+  // still water and every crest that passes would put the lens under (six of
+  // seven breaks, renders 2026-12-10). It rides the surface like a water
+  // photographer instead: never lower than COVER_FLOAT_M above the water at
+  // its own position. Only while the preset is in charge; an orbit is the
+  // reader's own camera and may dive.
+  if (!userOrbited && CAM_PRESETS[camIdx].name === 'Cover') {
+    const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    if (Number.isFinite(s)) camera.position.y = Math.max(camera.position.y, s + COVER_FLOAT_M);
   }
   // Read submersion AFTER scripted cameras have moved. POV already owns an
   // authoritative surface sample at its source; other cameras retain the

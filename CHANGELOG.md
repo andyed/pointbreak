@@ -8,6 +8,11 @@ Work from October 2026 that had been sitting uncommitted in the main checkout, a
 
 - **Wave height is drawn at physical scale by default.** The 3.2x exaggeration is now opt-in: View, Exaggerate wave height, or `#vis=3.2`, which is saved in shared links. At `#vis=3.2` the image is pixel-identical to v0.1.0. This changes the default picture.
 
+### Fixed
+
+- **The cliff camera no longer stands inside a house.** Since the houses were added on 2026-11-30 its station at Second Peak was inside one, so Cliff, Follow and two of the Tour's three shots showed a wall. It now checks the footprints and stands at the cliff edge where its view is blocked.
+- **The close-up frames the wave at any size.** Its distance and height scale with the drawn wave, and it floats on the surface so a passing crest lifts it.
+
 ### Added
 
 - **Equivalent deep-water forcing** (`#deshoal=1`, off by default): live and monthly heights observed at the 15 m site are divided by the finite-depth shoaling coefficient before the model re-shoals them, so they are not shoaled twice.
