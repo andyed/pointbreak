@@ -48,19 +48,46 @@ export function windAt(utcMs) {
   };
 }
 
+// How far a wind is off the land, 0 (off the sea or along the shore) to 1
+// (straight off the land). Two coasts count and the larger wins:
+//   * the break's own shore (stageShoreENU points at the land), which is what
+//     shelters the east side of the point from the prevailing westerly;
+//   * the regional coast. Northern Monterey Bay faces south, so the land is to
+//     the north and a north-easterly is off the land at every break, even
+//     where the local shore runs across it. Andy, 2026-12-10: "NE is offshore
+//     and clean."
+export const REGIONAL_LAND_BEARING_DEG = 0;
+export function offshoreness(fromDeg, profile) {
+  const regional = Math.cos((fromDeg - REGIONAL_LAND_BEARING_DEG) * DEG);
+  let local = -1;
+  if (profile) {
+    const [sx, sy] = profile.stageShoreENU;
+    local = Math.sin(fromDeg * DEG) * sx + Math.cos(fromDeg * DEG) * sy;
+  }
+  return Math.min(1, Math.max(0, Math.max(regional, local)));
+}
+
 // How much of the buoy's wind reaches the water at a break, by direction.
 // ASSUMPTION, not a measurement: a wind off the land has metres of fetch at
 // the break and one off the sea has the whole bay, so the offshore case is
-// scaled down. 0.4 offshore to 1.0 onshore, cosine between. `profile` is the
-// break's geo profile; stageShoreENU points at the land.
+// scaled down. 0.4 straight off the land to 1.0 for anything with no offshore
+// component, on the square root of the offshoreness: a wind 45 degrees off
+// the land is already mostly sheltered, not half sheltered.
 export const FETCH_OFFSHORE = 0.4;
 export function fetchFactor(fromDeg, profile) {
-  const [sx, sy] = profile.stageShoreENU;
-  // Unit vector toward where the wind comes from, dotted with landward:
-  // +1 = straight off the land, -1 = straight off the sea.
-  const offLand = Math.sin(fromDeg * DEG) * sx + Math.cos(fromDeg * DEG) * sy;
-  const onshore = (1 - Math.max(-1, Math.min(1, offLand))) / 2;
-  return FETCH_OFFSHORE + (1 - FETCH_OFFSHORE) * onshore;
+  return 1 - (1 - FETCH_OFFSHORE) * Math.sqrt(offshoreness(fromDeg, profile));
+}
+
+// How hard the wind lifts a veil off the standing crest, 0..1. ASSUMPTION:
+// nothing below 2 m/s, full from 8 m/s, scaled by how far the wind is off the
+// land (a veil is an offshore wind holding the crest up; an onshore wind
+// knocks the lip down instead). Uses the buoy speed, not the fetch-scaled one:
+// the crest stands above the sheltered water.
+export const VEIL_WIND_MPS = Object.freeze([2, 8]);
+export function veilStrength(speedMps, fromDeg, profile) {
+  if (!Number.isFinite(speedMps)) return 0;
+  const x = Math.min(1, Math.max(0, (speedMps - VEIL_WIND_MPS[0]) / (VEIL_WIND_MPS[1] - VEIL_WIND_MPS[0])));
+  return x * x * (3 - 2 * x) * offshoreness(fromDeg, profile);
 }
 
 // Wind speed at the water to the model's chop dial (0..1). ASSUMPTION, anchored
@@ -92,6 +119,8 @@ export function windState(utcMs, profile) {
   return {
     ...w, fetch, atBreak,
     chop: chopFromWind(atBreak),
+    offshore: offshoreness(w.from, profile),
+    veil: veilStrength(w.speed, w.from, profile),
     stageDir: profile ? windStageDir(w.from, profile) : [...AUTHORED_WIND_STAGE],
     label: `${compassPoint(w.from)} ${w.speed.toFixed(1)} m/s`,
   };

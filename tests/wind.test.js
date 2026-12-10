@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { windAt, windState, chopFromWind, fetchFactor, windStageDir, compassPoint,
+import { windAt, windState, chopFromWind, fetchFactor, offshoreness, veilStrength, windStageDir, compassPoint,
          AUTHORED_WIND_STAGE, FETCH_OFFSHORE, CHOP_MIN } from '../web-three/js/wind.js';
 import { parseClock, MONTH_KEYS } from '../web-three/js/clock.js';
 import { WIND_HOURLY, WIND_SOURCE } from '../data/climatology/pp_wind_hourly.js';
@@ -57,9 +57,27 @@ test('a wind off the land is scaled down, one off the sea is not', () => {
   const [sx, sy] = SECOND_PEAK.stageShoreENU;
   const landBearing = (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360;
   assert.ok(Math.abs(fetchFactor(landBearing, SECOND_PEAK) - FETCH_OFFSHORE) < 1e-9);
-  assert.ok(Math.abs(fetchFactor(landBearing + 180, SECOND_PEAK) - 1) < 1e-9);
-  const cross = fetchFactor(landBearing + 90, SECOND_PEAK);
-  assert.ok(Math.abs(cross - (FETCH_OFFSHORE + 1) / 2) < 1e-9);
+  // Straight off the sea by both coasts: due south, away from the local land too.
+  assert.equal(fetchFactor(180, SECOND_PEAK), 1);
+  assert.equal(offshoreness(180, SECOND_PEAK), 0);
+});
+
+test('a north-easterly is offshore at every break (Andy 2026-12-10)', () => {
+  for (const [key, pr] of Object.entries(PP_GEO_DATA.profiles)) {
+    assert.ok(offshoreness(45, pr) >= Math.cos(45 * Math.PI / 180) - 1e-9, key);
+    assert.ok(fetchFactor(45, pr) <= 0.58, `${key} ${fetchFactor(45, pr)}`);
+  }
+  // The typical January morning is cleaner than the typical July afternoon is rough.
+  const jan = windState(parseClock('2026-01-15T08:00'), SECOND_PEAK);
+  assert.ok(jan.chop < 0.12, `january morning chop ${jan.chop}`);
+});
+
+test('the veil needs wind and needs it off the land', () => {
+  assert.equal(veilStrength(1, 0, SECOND_PEAK), 0);          // too light
+  assert.equal(veilStrength(12, 180, SECOND_PEAK), 0);       // onshore, however strong
+  assert.ok(Math.abs(veilStrength(12, 0, SECOND_PEAK) - 1) < 1e-9);
+  assert.ok(veilStrength(5, 0, SECOND_PEAK) > 0 && veilStrength(5, 0, SECOND_PEAK) < 1);
+  assert.equal(veilStrength(NaN, 0, SECOND_PEAK), 0);
 });
 
 test('downwind in the stage frame is a unit vector, and opposite winds oppose', () => {

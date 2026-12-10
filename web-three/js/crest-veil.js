@@ -1,0 +1,139 @@
+// The crest veil: spray an offshore wind lifts off the standing crest and
+// lays back over the wave.
+//
+// Backported from El Niño Surfer (mavericks src/spray.js, CREST_VEIL and
+// emitCrestVeil, 00f28d50 / 1cd38b05). The numbers that describe the veil are
+// the donor's: it fades in as the wave stands up, holds through the throw and
+// goes with the break; puffs live 2.2-3.6 s, are 0.15-0.40 of the face across,
+// leave with most of the crest's own speed and are then taken by the wind;
+// dense to 0.3 of the face height above the crest, gone by 0.9.
+//
+// One donor number is changed. There the veil is absent below a 0.8 m face
+// and full from 3 m, set for breaks whose waves run 2 to 15 m. Pleasure Point
+// faces run about 1 to 3 m, and at the donor's thresholds a head-high wave in a
+// strong offshore wind showed almost nothing (first renders, 2026-12-10). Here
+// it is absent below 0.5 m and full from 2 m of physical face. Estimate.
+//
+// What is NOT the donor's is the mechanism. There it is a CPU particle system
+// with its own emitters. Here every puff is a function of (seed, time): it
+// samples the model's own crest at the moment it left, the same construction
+// the curtain uses (CURTAIN_VERT), so the veil cannot drift off the wave, has
+// no state, and replays identically at a given clock. It decides nothing about
+// breaking; it reads the break line, the set envelope and the section mask.
+//
+// Strength comes from the wind (wind.js veilStrength: how hard it blows and
+// how far off the land). With no wind on the clock the mesh is not drawn.
+
+import { SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
+
+export const VEIL_COUNT = 9000;
+
+export const VEIL_VERT = `
+attribute vec3 aVeilSeed;      // (station x in stage metres, two uniform randoms)
+uniform float u_veil;          // 0..1 wind strength for the veil (wind.js)
+uniform float u_veilWind;      // m/s the puffs end up drifting at, along u_windDir
+varying float vVeilA;
+varying vec2  vVeilUV;
+${SURFACE_PRELUDE}
+${SURFACE_GLSL}
+
+const float VEIL_LIFE_MIN = 2.2, VEIL_LIFE_MAX = 3.6;     // s
+const float VEIL_SIZE_MIN = 0.15, VEIL_SIZE_MAX = 0.40;   // share of the face height
+const float VEIL_MIN_H = 0.5, VEIL_FULL_H = 2.0;          // m of physical face, trough to crest
+const float VEIL_DRAG_S = 0.8;                            // s for the wind to take a puff
+const float VEIL_RISE_S = 1.2;                            // s for its rise to spend itself
+const float VEIL_GAIN = 0.55;                             // opacity of one puff at full strength
+
+void main(){
+  vVeilA = 0.0;
+  vVeilUV = position.xy;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);                 // off screen unless it earns a place
+  if (u_veil <= 0.001) return;
+
+  float x0 = aVeilSeed.x, r1 = aVeilSeed.y, r2 = aVeilSeed.z;
+  float r3 = hash21(vec2(x0*0.37, r1*91.7));
+  float r4 = hash21(vec2(r2*53.1, x0*0.11));
+
+  // Each puff repeats on its own period; its age is time since it left the crest.
+  float lifeS = mix(VEIL_LIFE_MIN, VEIL_LIFE_MAX, r1);
+  float age = mod(u_time + r2*97.0, lifeS);
+  float tE = u_time - age;                                // when it left
+
+  // The crest nearest the break line at that moment (CURTAIN_VERT's construction).
+  float zb = breakLine(x0);
+  float w  = 2.0*PI/u_T;
+  float kk = kLocalAt(vec2(x0, zb));
+  float kz = max(kk*cos(swellPhi()), 0.25*kk);
+  float thetaW = mod(w*tE - rayPhase(vec2(x0, zb)) + PI, 2.0*PI) - PI;
+  float tb = thetaW/w;                                    // s past the break line; negative = still standing up
+  float zc = zb + thetaW/kz;
+
+  float f1, p1, b1, c1, land, a1, k1;
+  vec3 P0 = surfacePos(vec2(x0, zc), tE, f1, p1, b1, c1, land, a1, k1);
+  float hD = crestCeilM(vec2(x0, zc));                    // drawn crest height, m
+  // Physical face height, so a small day stays small however much the display
+  // exaggerates it. crestCeilM is the crest above the mean, about 0.8 of the face.
+  float hP = hD/max(VIS, 1e-3)/0.8;
+
+  // When: in as the wave stands up, through the throw, off the white water after.
+  float when = smoothstep(-3.0, -1.2, tb)*(1.0 - smoothstep(2.0, 4.0, tb));
+  float env = setEnv(rayS(vec2(x0, zb)), tE);
+  float activity = env*env*reefWindow(x0)*breakMask(x0);
+  float amount = u_veil*when*activity*smoothstep(VEIL_MIN_H, VEIL_FULL_H, hP);
+  if (amount <= 0.002) return;
+
+  // Leaves with most of the crest's forward speed, then the wind takes it.
+  vec2 vw = u_windDir*u_veilWind;
+  vec2 v0 = vec2((r3 - 0.5)*1.6, (w/kz)*mix(0.65, 0.95, r4));
+  float drag = exp(-age/VEIL_DRAG_S);
+  vec2 dxz = vw*age + (v0 - vw)*VEIL_DRAG_S*(1.0 - drag);
+  float vy0 = (0.4 + 4.6*pow(r1, 1.4))*sqrt(max(hD, 0.0)/15.0);
+  float lift = exp(-age/VEIL_RISE_S);
+  float rise = vy0*VEIL_RISE_S*(1.0 - lift);
+  vec3 world = P0 + vec3(dxz.x, rise, dxz.y);
+  if (!(world.x == world.x && world.y == world.y && world.z == world.z)) return;   // NaN guard (house rule)
+
+  float u01 = age/lifeS;
+  float heightFade = 1.0 - smoothstep(0.3, 0.9, rise/max(hD, 1e-3));
+  float ends = smoothstep(0.0, 0.12, u01)*(1.0 - smoothstep(0.55, 1.0, u01));
+  vVeilA = clamp(amount*heightFade*ends*(1.0 - land)*farFadeAt(vec2(x0, zc))*VEIL_GAIN, 0.0, 1.0);
+
+  // A soft puff in world metres, facing the camera, laid along its own travel.
+  vec4 mv = modelViewMatrix*vec4(world, 1.0);
+  vec3 vel = vec3(vw.x + (v0.x - vw.x)*drag, vy0*lift, vw.y + (v0.y - vw.y)*drag);
+  vec2 velView = (mat3(modelViewMatrix)*vel).xy;
+  vec2 along = velView/max(length(velView), 1e-4);
+  vec2 across = vec2(-along.y, along.x);
+  float size = mix(VEIL_SIZE_MIN, VEIL_SIZE_MAX, r2)*hD*(0.6 + 0.9*u01);
+  float stretch = 1.0 + 1.6*smoothstep(0.05, 0.4, u01);
+  mv.xy += along*(0.5*size*stretch*position.x) + across*(0.5*size*position.y);
+  gl_Position = projectionMatrix*mv;
+}
+`;
+
+export const VEIL_FRAG = `
+varying float vVeilA;
+varying vec2  vVeilUV;
+void main(){
+  float d2 = dot(vVeilUV, vVeilUV);
+  float a = vVeilA*exp(-3.0*d2)*(1.0 - smoothstep(0.75, 1.0, d2));
+  if (a < 0.008) discard;
+  gl_FragColor = vec4(vec3(0.93, 0.95, 0.96), a);
+}
+`;
+
+// Seeds for the instanced quads. Deterministic, so a capture is repeatable.
+export function veilSeeds(count = VEIL_COUNT, xMin = -285, xMax = 285) {
+  let seed = 0x7e11c0;
+  const random = () => {
+    seed = (1664525*seed + 1013904223) >>> 0;
+    return seed/4294967296;
+  };
+  const seeds = new Float32Array(count*3);
+  for (let i = 0; i < count; i++) {
+    seeds[i*3] = xMin + (xMax - xMin)*random();
+    seeds[i*3 + 1] = random();
+    seeds[i*3 + 2] = random();
+  }
+  return seeds;
+}

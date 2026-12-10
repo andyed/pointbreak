@@ -44,6 +44,7 @@ import { createFftSea } from './fft-sea.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility } from './clock.js';
 import { windState, AUTHORED_WIND_STAGE } from './wind.js';
+import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -424,6 +425,10 @@ const uniforms = {
   u_sunUp:      { value: 1 },
   // Downwind in stage xz: the frame the FFT wind sea is laid in (shaders.js).
   u_windDir:    { value: new THREE.Vector2(...AUTHORED_WIND_STAGE) },
+  // The crest veil (crest-veil.js): how hard the wind lifts it, and the speed
+  // its puffs end up drifting at. 0 = no veil, and the mesh is not drawn.
+  u_veil:       { value: 0 },
+  u_veilWind:   { value: 0 },
   // modeled-domain matte (shaders.js provenanceAt) — #matte=0 reverts
   u_matte:      { value: 1 },
   u_wwArea:     { value: 1 },  // 4a' whitewater-area coupling; #wwarea=0 is the pre-fix A/B
@@ -702,6 +707,31 @@ Object.assign(sprayMat.defines, SECTION_DEFINES);
 const sprayPoints = new THREE.Mesh(makeSprayGeometry(), sprayMat);
 sprayPoints.frustumCulled = false; // positions are shader-authored from seeds
 world.add(sprayPoints);
+
+// ---------- the crest veil (wind-driven; crest-veil.js) ----------
+// Same shape of thing as the spray above: instanced quads whose positions are
+// authored in the vertex shader from the shipped surface, so it compiles the
+// surface with the same defines. Hidden until a wind gives it strength.
+const veilGeo = new THREE.InstancedBufferGeometry();
+veilGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+veilGeo.setIndex([0, 1, 2, 0, 2, 3]);
+veilGeo.setAttribute('aVeilSeed', new THREE.InstancedBufferAttribute(veilSeeds(), 3));
+veilGeo.instanceCount = VEIL_COUNT;
+const veilMat = new THREE.ShaderMaterial({
+  vertexShader: VEIL_VERT,
+  fragmentShader: VEIL_FRAG,
+  uniforms,
+  defines: { ...sprayMat.defines },
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.NormalBlending,
+  side: THREE.DoubleSide,   // view-space billboards under the mirrored world group, as the spray
+});
+const veilMesh = new THREE.Mesh(veilGeo, veilMat);
+veilMesh.frustumCulled = false;
+veilMesh.visible = false;
+veilMesh.renderOrder = 2;    // over the water and the spray it rises from
+world.add(veilMesh);
 
 // ---------- the curtain (default ON; #curtain=0 reverts) ----------
 // The falling sheet joining the bent lip back down to the face — the geometry
@@ -2001,6 +2031,13 @@ function syncSun() {
   // because a preset change turns the stage under the same compass wind.
   if (activeClock && pr) activeWind = windState(activeClockMs, pr);
   uniforms.u_windDir.value.fromArray((activeWind && pr) ? activeWind.stageDir : AUTHORED_WIND_STAGE);
+  // The veil takes its strength from the clock's wind; #veil= overrides it
+  // (an instrument: it works with the clock off, on the authored wind).
+  const veil = Number.isFinite(state.veilOverride) ? state.veilOverride : (activeWind ? activeWind.veil : 0);
+  uniforms.u_veil.value = veil;
+  // Puffs settle to a share of the wind speed; 4 m/s stands in when there is no clock wind.
+  uniforms.u_veilWind.value = 0.6 * (activeWind ? activeWind.speed : 4);
+  veilMesh.visible = veil > 0.001;
 }
 
 function stepClock(hours) {
@@ -2922,6 +2959,10 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // named #day= keeps its own ocean (the date then moves only the tide). It
   // runs after the two lines above, and setClock sets its tide before its
   // month, so the peel floor still sees the tide the state will have.
+  {
+    const v = h.has('veil') ? parseFloat(h.get('veil')) : NaN;
+    state.veilOverride = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+  }
   const clockMs = h.has('date') ? parseClock(h.get('date')) : null;
   if (clockMs === null) clearClock();
   else setClock(clockMs, { keepTide: h.has('tide'), keepOcean: h.has('month') || h.has('day') });
