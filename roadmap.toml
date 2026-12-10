@@ -81,8 +81,13 @@ intent = "How the breaking wave and the sea around it are drawn: the head, the b
 
 [[area]]
 id = "scene"
-title = "Sky, land & cameras"
-intent = "Everything that is not water: sky, weather, light by hour and season, land, cameras and the tour. No animals."
+title = "Sky & land"
+intent = "Everything that is not water: sky, weather, light by hour and season, and the land. No animals."
+
+[[area]]
+id = "camera"
+title = "Cameras & the tour"
+intent = "How the simulation is filmed: the presets, the tour's direction, framing for the screen, free flight and time control. Measured cameras (lookout) replay a photograph and are never re-aimed."
 
 [[area]]
 id = "platform"
@@ -317,13 +322,13 @@ asked = "no criteters"
 closed = { resolution = "dropped", at = 2026-12-10, by = "owner", reason = "Andy, 2026-12-10: no critters. Pleasure Point is an open-source simulation of the water, tides and seasons; the donor's wildlife, animal modes and underwater animal scenes stay in El Niño Surfer." }
 
 [item.bp-tour-transitions]
-area = "scene"
+area = "camera"
 title = "The screensaver tour varies its wave-to-wave moves and sometimes goes under water"
 kind = "feature"
 phase = "backport-2"
 rank = 40
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
-relates = ["bp-seabed-under"]
+relates = ["bp-seabed-under", "bp-auto-director"]
 origin = "TODO.md:2321"
 done_when = [
   { id = "varied", text = "Ten consecutive tour cuts use at least three different transitions" },
@@ -345,7 +350,7 @@ done_when = [
 notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view."
 
 [item.bp-camera-dial]
-area = "platform"
+area = "camera"
 title = "A camera dial on the page picks among the presets, and fades when idle"
 kind = "feature"
 phase = "backport-2"
@@ -355,7 +360,7 @@ done_when = [
   { id = "touch", text = "On a phone every tour-eligible preset is one touch away, with no URL edit" },
   { id = "still", text = "The dial sits outside layout flow and nothing moves when it fades in" },
 ]
-notes = "Donor: src/camera-dial.js (hover-revealed and touch dial, 1.8 s idle fade, proximity wake). Ten presets here are reachable only through #cam=."
+notes = "Donor: src/camera-dial.js (hover-revealed and touch dial, 1.8 s idle fade, proximity wake) and the controls shrunk to glyphs. Ten presets here are reachable only through #cam=."
 
 [item.bp-thermal]
 area = "platform"
@@ -369,6 +374,98 @@ done_when = [
   { id = "phone", text = "Ten minutes of the tour on a phone, off the charger, holds its frame rate or steps down visibly instead of stuttering" },
 ]
 notes = "Donor: src/thermal.js and src/visibility.js. A screensaver is the case that runs longest."
+
+# ---- Camera work from the donor (Andy, 2026-12-10). Ranks continue the round 2 sequence. ----
+
+[item.bp-auto-director]
+area = "camera"
+title = "The tour picks its shot from what the wave is doing, and holds each shot long enough to read"
+kind = "feature"
+phase = "backport-2"
+rank = 42
+asked = "i think we could also bring some of the camera magic from ENS?"
+relates = ["bp-tour-transitions"]
+done_when = [
+  { id = "events", text = "Cuts are keyed to model events (a set arriving, the head peeling, a section shutting, the bore running in), read from the model's own state" },
+  { id = "hold", text = "No shot is shorter than a stated minimum hold, and the tour never cuts while the head is mid-frame" },
+  { id = "measured", text = "Lookout and pov stay out of the rotation and are never re-aimed" },
+]
+notes = "Donor: the AUTO mode in src/camera.js (autoPick, AUTO_EDIT: opening wide, chase, wide vantage, the exit, with a minimum hold) and finishingTourWave, which keeps the tour on a wave until it is spent. The donor keys its edit to the rider's phase; here the wave's phase is the subject. #cam=tour is today a timed auto-cut."
+
+[item.bp-peel-framing]
+area = "camera"
+title = "Every shot frames the breaking head for the screen it is on, phone portrait included"
+kind = "feature"
+phase = "backport-2"
+rank = 44
+asked = "i think we could also bring some of the camera magic from ENS?"
+done_when = [
+  { id = "portrait", text = "At 390x844 the breaking head is inside the frame at the set peak for every tour-eligible preset at every break" },
+  { id = "wide", text = "On an ultrawide window the horizontal field of view is capped, so the wave does not shrink to a strip" },
+  { id = "size", text = "Shot distance scales with wave height, so a knee-high month and an overhead day both fill the frame" },
+]
+notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before."
+
+[item.bp-landmark-shot]
+area = "camera"
+title = "A two-subject shot holds the peel and a landmark together: the point, the stairs, the cliff houses"
+kind = "feature"
+phase = "backport-2"
+rank = 46
+asked = "i think we could also bring some of the camera magic from ENS?"
+done_when = [
+  { id = "both", text = "The head and the named landmark are both in frame for the shot's whole hold, at 16:9 and in portrait" },
+  { id = "real", text = "Each landmark is at its surveyed position; the shot moves the camera, never the land" },
+]
+notes = "Donor: aimTwo and orbitBeside in src/camera.js, the shot that holds the Golden Gate Bridge beside the rider at Fort Point, and cliffPerch for a vantage standing on the real shore. Round 1 put houses, paths, stairs and cypress on the cliff here; nothing yet composes them with the wave."
+
+[item.bp-pause-moves]
+area = "camera"
+title = "Paused, the camera makes slow, varied glides and holds around the frozen wave"
+kind = "feature"
+phase = "backport-2"
+rank = 62
+asked = "i think we could also bring some of the camera magic from ENS?"
+done_when = [
+  { id = "moves", text = "A paused frame cycles through several named moves with rests between, and returns to the exact pre-pause pose on resume" },
+]
+notes = "Donor: src/pauseCam.js (PAUSE_MOVES, glide 6 s, hold 3 s). A frozen breaking wave orbited slowly is the simulation's best still-life, and it is 49 lines."
+
+[item.bp-free-flight]
+area = "camera"
+title = "The free camera flies: keys raise and lower it, the wheel and a pinch zoom, and a framed pose survives a preset change"
+kind = "feature"
+phase = "backport-2"
+rank = 64
+asked = "i think we could also bring some of the camera magic from ENS?"
+done_when = [
+  { id = "keys", text = "Elevation, zoom and travel work from keyboard, wheel and touch, and CONTROLS.md lists them" },
+  { id = "clip", text = "The world-collision clamp still keeps the eye out of the mesh and above the bed" },
+  { id = "link", text = "A framed pose can be copied as a URL that reopens on the same view" },
+]
+notes = "Donor: Q and Z elevation, zoomStep, pinch zoom, and the retained manually framed camera. The permalink criterion is this repo's own: an open-source simulation should let someone send the view they found."
+
+[item.bp-time-scrub]
+area = "camera"
+title = "Time is a control: pause, drag a timeline, step a frame, and run at half or double speed"
+kind = "feature"
+phase = "backport-2"
+rank = 66
+asked = "i think we could also bring some of the camera magic from ENS?"
+depends_on = ["tide-season-clock"]
+done_when = [
+  { id = "deterministic", text = "Scrubbing back to a time redraws the same wave as the first pass, to the pixel on a fixed camera" },
+  { id = "rate", text = "Speed changes go through the one global speed scale; no constant bakes in a frame rate" },
+  { id = "keys", text = "Pause, frame step and one-second step have keys, and the controls cover little of the wave" },
+]
+notes = "Donor: the replay scrub (timeline, frame steps, 0.5x / 1x / 2x) and its keys. The donor scrubs a recording; here the model is a function of time, so the scrub is the simulation itself. It is also the short-range end of the tide and season clock."
+
+[item.bp-inset-view]
+area = "camera"
+title = "An inset shows the far vantage while the main view is close, or the reverse"
+kind = "feature"
+asked = "i think we could also bring some of the camera magic from ENS?"
+notes = "Unplaced. Donor: the picture-in-picture wide view (src/pip.js). Here the natural inset is the map or drone view locating the close-up on the point; docs/MAP_VIEW_SPEC.md specifies a map view that was never built, and that comes first."
 
 # ---- This repo's own open work, from the head of TODO.md ----
 
