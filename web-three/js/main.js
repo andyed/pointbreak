@@ -43,7 +43,7 @@ import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility } from './clock.js';
-import { windState, AUTHORED_WIND_STAGE } from './wind.js';
+import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
@@ -429,6 +429,9 @@ const uniforms = {
   // its puffs end up drifting at. 0 = no veil, and the mesh is not drawn.
   u_veil:       { value: 0 },
   u_veilWind:   { value: 0 },
+  // Whitecap coverage at the break line and in open water (shaders.js 0.9).
+  u_capNear:    { value: 0 },
+  u_capFar:     { value: 0 },
   // modeled-domain matte (shaders.js provenanceAt) — #matte=0 reverts
   u_matte:      { value: 1 },
   u_wwArea:     { value: 1 },  // 4a' whitewater-area coupling; #wwarea=0 is the pre-fix A/B
@@ -2038,6 +2041,14 @@ function syncSun() {
   // Puffs settle to a share of the wind speed; 4 m/s stands in when there is no clock wind.
   uniforms.u_veilWind.value = 0.6 * (activeWind ? activeWind.speed : 4);
   veilMesh.visible = veil > 0.001;
+  // Whitecaps from the same wind. #whitecaps= is a wind speed in m/s that
+  // overrides it everywhere, clock on or off.
+  if (Number.isFinite(state.whitecapWind)) {
+    uniforms.u_capNear.value = uniforms.u_capFar.value = whitecapCoverage(state.whitecapWind);
+  } else {
+    uniforms.u_capNear.value = activeWind ? activeWind.capNear : 0;
+    uniforms.u_capFar.value = activeWind ? activeWind.capFar : 0;
+  }
 }
 
 function stepClock(hours) {
@@ -2962,6 +2973,8 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   {
     const v = h.has('veil') ? parseFloat(h.get('veil')) : NaN;
     state.veilOverride = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+    const u = h.has('whitecaps') ? parseFloat(h.get('whitecaps')) : NaN;
+    state.whitecapWind = Number.isFinite(u) ? Math.min(25, Math.max(0, u)) : null;
   }
   const clockMs = h.has('date') ? parseClock(h.get('date')) : null;
   if (clockMs === null) clearClock();

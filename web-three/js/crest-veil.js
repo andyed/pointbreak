@@ -23,6 +23,13 @@
 //
 // Strength comes from the wind (wind.js veilStrength: how hard it blows and
 // how far off the land). With no wind on the clock the mesh is not drawn.
+//
+// The bow (donor: src/spray-rainbow.js, RAINBOW and seaSprayBow) is geometry,
+// not a switch: a fragment is coloured where its view ray stands 39.4 to 41.2
+// degrees from the point opposite the sun, the sea-water primary bow, red
+// outside. So it shows only with the sun up, behind the viewer and lower than
+// about 41 degrees, and it moves when the camera or the clock does. Thick fog
+// takes the direct sun away and the bow with it.
 
 import { SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
 
@@ -32,8 +39,11 @@ export const VEIL_VERT = `
 attribute vec3 aVeilSeed;      // (station x in stage metres, two uniform randoms)
 uniform float u_veil;          // 0..1 wind strength for the veil (wind.js)
 uniform float u_veilWind;      // m/s the puffs end up drifting at, along u_windDir
+uniform vec3  u_sunDir;       // toward the sun, stage coordinates (shaders.js SKY_GLSL)
 varying float vVeilA;
 varying vec2  vVeilUV;
+varying vec3  vVeilView;      // this corner in view space: the view ray for the bow
+varying vec3  vVeilSunV;      // the sun in view space
 ${SURFACE_PRELUDE}
 ${SURFACE_GLSL}
 
@@ -47,6 +57,8 @@ const float VEIL_GAIN = 0.55;                             // opacity of one puff
 void main(){
   vVeilA = 0.0;
   vVeilUV = position.xy;
+  vVeilView = vec3(0.0, 0.0, -1.0);
+  vVeilSunV = vec3(0.0, 1.0, 0.0);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);                 // off screen unless it earns a place
   if (u_veil <= 0.001) return;
 
@@ -107,18 +119,57 @@ void main(){
   float size = mix(VEIL_SIZE_MIN, VEIL_SIZE_MAX, r2)*hD*(0.6 + 0.9*u01);
   float stretch = 1.0 + 1.6*smoothstep(0.05, 0.4, u01);
   mv.xy += along*(0.5*size*stretch*position.x) + across*(0.5*size*position.y);
+  // Both through the same matrix, mirror included, so the angle between them
+  // is the angle in the world.
+  vVeilView = mv.xyz;
+  vVeilSunV = mat3(modelViewMatrix)*u_sunDir;
   gl_Position = projectionMatrix*mv;
 }
 `;
 
+// Sea water's primary bow: cos of 41.2, 40.4 and 39.4 degrees for red, green
+// and blue, each a Gaussian lobe 0.0045 wide in cos(angle) (the donor's
+// RAINBOW; widths and strength are visual estimates there too).
+export const BOW_DEGREES = Object.freeze([41.2, 40.4, 39.4]);
+export const BOW_WIDTH = 0.0045;
+
 export const VEIL_FRAG = `
+uniform vec3  u_sunDir;
+uniform float u_sunUp;        // 1 by day, 0 after civil twilight (clock.js)
+uniform float u_fogAmt;       // marine-layer dial; a socked-in day has no direct sun
 varying float vVeilA;
 varying vec2  vVeilUV;
+varying vec3  vVeilView;
+varying vec3  vVeilSunV;
+
+vec3 seaSprayBow(float mu){
+  vec3 d = (vec3(mu) - vec3(0.752414909, 0.761538308, 0.772733573))/0.0045;
+  return exp(-0.5*d*d);
+}
+
 void main(){
   float d2 = dot(vVeilUV, vVeilUV);
-  float a = vVeilA*exp(-3.0*d2)*(1.0 - smoothstep(0.75, 1.0, d2));
+  float dens = exp(-3.0*d2)*(1.0 - smoothstep(0.75, 1.0, d2));
+  float a = vVeilA*dens;
   if (a < 0.008) discard;
-  gl_FragColor = vec4(vec3(0.93, 0.95, 0.96), a);
+  vec3 col = vec3(0.93, 0.95, 0.96);
+
+  // The ray at this pixel, not at the puff's centre, so neighbouring puffs
+  // share one arc instead of each becoming a coloured blob.
+  float mu = dot(normalize(vVeilView), -normalize(vVeilSunV));
+  if (mu > 0.735 && mu < 0.79) {
+    float light = smoothstep(0.015, 0.12, u_sunDir.y)*u_sunUp
+                * (1.0 - smoothstep(1.5, 3.0, u_fogAmt));
+    vec3 bow = seaSprayBow(mu);
+    float peak = max(bow.r, max(bow.g, bow.b));
+    // Thin spray scatters colour; a dense core washes it out.
+    float weight = light*(1.0 - 0.6*smoothstep(0.35, 0.9, dens));
+    // The donor mixes up to 0.8. Here many thin puffs overlap along the
+    // crest and each adds its share, so at 0.8 the bow saturated into a red
+    // blob (first render, 2026-12-10). 0.3 leaves a pale arc.
+    col = mix(col, col*0.55 + vec3(1.0, 0.97, 0.90)*bow*0.75, min(0.3, 0.45*weight*peak));
+  }
+  gl_FragColor = vec4(col, a);
 }
 `;
 

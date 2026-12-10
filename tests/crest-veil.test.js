@@ -50,3 +50,33 @@ test('seeds are deterministic and span the stage', () => {
   assert.ok(lo >= -285 && lo < -280 && hi <= 285 && hi > 280);
   assert.match(VEIL_FRAG, /if \(a < 0\.008\) discard;/);
 });
+
+// ---- the bow ----------------------------------------------------------------------
+import { BOW_DEGREES, BOW_WIDTH } from '../web-three/js/crest-veil.js';
+
+test('the bow is the sea-water primary bow, red outside', () => {
+  assert.deepEqual([...BOW_DEGREES], [41.2, 40.4, 39.4]);
+  assert.equal(BOW_WIDTH, 0.0045);
+  const cos = BOW_DEGREES.map((d) => Math.cos(d * Math.PI / 180).toFixed(9));
+  assert.ok(VEIL_FRAG.includes(`vec3(${cos.join(', ')})`), 'lobe centres are cos of the three angles');
+  // Red has the largest angle from the antisolar point, so the smallest cosine.
+  assert.ok(Number(cos[0]) < Number(cos[1]) && Number(cos[1]) < Number(cos[2]));
+  // The band test brackets all three lobes with room for their width.
+  assert.ok(0.735 < Number(cos[0]) - 3 * BOW_WIDTH && Number(cos[2]) + 3 * BOW_WIDTH < 0.79);
+});
+
+test('the bow is measured from the point opposite the sun, per pixel, and needs direct sun', () => {
+  assert.match(VEIL_FRAG, /dot\(normalize\(vVeilView\), -normalize\(vVeilSunV\)\)/);
+  assert.match(VEIL_VERT, /vVeilView = mv\.xyz;\s*\n\s*vVeilSunV = mat3\(modelViewMatrix\)\*u_sunDir;/);
+  assert.match(VEIL_FRAG, /smoothstep\(0\.015, 0\.12, u_sunDir\.y\)\*u_sunUp/);
+  assert.match(VEIL_FRAG, /1\.0 - smoothstep\(1\.5, 3\.0, u_fogAmt\)/);
+});
+
+test('a sun higher than the bow angle puts the whole bow below the horizon', () => {
+  // The bow's top stands (bow angle - sun elevation) above the horizon, so the
+  // authored 38-degree sun leaves about 3 degrees of arc and a 45-degree sun none.
+  const top = (el) => BOW_DEGREES[0] - el;
+  assert.ok(top(38) > 0 && top(38) < 4);
+  assert.ok(top(45) < 0);
+  assert.ok(top(10) > 30);
+});

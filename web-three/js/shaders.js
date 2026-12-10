@@ -96,6 +96,8 @@ vec2 detailGrad(vec2 p, float t){
 // drifts on, so the two paths describe the same sea from the same quarter.
 // Slope textures are mipmapped, so sampling at distance averages toward the
 // mean normal by itself — the FFT path does not apply detailVis.
+uniform float u_capNear;    // whitecap coverage (fraction of the surface) at the break line
+uniform float u_capFar;     // and in open water; 0 = no whitecaps and the block is skipped
 uniform float u_fft;
 uniform float u_fftGain;    // slope gain on the FFT path (#fftg=, default 2.0); a look knob, not a measurement
 uniform sampler2D u_fftSlope0, u_fftSlope1;
@@ -2326,6 +2328,37 @@ void main() {
   boreM *= mix(1.0, hierarchy, fullLook);
   foamM = max(foamM, boreM);
 #endif
+
+  // ---- 0.9 whitecaps on the open sea (wind.js; off unless a wind is set) ----
+  // Short streaks of broken water lying across the wind, drifting with it,
+  // seaward of the break line only. They join foamM, so everything below
+  // shades them as the whitewater they are. Coverage is the wind's: u_capNear
+  // at the break (short fetch under an offshore wind), u_capFar in open water
+  // about 1.5 km out. The threshold on the noise is an approximation of that
+  // coverage, not a calibration.
+  if (u_capFar > 0.0) {
+    float seaward = breakLine(sourceXZ.x) - worldXZ.y;           // m outside the break line
+    float cover = mix(u_capNear, u_capFar, smoothstep(0.0, 1500.0, seaward));
+    if (cover > 1e-5 && seaward > 8.0) {
+      vec2 wq = fftWindCoords(worldXZ);                           // x downwind, y across
+      wq.x -= t*1.2;                                              // drift downwind
+      float crest  = vnoise2(vec2(wq.x*0.90, wq.y*0.22));         // ~1 m by ~4.5 m streaks
+      float lifeN  = vnoise2(vec2(wq.x*0.90 + 17.0, wq.y*0.22) + vec2(0.0, t*0.35));  // each one comes and goes
+      float gustN  = vnoise2(wq*0.05 + vec2(t*0.02, 0.0));        // 20 m gust patches
+      float field  = 0.6*crest + 0.4*lifeN + 0.25*(gustN - 0.5);
+      float thresh = mix(0.93, 0.72, sqrt(clamp(cover/0.05, 0.0, 1.0)));
+      // Far out a streak is smaller than a pixel: fade to nothing instead of sparkling.
+      float capDist = length(u_camStage - vWorldPos);
+      float keep = 1.0 - smoothstep(600.0, 1800.0, capDist);
+      // A soft edge and a finer noise through the body: a whitecap is torn
+      // foam with water showing through, not a white tile (first renders
+      // 2026-12-10 read as confetti).
+      float lace = 0.55 + 0.45*vnoise2(wq*vec2(4.0, 2.2) + vec2(t*0.6, 0.0));
+      float capM = smoothstep(thresh, thresh + 0.11, field)*lace*keep
+                 * smoothstep(8.0, 40.0, seaward)*(1.0 - landF);
+      foamM = max(foamM, 0.72*capM);
+    }
+  }
 
   // ---- 1. detail spectrum: fragment-stage normal perturbation ----
   // damped where foam owns the surface and over the boil slick; wind chop

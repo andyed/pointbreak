@@ -115,3 +115,29 @@ test('the wind-sea frame is one uniform and the authored direction is kept', () 
   assert.doesNotMatch(src, /const vec2 FFT_WIND/);
   assert.deepEqual([...AUTHORED_WIND_STAGE], [0.916, -0.402]);
 });
+
+// ---- whitecaps --------------------------------------------------------------------
+import { whitecapCoverage, WHITECAP_MAX } from '../web-three/js/wind.js';
+
+test('whitecap coverage follows the Monahan power law and is capped', () => {
+  assert.equal(whitecapCoverage(0), 0);
+  assert.equal(whitecapCoverage(NaN), 0);
+  assert.ok(Math.abs(whitecapCoverage(10) - 3.84e-6 * 10 ** 3.41) < 1e-12);
+  assert.ok(whitecapCoverage(6) > 0.001 && whitecapCoverage(6) < 0.003);
+  assert.ok(whitecapCoverage(10) > 0.008 && whitecapCoverage(10) < 0.012);
+  assert.equal(whitecapCoverage(40), WHITECAP_MAX);
+});
+
+test('an offshore wind leaves the inside cleaner than the outside', () => {
+  const w = windState(parseClock('2026-04-15T17:30'), SECOND_PEAK);
+  assert.ok(w.capNear < w.capFar, `${w.capNear} vs ${w.capFar}`);
+  assert.equal(w.capFar, whitecapCoverage(w.speed));
+  assert.equal(w.capNear, whitecapCoverage(w.atBreak));
+});
+
+test('whitecaps are off unless a wind sets them, and they join the one foam mask', () => {
+  const src = readFileSync(new URL('../web-three/js/shaders.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(u_capFar > 0\.0\) \{/);
+  assert.match(src, /foamM = max\(foamM, 0\.72\*capM\);/);
+  assert.match(src, /float seaward = breakLine\(sourceXZ\.x\) - worldXZ\.y;/);
+});

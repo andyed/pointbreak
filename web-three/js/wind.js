@@ -90,6 +90,16 @@ export function veilStrength(speedMps, fromDeg, profile) {
   return x * x * (3 - 2 * x) * offshoreness(fromDeg, profile);
 }
 
+// Fraction of the sea surface covered by whitecaps at a 10 m wind speed:
+// W = 3.84e-6 * U^3.41 (Monahan and O'Muircheartaigh 1980, the standard
+// open-ocean power law). About 0.2% at 6 m/s, 1% at 10, 4% at 15. Capped at
+// 8%: past that the sea is foam streaks, which this does not draw.
+export const WHITECAP_MAX = 0.08;
+export function whitecapCoverage(speedMps) {
+  if (!Number.isFinite(speedMps) || speedMps <= 0) return 0;
+  return Math.min(WHITECAP_MAX, 3.84e-6 * Math.pow(speedMps, 3.41));
+}
+
 // Wind speed at the water to the model's chop dial (0..1). ASSUMPTION, anchored
 // to the condition days' own labels (conditions.js): glass 0.05, a clean day
 // 0.1, small windswell 0.5, storm junk 0.9. Under 1.5 m/s the sea is glass;
@@ -121,6 +131,9 @@ export function windState(utcMs, profile) {
     chop: chopFromWind(atBreak),
     offshore: offshoreness(w.from, profile),
     veil: veilStrength(w.speed, w.from, profile),
+    // Whitecaps: the fetch-limited wind at the break, the buoy's in open water.
+    capNear: whitecapCoverage(atBreak),
+    capFar: whitecapCoverage(w.speed),
     stageDir: profile ? windStageDir(w.from, profile) : [...AUTHORED_WIND_STAGE],
     label: `${compassPoint(w.from)} ${w.speed.toFixed(1)} m/s`,
   };
