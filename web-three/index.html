@@ -33,6 +33,13 @@
   </button>
 </header>
 
+<!-- Screensaver: names the break in a corner when it changes. Never over the
+     wave, never focusable, and it takes no input. -->
+<div id="breakToast" class="break-toast" role="status" aria-live="polite" hidden>
+  <span id="breakToastName" class="break-toast-name"></span>
+  <span id="breakToastSub" class="break-toast-sub"></span>
+</div>
+
 <button id="drawerBackdrop" class="drawer-backdrop" type="button" tabindex="-1"
         aria-label="Close controls"></button>
 
@@ -141,6 +148,9 @@
         </button>
         <button type="button" data-action="exaggerate" aria-pressed="false">
           <span>Exaggerate wave height</span><span class="control-state">Off</span>
+        </button>
+        <button type="button" data-action="screensaver" aria-pressed="false">
+          <span>Screensaver</span><span class="control-state">Off</span>
         </button>
         <button type="button" data-action="pause" aria-pressed="false">
           <span>Pause motion</span><span class="control-state">Off</span>

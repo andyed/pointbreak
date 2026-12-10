@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { tideAt, clampTide, monthKeyAt, parseClock, formatClock, sunAt, clockState,
-         TIDE_OMITTED, SITE, AUTHORED_SUN_STAGE, SUN_LIGHT_FLOOR_DEG, sunStageDir, sunVisibility } from '../web-three/js/clock.js';
+         TIDE_OMITTED, SITE, AUTHORED_SUN_STAGE, SUN_LIGHT_FLOOR_DEG, sunStageDir, sunVisibility,
+         nightLightAmount, litDirection } from '../web-three/js/clock.js';
 import { PP_GEO_DATA } from '../data/model/pp_geo_profiles.js';
 import { TIDE_DATUMS_M } from '../data/tide/monterey_9413450.js';
 // bed.js exports TIDE_RANGE from this same table but imports three, which
@@ -175,4 +176,29 @@ test('the sun shows fully by day and not at all after civil twilight', () => {
   assert.equal(sunVisibility(-40), 0);
   assert.ok(sunVisibility(-3) > 0 && sunVisibility(-3) < 1);
   assert.equal(sunVisibility(NaN), 1);
+});
+
+// ---- the night light --------------------------------------------------------------
+
+test('the night light is off by day, full by night, and cross-fades through dusk', () => {
+  assert.equal(nightLightAmount(40), 0);
+  assert.equal(nightLightAmount(10), 0);
+  assert.equal(nightLightAmount(2), 1);
+  assert.equal(nightLightAmount(-30), 1);
+  assert.ok(nightLightAmount(6) > 0 && nightLightAmount(6) < 1);
+  assert.ok(nightLightAmount(4) > nightLightAmount(8));
+  assert.equal(nightLightAmount(NaN), 0);
+});
+
+test('the lit direction is the sun by day, the lamp by night, and always a unit vector', () => {
+  const sun = sunStageDir({ azimuth: 100, elevation: 30 }, Object.values(PP_GEO_DATA.profiles)[0]);
+  assert.deepEqual(litDirection(sun, 0), sun);
+  const night = litDirection(sun, 1);
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(night[i] - AUTHORED_SUN_STAGE[i]) < 1e-12);
+  for (const k of [0, 0.25, 0.5, 0.75, 1, NaN, 7]) {
+    assert.ok(Math.abs(Math.hypot(...litDirection(sun, k)) - 1) < 1e-9, `k ${k}`);
+  }
+  // A lamp opposite the sun at the half-way point must not collapse to zero length.
+  const opposite = litDirection([0, -1, 0], 0.5, [0, 1, 0]);
+  assert.ok(Math.abs(Math.hypot(...opposite) - 1) < 1e-9);
 });

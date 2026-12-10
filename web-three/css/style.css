@@ -430,3 +430,19 @@ body.essay-controlled .section-panel {
   letter-spacing: 0.05em;
 }
 .spot-menu .fisheye-menubar { gap: 4px; }
+
+/* ---- Screensaver (2026-12-10) ----
+   The break toast sits in the top-left corner, clear of the wave. Ink #f4f7f8
+   and secondary #c8d2d7 on the panel colour at 88%: over the brightest sky
+   (#dfe3e5) the panel composites to about #262c30, giving 13:1 and 9:1. */
+.break-toast {
+  position: fixed; top: max(18px, env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left));
+  z-index: 30; display: grid; gap: 2px; padding: 12px 16px;
+  background: rgba(13, 20, 24, 0.88); border-radius: var(--radius);
+  pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+}
+.break-toast[hidden] { display: none; }
+.break-toast.on { opacity: 1; }
+.break-toast-name { color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1.2; }
+.break-toast-sub { color: var(--secondary); font-size: 14px; line-height: 1.4; }
+body.screensaver { cursor: none; }

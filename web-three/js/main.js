@@ -44,7 +44,8 @@ import { applyConditionDay, nextGoodDay, CONDITION_DAYS } from './conditions.js'
 import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
-import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility } from './clock.js';
+import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
+         nightLightAmount, litDirection } from './clock.js';
 import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { coverScale, clearStation } from './camera-framing.js';
@@ -256,6 +257,13 @@ let activeMonthKey = null;   // climatological month currently applied (#month=)
 let activeClockMs = null;
 let activeClock = null;      // clockState() of activeClockMs, for the readout
 let activeWind = null;       // wind.js windState() under the clock, for the readout
+// #date=now follows the wall clock: re-applied every CLOCK_LIVE_MS while on.
+let clockLive = false;
+const CLOCK_LIVE_MS = 30000;
+// The night light (clock.js): one constant lamp takes over as the sun sets.
+// Off unless the screensaver or #nightlight=1 asks for it.
+let nightLightOn = false;
+let nightLightParam = false;
 let clampEnabled = true;     // #clamp=0 A/B revert: draw the requested H0 raw
 let activeClamp = null;      // set by setDerivedH0() when the peel floor binds
 let deshoalEnabled = false;  // #deshoal=1: undo SC116 site shoaling before renderer shoaling
@@ -2113,6 +2121,7 @@ function clearClock() {
   activeClockMs = null;
   activeClock = null;
   activeWind = null;
+  clockLive = false;
 }
 
 // Apply an instant: predicted tide (clamped to the band the bed can draw) and
@@ -2145,9 +2154,12 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
 // mapped profile (a synthetic stage has no north): the authored direction.
 function syncSun() {
   const pr = state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null;
-  const dir = (activeClock && pr) ? sunStageDir(activeClock.sun, pr) : AUTHORED_SUN_STAGE;
+  const clockSun = !!(activeClock && pr);
+  // The night light blends the lamp in as the sun goes down (clock.js).
+  const night = clockSun && nightLightOn ? nightLightAmount(activeClock.sun.elevation) : 0;
+  const dir = clockSun ? litDirection(sunStageDir(activeClock.sun, pr), night) : AUTHORED_SUN_STAGE;
   uniforms.u_sunDir.value.fromArray(dir);
-  uniforms.u_sunUp.value = (activeClock && pr) ? sunVisibility(activeClock.sun.elevation) : 1;
+  uniforms.u_sunUp.value = clockSun ? Math.max(sunVisibility(activeClock.sun.elevation), night) : 1;
   // The wind sea runs downwind. Recomputed here, not cached from setClock,
   // because a preset change turns the stage under the same compass wind.
   if (activeClock && pr) activeWind = windState(activeClockMs, pr);
@@ -2170,8 +2182,16 @@ function syncSun() {
 }
 
 function stepClock(hours) {
+  clockLive = false;   // a stepped clock is the reader's own time, not the wall's
   setClock((activeClockMs ?? Date.now()) + hours * 3600000);
 }
+
+// Follow the wall clock. Tide, month, sun and wind all move slowly, so twice
+// a minute is plenty, and an interval keeps ticking in a background tab where
+// animation frames do not.
+setInterval(() => {
+  if (clockLive && activeClock) setClock(Date.now(), { keepOcean: !!activeDayKey });
+}, CLOCK_LIVE_MS);
 
 // One line for the drawer and the HUD. Says so when the predicted tide is
 // outside the band the model draws, and when the sun is down.
@@ -2190,7 +2210,7 @@ function clockReadout() {
       : `tide ${sgn(c.tide.predicted)} m`;
   const sun = c.daylight
     ? `sun ${c.sun.elevation.toFixed(0)}\u00b0 up at ${c.sun.azimuth.toFixed(0)}\u00b0`
-    : 'sun down';
+    : (nightLightOn ? 'sun down, lit by the night light' : 'sun down');
   // Under a named day the chop is the day's, so no wind is claimed.
   const wind = (activeWind && !activeDayKey) ? ` \u00b7 typical wind ${activeWind.label}` : '';
   return `${c.date.replace('T', ' ')} PT \u00b7 ${tide} \u00b7 ${sun}${wind}`;
@@ -2267,6 +2287,115 @@ function selectPreset(key) {
   refreshHUD();
 }
 
+// ---------- screensaver (2026-12-10) ----------
+// The donor's screensaver mode (mavericks web-screensaver-mode), for a
+// simulation: the interface goes away, the Tour camera runs, and the clock
+// follows the wall clock, so the tide, the season's swell, the sun and the
+// typical wind are the ones for right now. Left and right step through the
+// breaks and a corner toast names each one; any other key, a click or a tap
+// leaves. At night one constant lamp lights the scene (clock.js night light).
+let screensaverOn = false;
+let screensaverPrior = null;
+let tourZoom = 1;                     // wheel zoom on the tour's lens, 0.5 to 2.5
+let screensaverStepped = false;       // the reader changed break while it ran
+const TOAST_HOLD_MS = 4200;
+let toastTimer = 0;
+const breakToast = document.getElementById('breakToast');
+function showBreakToast() {
+  if (!breakToast) return;
+  const card = PRESETS[state.preset];
+  document.getElementById('breakToastName').textContent = card ? card.label : 'Pleasure Point';
+  // The hour, the tide and the wind this break is being shown at.
+  const c = activeClock;
+  const sgn = (v) => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)}`;
+  document.getElementById('breakToastSub').textContent = c
+    ? `${c.date.slice(11)} \u00b7 tide ${sgn(state.tide || 0)} m`
+      + (activeWind && !activeDayKey ? ` \u00b7 wind ${activeWind.label}` : '')
+    : '';
+  breakToast.hidden = false;
+  // Next frame, so the opacity transition runs from 0.
+  requestAnimationFrame(() => breakToast.classList.add('on'));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    breakToast.classList.remove('on');
+    setTimeout(() => { if (!breakToast.classList.contains('on')) breakToast.hidden = true; }, 300);
+  }, TOAST_HOLD_MS);
+}
+function enterScreensaver({ fullscreen = false } = {}) {
+  if (screensaverOn) return;
+  screensaverPrior = {
+    camIdx, hidepanel: document.body.classList.contains('hidepanel'),
+    disabled: document.body.classList.contains('controls-disabled'),
+    clockMs: activeClockMs, clockLive,
+    // The clock moves the tide and the chop; with no clock to go back to, these do.
+    tide: state.tide || 0, chop: state.chop,
+  };
+  screensaverOn = true;
+  screensaverStepped = false;
+  nightLightOn = true;
+  tourZoom = 1;
+  document.body.classList.add('screensaver', 'hidepanel', 'controls-disabled');
+  applyCam(CAM_PRESETS.findIndex((c) => c.name === 'Tour'));
+  setClock(Date.now(), { keepOcean: !!activeDayKey });
+  clockLive = true;
+  // Fullscreen needs a user gesture, so only the button asks. Without it the
+  // mode still fills the viewport, which is all an embedding page allows.
+  if (fullscreen) document.documentElement.requestFullscreen?.().catch(() => {});
+  showBreakToast();
+  refreshHUD();
+}
+function exitScreensaver() {
+  if (!screensaverOn) return;
+  const prior = screensaverPrior || {};
+  screensaverOn = false;
+  nightLightOn = nightLightParam;
+  document.body.classList.remove('screensaver');
+  document.body.classList.toggle('hidepanel', !!prior.hidepanel);
+  document.body.classList.toggle('controls-disabled', !!prior.disabled);
+  clearTimeout(toastTimer);
+  if (breakToast) { breakToast.classList.remove('on'); breakToast.hidden = true; }
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  // Give the reader back the clock they had: none, a written date, or live.
+  if (Number.isFinite(prior.clockMs)) { setClock(prior.clockLive ? Date.now() : prior.clockMs); clockLive = !!prior.clockLive; }
+  else {
+    clearClock();
+    setMonth(null);
+    // Only if the reader is still on the break they entered from: stepping
+    // breaks reloaded each card's own ocean, and that is the one to keep.
+    if (Number.isFinite(prior.tide)) state.tide = prior.tide;
+    if (Number.isFinite(prior.chop) && !screensaverStepped) {
+      state.chop = prior.chop;
+      uniforms.u_chop.value = prior.chop;
+    }
+  }
+  applyCam(Number.isInteger(prior.camIdx) ? prior.camIdx : 0);
+  refreshHUD();
+}
+function stepScreensaverBreak(dir) {
+  const keys = Object.keys(PRESETS);
+  const i = Math.max(0, keys.indexOf(state.preset));
+  selectPreset(keys[(i + dir + keys.length) % keys.length]);
+  screensaverStepped = true;
+  setClock(Date.now(), { keepOcean: false });
+  clockLive = true;
+  tourLeg = -1;                       // cut at once, so the new break is on screen
+  showBreakToast();
+}
+// A click or a tap leaves; leaving fullscreen by the browser's own Escape does too.
+window.addEventListener('pointerup', (e) => {
+  if (screensaverOn && !e.target.closest?.('[data-action="screensaver"]')) exitScreensaver();
+});
+document.addEventListener('fullscreenchange', () => {
+  if (screensaverOn && screensaverPrior?.wentFullscreen && !document.fullscreenElement) exitScreensaver();
+  if (screensaverOn && document.fullscreenElement && screensaverPrior) screensaverPrior.wentFullscreen = true;
+});
+// The wheel zooms the tour's lens (the donor's tour zoom); each entry starts at 1.
+window.addEventListener('wheel', (e) => {
+  if (!screensaverOn) return;
+  tourZoom = Math.min(2.5, Math.max(0.5, tourZoom * Math.exp(-e.deltaY * 0.0015)));
+  e.preventDefault();
+}, { passive: false });
+
 function setSectionVisible(visible) {
   showSection = Boolean(visible);
   section.el.style.display = showSection ? '' : 'none';
@@ -2335,6 +2464,15 @@ window.addEventListener('keyup', (e) => { if (trimKey(e, false)) e.preventDefaul
 window.addEventListener('blur', () => { trimKeyUp = false; trimKeyDown = false; });
 
 window.addEventListener('keydown', (e) => {
+  // The screensaver owns the keyboard: left and right step the break, any
+  // other key leaves. Modifier-only presses are not a decision to leave.
+  if (screensaverOn) {
+    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') stepScreensaverBreak(e.key === 'ArrowRight' ? 1 : -1);
+    else exitScreensaver();
+    e.preventDefault();
+    return;
+  }
   if (trimKey(e, true)) { e.preventDefault(); return; }
   if (e.key === 'Escape' && document.body.classList.contains('menu-open')) {
     setMenuOpen(false);
@@ -2548,6 +2686,10 @@ function initControlUI() {
   });
   document.querySelector('[data-action="exaggerate"]').addEventListener('click', () => {
     setVisualGain(getVis() > 1 ? DEFAULT_VIS : EXAGGERATED_VIS);
+  });
+  document.querySelector('[data-action="screensaver"]')?.addEventListener('click', () => {
+    setMenuOpen(false);
+    enterScreensaver({ fullscreen: true });
   });
   document.querySelector('[data-action="pause"]').addEventListener('click', () => {
     state.paused = !state.paused;
@@ -2841,6 +2983,12 @@ function frame(now) {
     const leg = Math.floor(simTime / TOUR_CUT_S) % TOUR_SHOTS.length;
     if (leg !== tourLeg) { tourLeg = leg; cutToShot(TOUR_SHOTS[leg]); }
     following = TOUR_SHOTS[leg] === 'Follow';
+    // The screensaver's wheel zoom, on the legs whose lens is fixed (Follow sets its own).
+    if (!following && tourZoom !== 1) {
+      const base = CAM_PRESETS.find((c) => c.name === TOUR_SHOTS[leg]).fov || BASE_FOV;
+      const fov = Math.min(100, Math.max(8, base / tourZoom));
+      if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    }
     pov = false; // POV is deliberately not an unattended Tour leg.
   }
 
@@ -3136,8 +3284,14 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
     state.whitecapWind = Number.isFinite(u) ? Math.min(25, Math.max(0, u)) : null;
   }
   const clockMs = h.has('date') ? parseClock(h.get('date')) : null;
+  nightLightParam = h.get('nightlight') === '1';
+  nightLightOn = nightLightParam || screensaverOn;
   if (clockMs === null) clearClock();
-  else setClock(clockMs, { keepTide: h.has('tide'), keepOcean: h.has('month') || h.has('day') });
+  else {
+    setClock(clockMs, { keepTide: h.has('tide'), keepOcean: h.has('month') || h.has('day') });
+    // 'now' keeps following the wall clock; a written date stays where it is.
+    clockLive = String(h.get('date')).trim().toLowerCase() === 'now' && !h.has('tide');
+  }
   // Fog rides on the day the way #tide= does: the day names a whole morning,
   // and an explicit value in the permalink is the author's own air — parsed
   // after the day block so the specific number wins.
@@ -3183,6 +3337,11 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // frame. The H shortcut still uses hidepanel alone and keeps Show controls.
   document.body.classList.toggle('controls-disabled', !controlsVisible);
   applyCam(ci >= 0 ? ci : 0);
+  // The screensaver last: it takes over the camera, the clock and the controls
+  // just set, and gives them back when it ends.
+  const wantSaver = h.get('screensaver') === '1';
+  if (wantSaver && !screensaverOn) enterScreensaver();
+  else if (!wantSaver && screensaverOn) exitScreensaver();
 }
 
 function applyHashParams() {
@@ -3486,7 +3645,8 @@ function currentHashSnapshot() {
     cam: CAM_PRESETS[camIdx]?.name.toLowerCase() || null,
     // Pacific wall time to the minute. Written whenever the clock is on; the
     // tide and month it implies are then left out, below.
-    date: activeClock ? activeClock.date : null,
+    date: activeClock ? (clockLive ? 'now' : activeClock.date) : null,
+    screensaver: screensaverOn ? '1' : '0',
     day: activeDayKey,
     // No month under a day (the day claims the ocean); 'card' is written
     // explicitly when no month is on, because with January as the shipped

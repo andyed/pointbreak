@@ -68,6 +68,7 @@ export function wrapWidthSeconds(spec, T, LAM) {
 export const ROUND_TRIP_PARAMS = [
   'preset', 'cam', 'date', 'day', 'month', 'h0', 'tide', 'fog', 'bank', 'burnoff',
   'bed', 'vis', 'surfer', 'board', 'look', 'section', 'audio', 'speed', 'controls',
+  'screensaver',
 ];
 
 // Values equal to these are omitted: a default-state view must serialise to a
@@ -83,6 +84,7 @@ const OMIT_WHEN = {
   // beaten. Any non-zero value is a reader's choice and must survive a link.
   board: '0', look: '0',
   surfer: '0', section: '0', audio: '0', speed: '1', bed: 'reef', vis: '1',
+  screensaver: '0',
   preset: 'secondpeak', cam: 'free',
   // fog=1 IS the shipped image (a pure multiplier on the aerial-perspective
   // density), bank=0 the uniform layer, burnoff=0 no morning envelope.
