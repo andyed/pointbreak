@@ -1,13 +1,14 @@
 {
- "benchmark": "Duck lidar / wave-set benchmark",
+ "benchmark": "Wave-set benchmark: Duck lidar gauge (inner surf zone) vs. the sim height path",
  "command": "uv run scripts/bench_wave_sets.py",
- "generated_utc": "2026-12-10T17:52:10Z",
- "git_commit_base": "1a87d6b0b945f6901f91b9fdfb87d3dbe90bf628",
+ "generated_utc": "2026-12-10T18:04:04Z",
+ "git_commit_base": "ba96c1064b64bf7d45dec773a6e19bf245f915ec",
  "scripts": {
-  "scripts/bench_wave_sets.py": "56481ff6c1258cbe29fe5a49e48ea1235b2de1fd848dbbe04f2211eb38f28c97",
+  "scripts/bench_wave_sets.py": "417b426563a40cd5be2954ac97254d960f816bc2d049cbdf664d520b976c45f1",
   "scripts/export_sim_elevation.mjs": "d8482e79b8e8c55561d3f73e11c9c56e910c97ba3077f7157eb139bb15d0e044"
  },
  "comparison": {
+  "title": "Wave groups measured one way: Duck lidar gauge (inner surf zone) vs. the sim's height path",
   "status": "sets and lulls inconclusive; crest spacing and heights illustrative",
   "sets_and_lulls": "inconclusive",
   "crest_spacing_and_heights": "illustrative",
@@ -127,6 +128,7 @@
     "qcFlagE": 1.0
    }
   ],
+  "license_acknowledgement": "Data are provided by the US Army Engineer Research & Development Center, Coastal and Hydraulics Laboratory's Field Research Facility in Duck, NC.",
   "bursts": [
    {
     "index": 3,
@@ -462,7 +464,6 @@
   ],
   "pass": true
  },
- "license_acknowledgement": "Data are provided by the US Army Engineer Research & Development Center, Coastal and Hydraulics Laboratory's Field Research Facility in Duck, NC.",
  "outputs": {
   "figure": "docs/figures/duck_lidar_wave_sets.png",
   "summary_md": "data/benchmarks/duck_lidar/summary.md",

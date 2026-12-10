@@ -1,0 +1,371 @@
+{
+ "benchmark": "Wave-set benchmark: Duck 17 m Waverider (seaward of the surf zone) vs. the sim height path",
+ "command": "uv run scripts/bench_wave_sets.py --gauge waverider17m",
+ "generated_utc": "2026-12-10T18:03:55Z",
+ "git_commit_base": "ba96c1064b64bf7d45dec773a6e19bf245f915ec",
+ "scripts": {
+  "scripts/bench_wave_sets.py": "417b426563a40cd5be2954ac97254d960f816bc2d049cbdf664d520b976c45f1",
+  "scripts/export_sim_elevation.mjs": "d8482e79b8e8c55561d3f73e11c9c56e910c97ba3077f7157eb139bb15d0e044"
+ },
+ "comparison": {
+  "title": "Wave groups measured one way: Duck 17 m Waverider (seaward of the surf zone) vs. the sim's height path",
+  "status": "sets and lulls illustrative; crest spacing and heights illustrative",
+  "sets_and_lulls": "illustrative",
+  "crest_spacing_and_heights": "illustrative",
+  "why_not_matched": [
+   "forcing is not matched: the windows are whatever sea was running at Duck in those two half hours; the sim traces are 14-15 s presets",
+   "depth is not matched: the buoy sits in 18.1 m, and the sim height path has no depth at its gauge point (its only implied depth is the ~2-3 m breaking depth 40 m inshore)",
+   "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface"
+  ],
+  "set_statistics_below_minimum_count": [],
+  "one_line": "Forcing and depth are not matched and the sim trace is the CPU height twin, so nothing here calibrates anything."
+ },
+ "observed": {
+  "station": "DUCK FRF 17M, NC BUOY - 433p1",
+  "operator": "Coastal Data Information Program (CDIP), Scripps Institution of Oceanography; buoy maintained with USACE FRF",
+  "instrument": "Datawell DWR-M4 directional Waverider buoy",
+  "latitude": 36.19965,
+  "longitude": -75.71498,
+  "water_depth_m": 18.14,
+  "vertical_reference": "displacement about the buoy's mean position (sea surface)",
+  "dataset_url": "https://thredds.cdip.ucsd.edu/thredds/dodsC/cdip/archive/433p1/433p1_d13.nc",
+  "fetched_utc": "2026-12-10T18:03:53Z",
+  "access": "OPeNDAP ASCII subset: timing scalars, then xyzZDisplacement and both xyz QC flags for the two windows only",
+  "sample_cadence_s": 0.78125,
+  "sample_rate_hz": 1.28,
+  "filter_delay_s": 133.3,
+  "time_rule": "sample time = xyzStartTime + index/xyzSampleRate - xyzFilterDelay (from the variable's own comment)",
+  "qc_flag_meanings": "primary: 1=good, 2=not_evaluated, 3=questionable, 4=bad, 9=missing",
+  "qc_flags_accepted": [
+   1,
+   2
+  ],
+  "note_on_qc": "CDIP does not evaluate recovered displacement sample by sample; a 2000-point decimated scan of deployment 13 found every sample flagged 2. Accepting only flag 1 would leave no data.",
+  "deployment": "433p1_d13, 2023-10-11 to 2025-07-25",
+  "why_not_the_lidar_hours": "the realtime file covering June 2026 has its displacement samples flagged missing almost throughout (decimated scan: no good samples in any month)",
+  "selection_rule": "no selection on this series: the windows are the two lidar bursts' start instants moved back 365 days, and the lidar common trace length. Fill values and samples flagged outside the accepted set become gaps.",
+  "note_on_instrument_response": "a moored buoy follows the surface and its onboard filter shapes the record; crests are rounder than a fixed gauge would see. The 0.04-0.5 Hz band used here sits inside the buoy's response.",
+  "license_acknowledgement": "Data furnished by the Coastal Data Information Program (CDIP), Integrative Oceanography Division, operated by the Scripps Institution of Oceanography, under the sponsorship of the U.S. Army Corps of Engineers and the California Department of Parks and Recreation.",
+  "bursts": [
+   {
+    "file": "data/benchmarks/duck_waverider17m/window_20250601T040026Z.csv",
+    "sha256": "10635ec412e567a989e8a207dbe4c4bf511b6b587028e3e96a204f49ae2a1253",
+    "lidar_burst_utc_it_is_offset_from": "2026-06-01T04:00:25.661Z",
+    "offset_days": -365,
+    "valid_window_utc": [
+     "2025-06-01T04:00:26.075Z",
+     "2025-06-01T04:30:22.168Z"
+    ],
+    "array_index": [
+     66184908,
+     66187207
+    ],
+    "n_samples": 2300,
+    "n_missing": 0,
+    "missing_fraction_recomputed": 0.0,
+    "missing_runs_sample_index": [],
+    "flagPrimary_counts": {
+     "2": 2300
+    },
+    "flagSecondary_counts": {
+     "0": 2300
+    },
+    "Hm0_4sigma_raw_m": 0.4109164586996313
+   },
+   {
+    "file": "data/benchmarks/duck_waverider17m/window_20250624T140026Z.csv",
+    "sha256": "ceb89641f53fe8e6706c272d102f418553145ec16cb230d1bf4fd1e107edd42c",
+    "lidar_burst_utc_it_is_offset_from": "2026-06-24T14:00:26.753Z",
+    "offset_days": -365,
+    "valid_window_utc": [
+     "2025-06-24T14:00:26.856Z",
+     "2025-06-24T14:30:22.950Z"
+    ],
+    "array_index": [
+     68774605,
+     68776904
+    ],
+    "n_samples": 2300,
+    "n_missing": 0,
+    "missing_fraction_recomputed": 0.0,
+    "missing_runs_sample_index": [],
+    "flagPrimary_counts": {
+     "2": 2300
+    },
+    "flagSecondary_counts": {
+     "0": 2300
+    },
+    "Hm0_4sigma_raw_m": 0.3834397835374465
+   }
+  ]
+ },
+ "simulated": [
+  {
+   "source": "web-three/js/model-js.js oceanH (CPU twin of the shader height path)",
+   "preset": "secondpeak",
+   "label": "Second Peak",
+   "T_s": 14,
+   "H0_m": 1.5,
+   "dF_hz": 0.006,
+   "chop": 0.1,
+   "setDepth": 0.425,
+   "envelopeFloor": 0.15000000000000002,
+   "vis": 1,
+   "setCycle_s": 166.66666666666666,
+   "displayWavelength_m": 90,
+   "gauge": {
+    "x_m": 80,
+    "z_m": -41.28,
+    "seawardOfBreakLine_m": 40
+   },
+   "breakingDepthAtLine_m": 1.923,
+   "depthAtGauge_m": null,
+   "dt_s": 0.78125,
+   "n": 2300,
+   "t0_s": 0,
+   "sha256_eta": "7240df12cd68ab10d837d7ce72e38b5f5952e7c64c3894c7c9c8ce9c9129e3ae",
+   "command": "node scripts/export_sim_elevation.mjs --preset=secondpeak --dt=0.78125 --n=2300"
+  },
+  {
+   "source": "web-three/js/model-js.js oceanH (CPU twin of the shader height path)",
+   "preset": "sewers",
+   "label": "Sewers",
+   "T_s": 15,
+   "H0_m": 2.2,
+   "dF_hz": 0.008,
+   "chop": 0.2,
+   "setDepth": 0.425,
+   "envelopeFloor": 0.15000000000000002,
+   "vis": 1,
+   "setCycle_s": 125,
+   "displayWavelength_m": 90,
+   "gauge": {
+    "x_m": 80,
+    "z_m": -41.28,
+    "seawardOfBreakLine_m": 40
+   },
+   "breakingDepthAtLine_m": 2.821,
+   "depthAtGauge_m": null,
+   "dt_s": 0.78125,
+   "n": 2300,
+   "t0_s": 0,
+   "sha256_eta": "d44d4b6470a5607e83af4e591c4fd74088e3cea4879b3b585b4bfd1a60a4692f",
+   "command": "node scripts/export_sim_elevation.mjs --preset=sewers --dt=0.78125 --n=2300"
+  }
+ ],
+ "common_trace": {
+  "n_samples": 2300,
+  "dt_s": 0.78125,
+  "length_s": 1796.09375
+ },
+ "procedure": {
+  "band_hz": [
+   0.04,
+   0.5
+  ],
+  "band_taper_hz": [
+   0.03,
+   0.6
+  ],
+  "reflect_pad_s": 60.0,
+  "min_segment_s": 120.0,
+  "edge_guard_s": 25.0,
+  "hysteresis_frac_of_4sigma": 0.02,
+  "set_min_waves": 2,
+  "thresholds": {
+   "A_H13": "mean of the highest third of wave heights",
+   "B_median": "median wave height"
+  },
+  "min_sets_for_set_stats": 5,
+  "min_waves_for_wave_stats": 100
+ },
+ "fixture": {
+  "definition": {
+   "period_s": 10.0,
+   "lull_H": [
+    0.5,
+    0.5,
+    1.2,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "set_H": [
+    1.8,
+    2.8,
+    3.0,
+    2.8,
+    1.8
+   ],
+   "gap_s": [
+    690.0,
+    720.0
+   ]
+  },
+  "expected": {
+   "n_waves": 165,
+   "spacing_s": 10.0,
+   "per_threshold": {
+    "A_H13": {
+     "theta_m": 2.690909090909093,
+     "n_sets": 15,
+     "n_sets_censored": 0,
+     "n_lulls": 13,
+     "waves_per_set": 3,
+     "set_duration_s": 30.0,
+     "lull_duration_s": 80.0
+    },
+    "B_median": {
+     "theta_m": 1.2,
+     "n_sets": 14,
+     "n_sets_censored": 2,
+     "n_lulls": 14,
+     "waves_per_set": 5,
+     "set_duration_s": 50.0,
+     "lull_duration_s": 60.0
+    }
+   }
+  },
+  "checks": [
+   {
+    "check": "segments (the gap must split the trace)",
+    "measured": 2,
+    "expected": 2,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "waves kept",
+    "measured": 165,
+    "expected": 165,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "crest spacing mean, s",
+    "measured": 10.000676094388309,
+    "expected": 10.0,
+    "tol": 0.02,
+    "pass": true
+   },
+   {
+    "check": "crest spacing p10, s",
+    "measured": 9.912035443286594,
+    "expected": 10.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "crest spacing p90, s",
+    "measured": 10.086562659430138,
+    "expected": 10.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "largest wave height, m",
+    "measured": 2.967224518628252,
+    "expected": 3.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "crests reported inside the gap or its guard band",
+    "measured": 0,
+    "expected": 0,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: complete sets",
+    "measured": 15,
+    "expected": 15,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: censored sets (the gap cuts one)",
+    "measured": 0,
+    "expected": 0,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: complete lulls",
+    "measured": 13,
+    "expected": 13,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: waves per set",
+    "measured": 3.0,
+    "expected": 3,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: set duration, s",
+    "measured": 29.88273868699025,
+    "expected": 30.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "A_H13: lull duration, s",
+    "measured": 80.10706056290542,
+    "expected": 80.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "B_median: complete sets",
+    "measured": 14,
+    "expected": 14,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: censored sets (the gap cuts one)",
+    "measured": 2,
+    "expected": 2,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: complete lulls",
+    "measured": 14,
+    "expected": 14,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: waves per set",
+    "measured": 5.0,
+    "expected": 5,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: set duration, s",
+    "measured": 49.7452313082502,
+    "expected": 50.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "B_median: lull duration, s",
+    "measured": 60.16272703452637,
+    "expected": 60.0,
+    "tol": 0.5,
+    "pass": true
+   }
+  ],
+  "pass": true
+ },
+ "outputs": {
+  "figure": "docs/figures/duck_waverider17m_wave_sets.png",
+  "summary_md": "data/benchmarks/duck_waverider17m/summary.md",
+  "summary_json": "data/benchmarks/duck_waverider17m/summary.json"
+ }
+}

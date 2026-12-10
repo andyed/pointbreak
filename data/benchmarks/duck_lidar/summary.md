@@ -1,4 +1,4 @@
-# Duck lidar / wave-set benchmark — summary
+# Wave-set benchmark — Duck lidar gauge (inner surf zone) — summary
 
 Comparison status: **sets and lulls inconclusive; crest spacing and heights illustrative**. Forcing and depth are not matched and the sim trace is the CPU height twin, so nothing here calibrates anything.  Set and lull comparison is INCONCLUSIVE: fewer than 5 complete sets in Duck 06-01T04Z @ A_H13, Duck 06-24T14Z @ A_H13, so the answer depends on the threshold.
 
