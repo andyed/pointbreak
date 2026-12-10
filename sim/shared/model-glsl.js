@@ -246,8 +246,9 @@ uniform float u_birthRag;   // noise jitter of the ramp position, in ramp widths
 const float PI  = 3.14159265;
 const float G   = 9.81;
 const float LAM = 90.0;   // display wavelength, m (shoaled ~15 s swell at ~8 m depth)
-// Visual amplitude gain: physical heights are nearly invisible at landscape
-// scale; exaggerate, don't lie about kinematics. Every height term in this file
+// Visual amplitude gain: default 1 (physical scale); exaggeration is opt-in.
+// The prior 3.2 gain remains available through the View control / #vis=3.2.
+// Every height term in this file
 // is PHYSICAL up to the last multiply -- which is why the break criterion's own
 // comment warns that letting VIS into the threshold made it ~3x too eager.
 //
@@ -255,7 +256,7 @@ const float LAM = 90.0;   // display wavelength, m (shoaled ~15 s swell at ~8 m 
 // Lookout pose can price it against the photograph it exaggerates
 // (research/SCALE_AND_BROW_2026-09-05.md section 1). The #define keeps all ~60
 // call sites reading VIS, so the diff is the declaration and nothing else.
-// Default 3.2 = the shipped look, unchanged.
+// The renderer and CPU twin use DEFAULT_VIS = 1 (2026-10-09).
 uniform float u_vis;
 #define VIS u_vis
 const float GAMMA = 0.78; // depth-limited breaker index H/h (McCowan solitary-wave

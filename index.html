@@ -417,8 +417,44 @@
   }
   .sim-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 2rem 0; }
   .sim-pair .sim-figure { margin: 0; }
+  .wave-experiment { margin: 2rem 0; font-weight: 500; }
+  .wave-experiment h3 { font-size: 1.15rem; color: var(--mg-foam); margin: 0 0 0.7rem; }
+  .experiment-wide { width: min(1200px, calc(100vw - 3rem)); margin-left: 50%; transform: translateX(-50%); }
+  .experiment-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+  .experiment-views figure { min-width: 0; margin: 0; }
+  .experiment-views figcaption { margin-top: 0.6rem; font-size: 1rem; }
+  .experiment-views strong { display: block; color: var(--mg-foam); }
+  [data-open-model] { white-space: nowrap; }
+  .experiment-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem 1rem; }
+  .experiment-controls button {
+    min-height: 44px; padding: 0.5rem 0.8rem; border: 1px solid #59646b;
+    border-radius: 5px; background: var(--mg-bg); color: var(--mg-fg);
+    font: 600 1rem/1.3 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer;
+  }
+  .experiment-controls button[aria-pressed="true"] { color: var(--mg-bg); background: var(--mg-sand); }
+  .experiment-controls button:disabled { cursor: wait; }
+  .experiment-controls button:focus-visible, .experiment-controls input:focus-visible {
+    outline: 3px solid var(--mg-sand); outline-offset: 3px;
+  }
+  .experiment-controls label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; flex: 1 1 320px; }
+  .experiment-controls input[type="range"] { flex: 1 1 140px; min-width: 100px; height: 44px; accent-color: var(--mg-sand); }
+  .experiment-controls output { min-width: 5.5ch; font-variant-numeric: tabular-nums; }
+  .experiment-status, .experiment-conditions, .experiment-note { font-size: 1rem; margin: 0.6rem 0; }
+  .experiment-status { color: var(--mg-foam); }
+  .experiment-conditions, .experiment-note { color: #cccbbb; }
+  .experiment-readout { padding-left: 1rem; border-left: 3px solid var(--mg-teal); margin: 1rem 0; }
+  .experiment-readout p { margin: 0.35rem 0; }
+  .experiment-readout strong { color: var(--mg-foam); }
+  .tide-controls { margin-top: 1rem; }
+  .tide-controls label { flex-basis: 100%; }
+  .tide-controls output { min-width: 22ch; }
+  .wave-experiment .sim-frame-tall { aspect-ratio: 4 / 3; }
   @media (max-width: 720px) {
     .sim-pair { grid-template-columns: 1fr; }
+    .experiment-wide { width: 100%; margin-left: 0; transform: none; }
+    .experiment-views { grid-template-columns: 1fr; gap: 1.5rem; }
+    .experiment-controls label { flex-basis: 100%; }
+    .wave-experiment .sim-frame-tall { aspect-ratio: 3 / 4; }
     .hero-sim { padding: 0 1.1rem; margin-top: 2rem; margin-bottom: 2.8rem; }
     .hero-sim .sim-frame { width: 100%; min-width: 0; aspect-ratio: 4 / 3; }
   }
@@ -473,7 +509,7 @@
 <div class="page">
 
   <header class="essay-header">
-  <p class="kicker">Work in progress &middot; <time datetime="2026-09-24">Last updated 24 September 2026</time> &middot; Santa Cruz, California</p>
+  <p class="kicker">Work in progress &middot; <time datetime="2026-10-09">Last updated 9 October 2026</time> &middot; Santa Cruz, California</p>
   <h1>Modelling the waves at Pleasure Point</h1>
   <figure class="sim-figure hero-sim">
     <div class="sim-frame">
@@ -485,11 +521,10 @@
     <figcaption>
       <strong>Live model, work in progress.</strong> First Peak from a camera
       placed on the measured cliff, about 14 m above the water. This is a
-      kinematic model, not footage or a validated forecast. It boots the
-      January ocean &mdash; the p75 swell height of the biggest month in
-      25 years of hourly hindcast at this break (deep-water
-      H<sub>0</sub>&nbsp;1.25&nbsp;m) &mdash; because August, when this page
-      was written, is the flattest.
+      kinematic model, not footage or a validated forecast. It boots First
+      Peak&rsquo;s illustrative site card: input H<sub>0</sub>&nbsp;1.80&nbsp;m,
+      period 14&nbsp;s and mean sea level. These are authored model settings;
+      H<sub>0</sub> is a deep-water input, not a measured local breaking height.
       <a href="sim/web-three/#preset=firstpeak&amp;cam=cliff" target="_blank" rel="noopener">Open the full simulator &#8599;</a>
     </figcaption>
   </figure>
@@ -561,6 +596,14 @@
 
   <section class="essay-part">
     <h2><span class="num">02</span> The corner the coast turns</h2>
+    <p class="prose">
+      Willard Bascom reports an old sailor&rsquo;s saying:
+      &ldquo;The points draw the waves.&rdquo;
+      (<a href="https://archive.org/details/wavesbeachesdyna00basc/page/72/mode/2up" target="_blank" rel="noopener">1964, p.&nbsp;72</a>).
+      Refraction gives that observation a mechanism: depth changes wave
+      speed, turning the crests over the submerged ground. Here the question
+      is how much of that ground we can measure, and how much the model adds.
+    </p>
     <p class="prose">
       Local surf guides all state the same rule:
     </p>
@@ -1028,7 +1071,7 @@ depth and exposure.</desc>
 <line class="week-wk-rule" x1="40" y1="770" x2="1576" y2="770"/>
 <text class="week-wk-foot" x="40" y="792">α peel angle · ξ Iribarren (barrel-ness) · σ section noise · T period · H0 swell height. All seven run on surveyed NCEI depth profiles (Privates since 2026-09-02, on a truncated contour window).</text>
 </svg></div>
-      <figcaption><span class="cap-label">Fig. 3</span> &mdash; <strong>Work-in-progress computer renders, not photographs.</strong> One frame per site, ordered apex to down-point, at mean sea level. Parameters under each frame are read from the model's preset bank. Regenerated 24 September 2026; earlier versions of this figure were the mirror image of the site. <a href="fig-week.svg" target="_blank" rel="noopener">Open full size &#8599;</a></figcaption>
+      <figcaption><span class="cap-label">Fig. 3</span> &mdash; <strong>Work-in-progress computer renders, not photographs.</strong> One frame per site, ordered apex to down-point, at mean sea level. Parameters under each frame are read from the model's preset bank. Regenerated 24 September 2026 at the then-default 3.2× height gain; earlier versions of this figure were the mirror image of the site. <a href="fig-week.svg" target="_blank" rel="noopener">Open full size &#8599;</a></figcaption>
     </figure>
 
     <p class="prose">
@@ -1199,7 +1242,9 @@ depth and exposure.</desc>
       limit at every depth. It then applies depth-limited breaking at
       <span class="mono">H = min(H<sub>0</sub>K<sub>s</sub>, &gamma;h)</span>
       with &gamma; &asymp; 0.78, and a shoreline wherever depth crosses zero.
-      None of it has been checked against a measurement of this break.
+      Preliminary comparisons with imagery and one afternoon of surf-cam
+      measurements have exposed errors, but do not yet validate the model
+      across conditions; the limitations below describe what remains open.
     </p>
 
     <p class="prose">
@@ -1284,12 +1329,13 @@ depth and exposure.</desc>
     </p>
 
     <p class="prose">
-      The test is a counterfactual. Below, the same swell runs over the same
-      site twice: once over the bed the model draws &mdash; the surveyed
-      seabed (0.32&nbsp;m RMS of its own structure at Second Peak) plus the
-      declared wedge &mdash; and once over that seabed's least-squares plane,
-      identical in mean depth, slope and orientation, with the survey's
-      structure and the wedge both removed.
+      The test is a controlled comparison. Below, one swell runs over three
+      versions of Second Peak: the survey&rsquo;s least-squares plane, the
+      surveyed seabed alone, and the survey plus the declared wedge.
+      The first step restores the survey&rsquo;s relief; the second adds
+      the authored reef. The three views share a camera and a clock, with
+      wave height, period and tide held fixed. Pause or move the clock to
+      compare the same instant.
     </p>
 
     <p class="prose">
@@ -1298,7 +1344,7 @@ depth and exposure.</desc>
       then sat 2.1&nbsp;m below sea level and the survey's own relief was all
       that was left to remove. After the refit the wedge crest at Second Peak
       sits 0.86&nbsp;m below mean sea level, and the same comparison, at a
-      fixed camera, differs by about 9% of full brightness: over the plane
+      fixed camera and the then-default 3.2× height gain, differed by about 9% of full brightness: over the plane
       the swell breaks in shore-parallel rows, over the drawn bed it breaks
       first at the apex and peels. The shoreline is unchanged at the tide
       shown (mean sea level); at the lowest tides the wedge crest breaks the
@@ -1321,23 +1367,49 @@ depth and exposure.</desc>
       Removing it is what turns the peel back into rows.
     </p>
 
-    <div class="sim-pair">
-      <figure class="sim-figure">
-        <div class="sim-frame">
-          <iframe class="sim-embed" loading="lazy"
-            data-src="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;controls=1&amp;sim=42"
-            title="Simulation over the surveyed seabed"></iframe>
-        </div>
-        <figcaption>The drawn bed: the surveyed floor (0.32&nbsp;m RMS of structure on a 1:58 ramp) plus the declared wedge, its crest 0.86&nbsp;m below mean sea level.</figcaption>
-      </figure>
-      <figure class="sim-figure">
-        <div class="sim-frame">
-          <iframe class="sim-embed" loading="lazy"
-            data-src="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=plane&amp;controls=1&amp;sim=42"
-            title="Simulation over a featureless plane of the same mean slope"></iframe>
-        </div>
-        <figcaption>Same mean depth, slope and shoreline at this tide, survey structure and wedge removed. Look for the difference: the apex peel becomes shore-parallel rows.</figcaption>
-      </figure>
+    <div class="wave-experiment experiment-wide" id="bed-experiment" data-wave-experiment aria-labelledby="bed-experiment-title">
+      <h3 id="bed-experiment-title">Change the bed. Keep the ocean.</h3>
+      <div class="experiment-controls">
+        <button type="button" data-play aria-pressed="false" disabled>Play waves</button>
+        <button type="button" data-reset>Reset experiment</button>
+        <label for="bed-time">Model time
+          <input id="bed-time" data-time type="range" min="0" max="180" step="0.1" value="42">
+          <output for="bed-time" data-time-value>42.0 s</output>
+        </label>
+      </div>
+      <p class="experiment-status" data-status role="status">Scroll here to load the three views.</p>
+      <p class="experiment-conditions" data-conditions>Second Peak · fixed illustrative swell and mean sea level.</p>
+      <div class="experiment-views">
+        <figure>
+          <div class="sim-frame">
+            <iframe class="sim-embed" data-experiment-frame tabindex="-1" loading="lazy"
+              data-src="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=plane&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;controls=0&amp;q=medium&amp;aim=0&amp;sim=42&amp;essay=1"
+              title="1. Fitted plane, controlled by the shared clock"></iframe>
+          </div>
+          <figcaption><strong>1. Fitted plane</strong>Survey&rsquo;s mean depth and slope, with relief removed.
+            <a data-open-model href="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=plane&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;controls=1&amp;q=medium&amp;aim=0&amp;sim=42&amp;speed=0" target="_blank" rel="noopener">Open full-size &#8599;</a></figcaption>
+        </figure>
+        <figure>
+          <div class="sim-frame">
+            <iframe class="sim-embed" data-experiment-frame tabindex="-1" loading="lazy"
+              data-src="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=measured&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;controls=0&amp;q=medium&amp;aim=0&amp;sim=42&amp;essay=1"
+              title="2. Survey only, controlled by the shared clock"></iframe>
+          </div>
+          <figcaption><strong>2. Survey only</strong>The public DEM’s relief restored; no authored reef.
+            <a data-open-model href="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=measured&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;controls=1&amp;q=medium&amp;aim=0&amp;sim=42&amp;speed=0" target="_blank" rel="noopener">Open full-size &#8599;</a></figcaption>
+        </figure>
+        <figure>
+          <div class="sim-frame">
+            <iframe class="sim-embed" data-experiment-frame tabindex="-1" loading="lazy"
+              data-src="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=reef&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;controls=0&amp;q=medium&amp;aim=0&amp;sim=42&amp;essay=1"
+              title="3. Survey + authored reef, controlled by the shared clock"></iframe>
+          </div>
+          <figcaption><strong>3. Survey + authored reef</strong>The declared wedge added to the same survey. Its shape is a model assumption.
+            <a data-open-model href="sim/web-three/#preset=secondpeak&amp;cam=drone&amp;bed=reef&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;controls=1&amp;q=medium&amp;aim=0&amp;sim=42&amp;speed=0" target="_blank" rel="noopener">Open full-size &#8599;</a></figcaption>
+        </figure>
+      </div>
+      <p class="experiment-note">These are controlled model comparisons. The input H₀ is an illustrative deep-water height, not a measured wave at this break; wave heights use a 1× display gain by default. Exaggeration is an opt-in View control in the standalone simulation.</p>
+      <noscript><p>Enable JavaScript for the linked experiment, or open the individual model views above.</p></noscript>
     </div>
 
     <p class="prose">
@@ -1348,20 +1420,44 @@ depth and exposure.</desc>
       fixed. &gamma; sets the depth; the bed decides where that depth is.
     </p>
 
-    <figure class="sim-figure">
-      <div class="sim-frame sim-frame-tall">
-        <iframe class="sim-embed" loading="lazy"
-          data-src="sim/web-three/#preset=secondpeak&amp;cam=cliff&amp;section=1&amp;controls=1&amp;sim=42"
-          title="Simulation with the cross-section analysis panel visible"></iframe>
+    <div class="wave-experiment" id="tide-experiment" data-wave-experiment aria-labelledby="tide-experiment-title">
+      <h3 id="tide-experiment-title">Raise the water. Watch the crossing move.</h3>
+      <div class="experiment-controls">
+        <button type="button" data-play aria-pressed="false" disabled>Play waves</button>
+        <button type="button" data-reset>Reset experiment</button>
+        <label for="tide-time">Model time
+          <input id="tide-time" data-time type="range" min="0" max="180" step="0.1" value="42">
+          <output for="tide-time" data-time-value>42.0 s</output>
+        </label>
       </div>
-      <figcaption>
-        Cross-section overlay, Second Peak.
-        <a href="sim/web-three/#preset=secondpeak&amp;cam=cliff&amp;section=1" target="_blank" rel="noopener">Open full-size &#8599;</a>
-        &mdash; in the full app, <span class="mono">[</span> and <span class="mono">]</span>
-        move the tide, <span class="mono">B</span> swaps the seabed for its plane,
-        and <span class="mono">1</span>&ndash;<span class="mono">7</span> change sites.
-      </figcaption>
-    </figure>
+      <p class="experiment-status" data-status role="status">Scroll here to load the tide experiment.</p>
+      <p class="experiment-conditions" data-conditions>Second Peak · fixed illustrative swell.</p>
+      <div class="experiment-controls tide-controls">
+        <label for="experiment-tide">Tide
+          <input id="experiment-tide" data-tide type="range" min="0" max="0" step="0.001" value="0" disabled>
+          <output for="experiment-tide" data-tide-value>+0.00 m relative to MSL</output>
+        </label>
+        <button type="button" data-tide-level="low" disabled>Low water</button>
+        <button type="button" data-tide-level="mean" disabled>Mean sea level</button>
+        <button type="button" data-tide-level="high" disabled>High water</button>
+      </div>
+      <figure class="sim-figure">
+        <div class="sim-frame sim-frame-tall">
+          <iframe class="sim-embed" data-experiment-frame tabindex="-1" loading="lazy"
+            data-src="sim/web-three/#preset=secondpeak&amp;cam=cliff&amp;bed=reef&amp;h0=1.5&amp;tide=0&amp;surfer=0&amp;section=1&amp;controls=0&amp;q=medium&amp;aim=0&amp;sim=42&amp;essay=1"
+            title="Fixed-swell tide experiment with the cross-section analysis visible"></iframe>
+        </div>
+        <figcaption>The solid curve is shoaled height H₀Ks; the dashed curve is the depth limit γh. The vertical marker is their first crossing on this transect.
+          <a data-open-model href="sim/web-three/#preset=secondpeak&amp;cam=cliff&amp;bed=reef&amp;h0=1.5&amp;section=1&amp;tide=0&amp;sim=42&amp;speed=0" target="_blank" rel="noopener">Open full-size &#8599;</a></figcaption>
+      </figure>
+      <div class="experiment-readout" aria-live="polite" aria-atomic="true">
+        <p><strong>First threshold crossing:</strong> <span data-displacement>Waiting for the model.</span></p>
+        <p data-depth>Depth unavailable.</p>
+      </div>
+      <p class="experiment-note" data-datum>The model will report its tide range and elevation datum when loaded.</p>
+      <p class="experiment-note">The readout follows the first crossing on this cross-section. The full model selects its peeling route across the bed. Wave height and period stay fixed as tide changes.</p>
+      <noscript><p>Enable JavaScript for the tide control, or open the full-size model above.</p></noscript>
+    </div>
 
     <h3 class="sub">Known limitations</h3>
     <ul class="limits">
@@ -1395,8 +1491,9 @@ depth and exposure.</desc>
         no NAVD88 relationship.</li>
       <li><strong>Underwater visibility is exaggerated</strong> for legibility.
         Real visibility here is a few metres.</li>
-      <li><strong>Wave height is exaggerated</strong> relative to the terrain,
-        deliberately: true heights are close to invisible at landscape scale.</li>
+      <li><strong>Wave-height exaggeration is optional.</strong> The live views
+        default to a 1× display gain; the standalone simulation offers 3.2×
+        through its View controls. A 1× gain does not validate the modeled heights.</li>
     </ul>
     <p class="prose">
       Source, data-processing scripts and the model description are in the
@@ -1765,6 +1862,16 @@ strokes, arcs and leader lines use teal/slate and carry no text. 16px text floor
   <section class="essay-part">
     <h2><span class="num">07</span> The numbers nobody has measured</h2>
     <p class="prose">
+      Bascom&rsquo;s invitation, &ldquo;we must become outdoor wave researchers&rdquo;
+      (<a href="https://archive.org/details/wavesbeachesdyna00basc/page/41/mode/2up" target="_blank" rel="noopener">1964, p.&nbsp;41</a>),
+      suggests the next experiment: keep a camera fixed, solve its geometry,
+      and follow the breaking position and peel timing across several waves
+      and tides. Compare those observations with predictions made for the
+      recorded conditions, keeping a separate sequence for testing any fit.
+      The measurements below are a beginning; repeated observations would
+      show where the model holds and where it fails.
+    </p>
+    <p class="prose">
       The single most important parameter in this model is the peel angle
       &alpha; &mdash; the angle between the breaking edge and the unbroken
       crest, the thing that separates a peeling wave from a closeout. It has
@@ -1904,8 +2011,9 @@ strokes, arcs and leader lines use teal/slate and carry no text. 16px text floor
     <div class="credit-row"><span class="credit-label">Bathymetry:</span> NOAA National Centers for Environmental Information (NCEI), 1/3 arc-second coastal DEM.</div>
     <div class="credit-row"><span class="credit-label">Ground-truth guides:</span> <a href="https://www.surfer.com/culture/a-visitors-guide-to-longboarding-pleasure-point" target="_blank" rel="noopener">Surfer.com, &ldquo;A Visitor's Guide to Longboarding Pleasure Point&rdquo;</a> &middot; <a href="https://sunnycalifornia.com/blogs/news/beginners-guide-surfing-pleasure-point" target="_blank" rel="noopener">Sunny California, &ldquo;A Beginner's Guide to Surfing Pleasure Point&rdquo;</a>.</div>
     <div class="credit-row"><span class="credit-label">Surf science:</span> Walker (1974, Look Laboratory TR-30) &middot; Hutt, Black &amp; Mead (2001, <em>JCR</em> SI&nbsp;29) &middot; Mead (2000, PhD, Waikato) &middot; Henriquez (2004, MSc, TU Delft) &middot; Scarfe, Healy &amp; Rennie (2009, <em>JCR</em> 25(3)) &middot; Thompson et al. (2021, <em>Remote Sensing</em> 13:3372) &middot; Atkin, McIntosh &amp; Bryan (2022, ICCE) &middot; Integral Consulting (2023, Topanga Surf Quality Impact Assessment). Full citations, verbatim-checked quotes and the search record: <span class="mono">docs/research/SURF_SCIENCE_REFS.md</span> in the repository.</div>
+    <div class="credit-row"><span class="credit-label">Wave reading:</span> Willard Bascom (1964), <a href="https://archive.org/details/wavesbeachesdyna00basc" target="_blank" rel="noopener"><em>Waves and Beaches: The Dynamics of the Ocean Surface</em></a>. Anchor Books, Doubleday &amp; Company, Inc., Garden City, New York. Quotations checked in this edition, pp. 41 and 72; the later Bascom/McCoy revision has different text and pagination.</div>
     <div class="credit-row"><span class="credit-label">Licence:</span> Code, writing and figures MIT; OpenStreetMap-derived data ODbL 1.0; NOAA NCEI bathymetry public domain. Source and the full breakdown in the <span class="mono">pointbreak</span> repository.</div>
-    <div class="credit-row"><span class="credit-label">Renders:</span> the pointbreak wave-model renderer. The seven-site figure and live embeds use the current 2026-09-24 default (site unmirrored, reef refit against the field data): bend, aerated lip, connected curtain, causal onset and <span class="mono">S<sub>app</sub>&nbsp;0.22</span>; they do not enable the optional <span class="mono">look=foam</span> material.</div>
+    <div class="credit-row"><span class="credit-label">Renders:</span> the pointbreak wave-model renderer. The seven-site figure and live embeds use the 2026-09-24 breaker geometry (site unmirrored, reef refit against the field data): bend, aerated lip, connected curtain, causal onset and <span class="mono">S<sub>app</sub>&nbsp;0.22</span>; they do not enable the optional <span class="mono">look=foam</span> material. The recorded seven-site figure uses 3.2× height gain; live views default to 1× since 9 October 2026.</div>
     <div class="colophon"><a href="https://mindbendingpixels.com/">Mind Bending Pixels</a> &middot; an adventure in experiential science</div>
   </footer>
 
@@ -1930,7 +2038,7 @@ strokes, arcs and leader lines use teal/slate and carry no text. 16px text floor
       ' interaction with ' + (f.title || 'live model'));
   }
 
-  document.querySelectorAll('.sim-frame').forEach(function (frame) {
+  document.querySelectorAll('.sim-frame:not(:has([data-experiment-frame]))').forEach(function (frame) {
     var f = frame.querySelector('.sim-embed');
     if (!f) return;
     f.setAttribute('tabindex', '-1');
@@ -1970,10 +2078,11 @@ strokes, arcs and leader lines use teal/slate and carry no text. 16px text floor
       }
     });
   }, { rootMargin: '100% 0px 100% 0px' });
-  document.querySelectorAll('.sim-embed').forEach(function (f) { io.observe(f); });
+  document.querySelectorAll('.sim-embed:not([data-experiment-frame])').forEach(function (f) { io.observe(f); });
 })();
 </script>
 <script src="vendor/reading-doppler.js"></script>
 <script src="js/analytics.js"></script>
+<script type="module" src="js/wave-experiments.js"></script>
 </body>
 </html>

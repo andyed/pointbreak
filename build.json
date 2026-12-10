@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0",
-  "commit": "915776fcc3e61a5bd83dae33b7d447841ef6fac2",
-  "short": "915776f",
-  "subject": "build(release): staging deploy script and the v0.1.0 changelog",
-  "builtAt": "2026-12-10T14:52:46Z"
+  "version": "v0.1.0-1-g6a69e9a",
+  "commit": "6a69e9a364554c4f70fbf491a0be1966804222ea",
+  "short": "6a69e9a",
+  "subject": "feat: physical-scale default, deshoaled forcing, and the essay's linked experiments",
+  "builtAt": "2026-12-10T15:07:20Z"
 }

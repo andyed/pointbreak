@@ -22,8 +22,10 @@ const PI  = Math.PI;
 export const LAM = 90.0;
 // MODEL-TWIN: visual amplitude gain. A uniform on the GPU since 2026-09-05
 // (#vis=), so the twin has to track it or the rider rides a different sea from
-// the one drawn. main.js calls setVis() from the same flag that sets u_vis.
-let VIS = 3.2;
+// the one drawn. main.js updates setVis(), u_vis and rider scale through setVisualGain().
+export const DEFAULT_VIS = 1;
+export const EXAGGERATED_VIS = 3.2; // the former default, now explicitly chosen
+let VIS = DEFAULT_VIS;
 export function setVis(v) { if (Number.isFinite(v) && v > 0) VIS = v; }
 export function getVis() { return VIS; }
 export const BREAK_HEIGHT_ATTEN_PER_L = 0.35; // MODEL-TWIN: shared/model-glsl.js

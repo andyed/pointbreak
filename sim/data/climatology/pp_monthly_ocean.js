@@ -7,10 +7,11 @@
 // a CDIP product, and chop/dF need the directional spectrum this build does not
 // pull. Carrying twelve near-identical periods would be noise dressed as signal.
 //
-// H0 is DEEP-WATER height, matching MODEL.md's definition: the p75
-// of Hs at the 15 m contour, divided by the shoaling coefficient the shader
-// re-applies (Ks = 0.9759 at T = 14.8 s, model-glsl.js convention).
-// Clamped to params.js H0_DEF [0.4, 3.0].
+// hsP75 is the observed site height, the authority for #deshoal=1.
+// The renderer divides it by finite-depth Ks(T, 15.03 m) at the current card T.
+// H0 is LEGACY A/B DATA for #deshoal=0 and existing audit tools: divided by
+// the retired shallow-water Ks = 0.9759 at 14.8 s, 15 m, clamped
+// to [0.4, 3.0]. It does not invert the current renderer shoaling law.
 export const MONTHLY_OCEAN_PCT = 75;
 export const MONTHLY_OCEAN = [
   { key: 'january', label: 'January', H0: 1.245, hsP75: 1.215, nHours: 18600 },
