@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-5-g9b09768",
-  "commit": "9b09768fc41f1943825e233f504028e275b90ece",
-  "short": "9b09768",
-  "subject": "feat(screensaver): screensaver mode on the wall clock, with a night light",
-  "builtAt": "2026-12-10T16:03:01Z"
+  "version": "v0.1.0-6-gb363423",
+  "commit": "b363423e56bb444e444226305f8071f635a6345e",
+  "short": "b363423",
+  "subject": "feat(screensaver): touch — tap to leave, swipe to step the break, pinch to zoom",
+  "builtAt": "2026-12-10T16:06:37Z"
 }
