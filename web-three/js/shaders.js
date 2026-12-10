@@ -99,7 +99,11 @@ vec2 detailGrad(vec2 p, float t){
 uniform float u_fft;
 uniform float u_fftGain;    // slope gain on the FFT path (#fftg=, default 2.0); a look knob, not a measurement
 uniform sampler2D u_fftSlope0, u_fftSlope1;
-const vec2 FFT_WIND = vec2(0.916, -0.402);
+// Downwind, a unit vector in stage xz. A uniform since 2026-12-10 so the
+// clock's wind can turn the wind sea (wind.js); clock off, main.js holds it
+// at the authored (0.916, -0.402).
+uniform vec2 u_windDir;
+#define FFT_WIND u_windDir
 const float FFT_LEN0 = 211.0, FFT_LEN1 = 27.3;
 vec2 fftWindCoords(vec2 p){ return vec2(dot(p, FFT_WIND), dot(p, vec2(-FFT_WIND.y, FFT_WIND.x))); }
 vec2 fftTurn(vec2 v){ return FFT_WIND*v.x + vec2(-FFT_WIND.y, FFT_WIND.x)*v.y; }

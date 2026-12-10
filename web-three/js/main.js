@@ -43,6 +43,7 @@ import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility } from './clock.js';
+import { windState, AUTHORED_WIND_STAGE } from './wind.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -249,6 +250,7 @@ let activeMonthKey = null;   // climatological month currently applied (#month=)
 // otherwise name a tide or a month the screen no longer shows.
 let activeClockMs = null;
 let activeClock = null;      // clockState() of activeClockMs, for the readout
+let activeWind = null;       // wind.js windState() under the clock, for the readout
 let clampEnabled = true;     // #clamp=0 A/B revert: draw the requested H0 raw
 let activeClamp = null;      // set by setDerivedH0() when the peel floor binds
 
@@ -420,6 +422,8 @@ const uniforms = {
   // direction until the clock is on; syncSun() moves it with #date=.
   u_sunDir:     { value: new THREE.Vector3(...AUTHORED_SUN_STAGE) },
   u_sunUp:      { value: 1 },
+  // Downwind in stage xz: the frame the FFT wind sea is laid in (shaders.js).
+  u_windDir:    { value: new THREE.Vector2(...AUTHORED_WIND_STAGE) },
   // modeled-domain matte (shaders.js provenanceAt) — #matte=0 reverts
   u_matte:      { value: 1 },
   u_wwArea:     { value: 1 },  // 4a' whitewater-area coupling; #wwarea=0 is the pre-fix A/B
@@ -1957,6 +1961,7 @@ function stepH0(dir) {
 function clearClock() {
   activeClockMs = null;
   activeClock = null;
+  activeWind = null;
 }
 
 // Apply an instant: predicted tide (clamped to the band the bed can draw) and
@@ -1970,6 +1975,15 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
   // Tide first, then the month: setMonth decides the peel floor against the
   // tide it finds (same order as the hash parser).
   if (!keepOcean) setMonth(activeClock.monthKey);
+  // The typical wind for this month and hour sets the chop. After setMonth,
+  // which restores the card's own chop. A named day keeps its chop: the day
+  // describes the whole morning, wind included.
+  const pr = state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null;
+  activeWind = windState(utcMs, pr);
+  if (!activeDayKey) {
+    state.chop = activeWind.chop;
+    if (uniforms?.u_chop) uniforms.u_chop.value = state.chop;
+  }
   refreshHUD();
   return activeClock;
 }
@@ -1983,6 +1997,10 @@ function syncSun() {
   const dir = (activeClock && pr) ? sunStageDir(activeClock.sun, pr) : AUTHORED_SUN_STAGE;
   uniforms.u_sunDir.value.fromArray(dir);
   uniforms.u_sunUp.value = (activeClock && pr) ? sunVisibility(activeClock.sun.elevation) : 1;
+  // The wind sea runs downwind. Recomputed here, not cached from setClock,
+  // because a preset change turns the stage under the same compass wind.
+  if (activeClock && pr) activeWind = windState(activeClockMs, pr);
+  uniforms.u_windDir.value.fromArray((activeWind && pr) ? activeWind.stageDir : AUTHORED_WIND_STAGE);
 }
 
 function stepClock(hours) {
@@ -1995,13 +2013,21 @@ function clockReadout() {
   if (!activeClock) return null;
   const c = activeClock;
   const sgn = (v) => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)}`;
-  const tide = c.tide.clamped
-    ? `tide ${sgn(c.tide.predicted)} m predicted, drawn ${sgn(c.tide.drawn)} m (model limit)`
-    : `tide ${sgn(c.tide.predicted)} m`;
+  // What is on screen first. A permalink can pin its own #tide= beside the
+  // date; then the drawn tide is the pinned one and the prediction is context.
+  const drawn = state.tide || 0;
+  const pinned = Math.abs(drawn - c.tide.drawn) > 5e-4;
+  const tide = pinned
+    ? `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m)`
+    : c.tide.clamped
+      ? `tide ${sgn(c.tide.predicted)} m predicted, drawn ${sgn(c.tide.drawn)} m (model limit)`
+      : `tide ${sgn(c.tide.predicted)} m`;
   const sun = c.daylight
     ? `sun ${c.sun.elevation.toFixed(0)}\u00b0 up at ${c.sun.azimuth.toFixed(0)}\u00b0`
     : 'sun down';
-  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide} \u00b7 ${sun}`;
+  // Under a named day the chop is the day's, so no wind is claimed.
+  const wind = (activeWind && !activeDayKey) ? ` \u00b7 typical wind ${activeWind.label}` : '';
+  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide} \u00b7 ${sun}${wind}`;
 }
 
 function setTide(value) {
