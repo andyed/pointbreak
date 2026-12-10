@@ -223,6 +223,21 @@ asked = "pleasure points mission is an open source simulation ... that includes 
 closed = { resolution = "done", at = 2026-12-10, by = "owner" }
 notes = "The test for any backport: does it make the simulated water, weather or light more true at some tide and month. Game features and animals fail it."
 
+[item.physical-scale-default]
+area = "water"
+title = "Wave height is drawn at physical scale by default; the 3.2x exaggeration is opt-in"
+kind = "decision"
+asked = "Keep physical scale"
+closed = { resolution = "done", at = 2026-12-10, by = "owner" }
+relates = ["bp-peel-framing", "mission-open-simulation"]
+notes = "The change was in October work that sat uncommitted in the main checkout; it landed in 6a69e9a after v0.1.0. Andy saw the two side by side (3.2x and 1x, wide and close-up) and kept 1x. With #vis=3.2 the frame is pixel-identical to v0.1.0. Live on staging; production still shows 3.2x until the next production deploy. Follow-on: the cameras were framed for the exaggerated wave, and the close-up (cover) now shows a low swell near the horizon. That is bp-peel-framing's size criterion."
+
+[[item.physical-scale-default.receipt]]
+kind = "commit"
+ref = "6a69e9a"
+at = 2026-12-10
+by = "agent"
+
 # ---- Backport round 2: the sequence. Ranks are the order. ----
 
 [item.tide-season-clock]
@@ -347,7 +362,7 @@ done_when = [
   { id = "bed", text = "The underwater view draws the same CUDEM bed the model breaks on, not a second authored floor" },
   { id = "flora", text = "Flora sits where the survey or imagery puts it, with the source named" },
 ]
-notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view."
+notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view. Survey 2026-12-10 (Andy: \"our underwater experience and seabed floor seem weak compared to elnino, what can we import?\"): today's underwater view is a looking-up pass on the surface with one flat murk tint, and a bed shader built to be seen from above. Four things to bring, in order of gain: (1) src/dolphin/seabed-detail.js, the lit seabed whose rockiness comes from measured slope and ridge curvature, with per-break bedrock shading and low outcrops; its Steamer Lane profile (flat bedded mudstone ledges) is the same geology three miles west; (2) src/dolphin/seabed-flora.js, kelp and surfgrass on the surveyed bed, to stand where this repo's kelp canopy mask already is; (3) the underwater optics in src/water.js (UNDER_EXTINCTION, colour and visibility falling off with distance, glints in the window overhead); (4) the camera-under-wave rule, so the tour can go under on purpose. The donor's sunbeams are Cortes-only and tied to its fish schools."
 
 [item.bp-camera-dial]
 area = "camera"
@@ -404,7 +419,7 @@ done_when = [
   { id = "wide", text = "On an ultrawide window the horizontal field of view is capped, so the wave does not shrink to a strip" },
   { id = "size", text = "Shot distance scales with wave height, so a knee-high month and an overhead day both fill the frame" },
 ]
-notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before."
+notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. Since 2026-12-10 the default is physical scale (physical-scale-default), and the presets were framed for a wave 3.2x taller: the cover camera shows a low swell near the horizon. This item is now what makes the default view read. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before."
 
 [item.bp-landmark-shot]
 area = "camera"
