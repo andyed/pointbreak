@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, bootOnlyParams,
-         parseWrapWidth, wrapWidthSeconds } from '../web-three/js/url-params.js';
+         parseWrapWidth, wrapWidthSeconds, parseVisualGain } from '../web-three/js/url-params.js';
 
 test('permalink state is read from the hash payload', () => {
   const params = readHashParams('#preset=firstpeak&controls=1&section=1');
@@ -189,5 +189,25 @@ test('wrap ramp width: metres and LAM-fraction forms convert to seconds, default
   for (const T of [15, 14]) {
     const s = wrapWidthSeconds({ metres: 2.4 * 90 / T }, T, 90);
     assert.equal(Math.fround(s), Math.fround(2.4));
+  }
+});
+
+
+test('visual gain defaults to 1 and accepts only finite gains in range', () => {
+  for (const value of [null, undefined, '', 'nope', 'Infinity', '0', '-1', '8.1'])
+    assert.equal(parseVisualGain(value), 1);
+  for (const value of ['0.5', '1', '2.4', '3.2', '8'])
+    assert.equal(parseVisualGain(value), Number(value));
+});
+
+test('height exaggeration is a shared live choice; default gain is omitted', () => {
+  assert.equal(writeHashParams({ vis: '1' }), '');
+  for (const gain of ['3.2', '2.4', '0.5']) {
+    const hash = writeHashParams({ preset: 'firstpeak', vis: gain });
+    assert.equal(readHashParams(hash).get('vis'), gain);
+    const base = '#preset=firstpeak&sim=42&riderscale=1';
+    assert.equal(needsReloadForHash(base + '&vis=' + gain, base), false);
+    assert.equal(needsReloadForHash(base, base + '&vis=' + gain), false);
+    assert.equal(bootOnlyParams(base + '&vis=' + gain), bootOnlyParams(base));
   }
 });

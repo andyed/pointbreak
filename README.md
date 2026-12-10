@@ -84,9 +84,9 @@ rather than a wrong number" discipline that bed-less Privates taught the
 instruments stands (`docs/research/MEASUREMENT_LESSONS.md` §12–13); no shipped
 preset reaches it today.
 
-Deliberate exaggerations, stated as such: wave height is scaled ~3.2× against
-the terrain (true heights are near-invisible at landscape scale) and underwater
-sight distance is stretched past Monterey Bay's real few metres. There is no
+Wave height uses a 1× display gain by default. **View → Exaggerate wave height**
+opts into the former 3.2× gain (`#vis=3.2`), which is saved in shared links.
+Underwater sight distance is stretched past Monterey Bay's real few metres. There is no
 fluid solver — no Navier–Stokes, no Boussinesq — because the zipper reduction
 makes one unnecessary for what this renders. The model is unvalidated against
 measured surf; a first validation pass (model residuals against an independent

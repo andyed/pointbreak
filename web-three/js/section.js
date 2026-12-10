@@ -26,6 +26,27 @@ const N = 220;
 const INK = '#e6e4d2', BG = 'rgba(15,18,22,0.93)';
 const TEAL = '#4a8f85', SAND = '#c9a86a', FOAM = '#eef2f3', SLATE = '#8fa3ad';
 
+// The chart and the essay read the same sampled crossing. This is the first
+// threshold crossing on this transect, not the branch-selected runtime route.
+export function sectionProfile(state, xStation = 0, tide = 0, bedShape = 0) {
+  const wl = MSL_ABOVE_NAVD88 + tide;
+  const samples = Array.from({ length: N + 1 }, (_, i) => {
+    const z = Z0 + (Z1 - Z0) * (i / N);
+    const bed = bedElevBlended(state.geoSpot, xStation, z, bedShape) - wl;
+    const depth = Math.max(-bed, 0);
+    return { z, bed, depth,
+      Hsh: shoaledHeight(state.H0, state.T, Math.max(depth, 0.35)),
+      Hlim: GAMMA * Math.max(depth, 0.35) };
+  });
+  const wet = samples.filter((s) => s.depth > 0.05);
+  let crossing = null;
+  for (let i = 1; i < wet.length; i++) {
+    const a = wet[i - 1], b = wet[i];
+    if (a.Hsh <= a.Hlim && b.Hsh > b.Hlim) { crossing = b; break; }
+  }
+  return { samples, wet, crossing };
+}
+
 // opts.onTide(metres) fires while the still-water line is dragged. The tide is
 // the only continuous control the chart owns, and the water line is where a
 // reader already looks for it — keys still work, but nobody guesses [ and ].
@@ -95,7 +116,9 @@ export function makeSection(container, opts = {}) {
     if (!W || !H) return;
     ctx.clearRect(0, 0, W, H);
     const spot = state.geoSpot;
-    const pad = { l: 46, r: 12, t: 16, b: 26 };
+    const fontSize = opts.essay ? 16 : 11;
+    const pad = { l: 46, r: 12, t: opts.essay ? 34 : 16,
+      b: opts.essay ? (W < 480 ? 58 : 36) : 26 };
     const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
 
     if (!spot) {
@@ -105,16 +128,9 @@ export function makeSection(container, opts = {}) {
       return;
     }
 
-    const wl = MSL_ABOVE_NAVD88 + tide;
-    const samples = [];
+    const { samples, wet, crossing: brk } = sectionProfile(state, xStation, tide, bedShape);
     let yMin = -2, yMax = 2;
-    for (let i = 0; i <= N; i++) {
-      const z = Z0 + (Z1 - Z0) * (i / N);
-      const bed = bedElevBlended(spot, xStation, z, bedShape) - wl;  // m rel. water
-      const depth = Math.max(-bed, 0);
-      const Hsh = shoaledHeight(state.H0, state.T, Math.max(depth, 0.35));
-      const Hlim = GAMMA * Math.max(depth, 0.35);
-      samples.push({ z, bed, depth, Hsh, Hlim });
+    for (const { bed, Hsh } of samples) {
       yMin = Math.min(yMin, bed - 0.5);
       yMax = Math.max(yMax, Math.min(Hsh, 6), bed + 1);
     }
@@ -134,8 +150,8 @@ export function makeSection(container, opts = {}) {
 
     // depth axis
     ctx.strokeStyle = 'rgba(143,163,173,0.25)';
-    ctx.fillStyle = SLATE;
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = opts.essay ? INK : SLATE;
+    ctx.font = `${opts.essay ? '500 ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.lineWidth = 1;
     for (let v = Math.ceil(yMin / 2) * 2; v <= yMax; v += 2) {
       ctx.beginPath(); ctx.moveTo(pad.l, sy(v)); ctx.lineTo(W - pad.r, sy(v)); ctx.stroke();
@@ -169,21 +185,22 @@ export function makeSection(container, opts = {}) {
     ctx.lineWidth = hot ? 2 : 1; ctx.stroke();
     ctx.setLineDash([]);
     // grip on the seaward end, brightened while hovered or dragged
-    const gx = pad.l + 16;
-    ctx.fillStyle = hot ? FOAM : 'rgba(238,242,243,0.55)';
-    ctx.beginPath(); ctx.roundRect(gx - 13, wy - 5, 26, 10, 5); ctx.fill();
-    ctx.strokeStyle = BG; ctx.lineWidth = 1;
-    for (const o of [-3, 0, 3]) {
-      ctx.beginPath(); ctx.moveTo(gx - 6, wy + o); ctx.lineTo(gx + 6, wy + o); ctx.stroke();
-    }
-    if (hot) {
-      ctx.fillStyle = INK;
-      ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-      ctx.fillText('drag to change tide', gx + 20, wy - 8);
+    if (!opts.essay) {
+      const gx = pad.l + 16;
+      ctx.fillStyle = hot ? FOAM : 'rgba(238,242,243,0.55)';
+      ctx.beginPath(); ctx.roundRect(gx - 13, wy - 5, 26, 10, 5); ctx.fill();
+      ctx.strokeStyle = BG; ctx.lineWidth = 1;
+      for (const o of [-3, 0, 3]) {
+        ctx.beginPath(); ctx.moveTo(gx - 6, wy + o); ctx.lineTo(gx + 6, wy + o); ctx.stroke();
+      }
+      if (hot) {
+        ctx.fillStyle = INK;
+        ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+        ctx.fillText('drag to change tide', gx + 20, wy - 8);
+      }
     }
 
     // the two competing curves, clipped to water
-    const wet = samples.filter((s) => s.depth > 0.05);
     const line = (key, color, dash) => {
       ctx.beginPath();
       wet.forEach((s, i) => {
@@ -199,11 +216,6 @@ export function makeSection(container, opts = {}) {
     ctx.restore();
 
     // breaking point: seaward-most crossing of Hsh over gamma*h
-    let brk = null;
-    for (let i = 1; i < wet.length; i++) {
-      const a = wet[i - 1], b = wet[i];
-      if (a.Hsh <= a.Hlim && b.Hsh > b.Hlim) { brk = b; break; }
-    }
     if (brk) {
       const bx = sx(brk.z);
       ctx.beginPath(); ctx.moveTo(bx, pad.t); ctx.lineTo(bx, pad.t + ph);
@@ -211,30 +223,35 @@ export function makeSection(container, opts = {}) {
       ctx.beginPath(); ctx.arc(bx, sy(brk.Hsh), 4, 0, Math.PI * 2);
       ctx.fillStyle = FOAM; ctx.fill();
       ctx.fillStyle = INK;
-      ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+      ctx.font = `600 ${opts.essay ? 16 : 12}px ui-sans-serif, system-ui, sans-serif`;
       const label = `breaks · ${brk.depth.toFixed(1)} m deep`;
       const tw = ctx.measureText(label).width;
-      ctx.fillText(label, Math.min(bx + 7, W - pad.r - tw), pad.t + 12);
+      ctx.fillText(label, Math.max(pad.l, Math.min(bx + 7, W - pad.r - tw)), pad.t + (opts.essay ? 20 : 12));
     }
 
     // legend + station
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-    const key = [[TEAL, 'H₀·Ks shoaled'], [SLATE, 'γh depth limit'], [SAND, 'seabed']];
-    let lx = pad.l;
+    ctx.font = `${opts.essay ? '500 ' : ''}${fontSize}px ui-sans-serif, system-ui, sans-serif`;
+    const key = opts.essay
+      ? [[TEAL, 'shoaled H₀Ks'], [SLATE, 'limit γh'], [SAND, 'bed']]
+      : [[TEAL, 'H₀·Ks shoaled'], [SLATE, 'γh depth limit'], [SAND, 'seabed']];
+    let lx = pad.l, ly = H - (opts.essay && W < 480 ? 34 : 14);
     for (const [c, label] of key) {
-      ctx.fillStyle = c; ctx.fillRect(lx, H - 14, 10, 2.5);
-      ctx.fillStyle = INK; ctx.fillText(label, lx + 14, H - 10);
+      const width = ctx.measureText(label).width + 30;
+      if (opts.essay && lx + width > W - pad.r && lx > pad.l) { lx = pad.l; ly += 22; }
+      ctx.fillStyle = c; ctx.fillRect(lx, ly, 10, 2.5);
+      ctx.fillStyle = INK; ctx.fillText(label, lx + 14, ly + 4);
       lx += ctx.measureText(label).width + 30;
     }
-    ctx.fillStyle = SLATE;
+    ctx.fillStyle = opts.essay ? INK : SLATE;
     ctx.textAlign = 'right';
     // top-right: the legend owns the bottom strip, and at narrow widths the
     // two collided
-    const bedLabel = bedShape
-      ? `PLANE (reef removed, ${planeResidualRms(spot).toFixed(1)} m rms)`
-      : 'measured bed';
-    ctx.fillText(`${bedLabel} · x=${xStation} m · tide ${tide >= 0 ? '+' : ''}${tide.toFixed(2)} m ${tideLabel(tide)} · seaward ←`,
-                 W - pad.r, 11);
+    const bedLabel = bedShape === 1
+      ? `PLANE (${planeResidualRms(spot).toFixed(1)} m rms removed)`
+      : bedShape === 2 ? 'survey only' : 'survey + authored reef';
+    ctx.fillText(opts.essay ? `x = ${xStation} m · seaward ←`
+      : `${bedLabel} · x=${xStation} m · tide ${tide >= 0 ? '+' : ''}${tide.toFixed(2)} m ${tideLabel(tide)} · seaward ←`,
+      W - pad.r, opts.essay ? 21 : 11);
     ctx.textAlign = 'left';
   }
 

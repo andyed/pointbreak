@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Work from October 2026 that had been sitting uncommitted in the main checkout, audited and landed on 2026-12-10.
+
+### Changed
+
+- **Wave height is drawn at physical scale by default.** The 3.2x exaggeration is now opt-in: View, Exaggerate wave height, or `#vis=3.2`, which is saved in shared links. At `#vis=3.2` the image is pixel-identical to v0.1.0. This changes the default picture.
+
+### Added
+
+- **Equivalent deep-water forcing** (`#deshoal=1`, off by default): live and monthly heights observed at the 15 m site are divided by the finite-depth shoaling coefficient before the model re-shoals them, so they are not shoaled twice.
+- **Essay experiments.** The essay drives embedded simulations from one clock and one tide slider (`web-three/js/essay-bridge.js`, `docs/figures/js/wave-experiments.js`).
+- A typed `#h0` survives a month or a day in a shared link; a stale live-ocean fetch can no longer replace a later choice.
+- Reading notes on Bascom (1964), *Waves and Beaches*, and two short quotations in the essay.
+
 ## v0.1.0 — 2026-12-10
 
 The first tagged release. A date and hour now drive the simulation.

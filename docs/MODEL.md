@@ -1543,7 +1543,7 @@ declaration constrains the derivation — never the reverse.**
 | **break-line bearing `B_spot`** | **authorship** — the reef's obliquity, one constant per spot (§2.6.1) | physics supplies the contour it is read off; provisional today, gated on Track 1 |
 | spot identity, stage extent | **authorship** — OSM canon | supplies the numbers, does not pick the spots |
 | swell conditions (H₀, T, tide, chop, incident direction `D_p`) | **authorship** — the bank, or CDIP live | `D_p` is observed ocean state and may never carry site character (§2.6.2 rule 1). Explicit `#direction=` is wired as an instrument; bank/live promotion is not. |
-| visual exaggeration `VIS` | **authorship** | must never enter a physical threshold |
+| visual exaggeration `VIS` | **authorship** — default 1×; opt-in 3.2× through View or `#vis=3.2` (2026-10-09) | must never enter a physical threshold; GPU height, CPU twin and rider display scale stay synchronized |
 | **set-envelope floor** (modulation depth `m`) | **physics** — it *is* the beating components' amplitude ratio \|a₁−a₂\|/(a₁+a₂), measured from the SC116 spectra (§2.5.2) | nothing. A zero floor was authorship by omission, and it drew water flatter than the sea it models. |
 | set period Δf | **authorship** — the bank | the spectra may not retune it: `PP_SPECTRAL_SETS.md` §4 shows the only continuous bridge is set by the analyst's band cutoff (6.1× swing) |
 
@@ -1601,10 +1601,15 @@ example the next one of these should be reasoned against.
 peel. `#month=` exists to show a season; a season the viewer cannot tell from a
 closeout has not been shown.
 
-**What the simulation says.** `#month=august` at Sewers means H₀ = 0.585 m —
-the p75 of 18,540 quality-controlled hourly records at CDIP MOP SC116,
-de-shoaled to deep water (`research/PP_CDIP_CLIMATOLOGY.md`). That is the
-number, and it is not in dispute.
+**What the simulation says.** `#month=august` at Sewers requests the legacy
+H₀ = 0.585 m from a site-Hs p75 of 0.571 m (18,540 quality-controlled hourly
+records at CDIP MOP SC116). The legacy conversion used shallow-water group
+velocity. Since 2026-10-09, `#deshoal=1` instead requests H₀ = 0.546 m at the
+Sewers card period of 15 s: site Hs divided by finite-depth Ks(T, 15.03 m),
+before the same range and peel-floor limits. The legacy H0 column remains for
+matched default A/B and audit-tool compatibility; observed `hsP75` owns the
+corrected path. This does not settle statistical Hs versus authored set-peak
+height (`research/FORCING_AUDIT_2026-09-23.md` §7).
 
 **Why they conflict here.** Below a spot-specific H₀ the baked break line
 abandons the oblique reef branch for a near-shore-parallel inshore one and

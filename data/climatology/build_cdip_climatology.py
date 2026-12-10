@@ -364,14 +364,12 @@ H0_CLAMP = (0.4, 3.0)
 
 
 def _ks_model(period_s: float, depth_m: float) -> float:
-    """Green's-law shoaling coefficient, **in the shader's own convention**.
+    """Legacy shallow-water coefficient, retained only for default A/B parity.
 
-    model-glsl.js computes `Ks = sqrt(cg0/sqrt(G*dep))` — deep-water group speed
-    over a *shallow-water* cg. At 15 m and 15 s that approximation is poor in
-    absolute terms (full linear dispersion gives 1.05 where this gives 0.98),
-    but the point here is to invert what the model will re-apply, not to be
-    textbook-correct. Matching the shader makes the round-trip exact; matching
-    the textbook would leave a residual the renderer then bakes in.
+    The pre-finite-depth shader used sqrt(cg0/sqrt(G*dep)); it is no longer
+    the runtime law. Preserve the historical H0 column for matched A/B links
+    and old audit tools. New forcing uses observed hsP75 and converts in the
+    renderer at the actual period, not a builder approximation.
     """
     cg0 = 9.81 * period_s / (4.0 * math.pi)
     return math.sqrt(cg0 / math.sqrt(9.81 * depth_m))
@@ -380,7 +378,9 @@ def _ks_model(period_s: float, depth_m: float) -> float:
 def emit_module(out: dict, path: Path = MODULE_PATH) -> None:
     """Write the generated ES module web-three imports for `#month=`.
 
-    Deliberately carries H0 only. Period is seasonless here (see DESHOAL_T_S),
+    Carries observed site Hs plus legacy H0 for old links and audit tools.
+    The renderer converts hsP75 at its actual period under #deshoal=1.
+    Period is seasonless here (see DESHOAL_T_S),
     tide is not a CDIP product, and chop/dF need the directional spectrum, which
     this script does not pull — so a month sets size and nothing else, and says
     so rather than inventing the other four knobs.
@@ -390,8 +390,8 @@ def emit_module(out: dict, path: Path = MODULE_PATH) -> None:
     rows = []
     for name, v in out["months"].items():
         hs = _pct_from(v, SELECTOR_PCT)
-        # SC116 Hs is at the 15 m contour; state.H0 is a DEEP-WATER height that
-        # the shader re-shoals from. Divide out what it will re-apply.
+        # Historical H0 stays bit-identical for the default A/B arm. New
+        # conversion is runtime-only on observed hsP75, at the actual T.
         h0 = min(max(hs / ks, lo), hi)
         rows.append((name, hs, round(h0, 3), v["n_hours"]))
 
@@ -409,10 +409,11 @@ def emit_module(out: dict, path: Path = MODULE_PATH) -> None:
 // a CDIP product, and chop/dF need the directional spectrum this build does not
 // pull. Carrying twelve near-identical periods would be noise dressed as signal.
 //
-// H0 is DEEP-WATER height, matching MODEL.md's definition: the p{SELECTOR_PCT}
-// of Hs at the 15 m contour, divided by the shoaling coefficient the shader
-// re-applies (Ks = {ks:.4f} at T = {DESHOAL_T_S} s, model-glsl.js convention).
-// Clamped to params.js H0_DEF [{lo}, {hi}].
+// hsP{SELECTOR_PCT} is the observed site height, the authority for #deshoal=1.
+// The renderer divides it by finite-depth Ks(T, 15.03 m) at the current card T.
+// H0 is LEGACY A/B DATA for #deshoal=0 and existing audit tools: divided by
+// the retired shallow-water Ks = {ks:.4f} at {DESHOAL_T_S} s, 15 m, clamped
+// to [{lo}, {hi}]. It does not invert the current renderer shoaling law.
 export const MONTHLY_OCEAN_PCT = {SELECTOR_PCT};
 export const MONTHLY_OCEAN = [
 {body}

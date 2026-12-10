@@ -34,6 +34,7 @@ import { readFileSync, existsSync } from 'node:fs';
 // before anything that pulls bed.js.
 const I = await import('../scripts/measure_break_activation.mjs');
 import { PRESETS, PEEL_FLOOR, PEEL_FLOOR_BASIS, peelFloorH0 } from '../shared/params.js';
+import { derivedOceanForcing } from '../web-three/js/forcing.js';
 import { MONTHLY_OCEAN } from '../data/climatology/pp_monthly_ocean.js';
 const { GAMMA } = await import('../web-three/js/dispersion.js');
 
@@ -236,8 +237,9 @@ test('every reachable month lands above the spot floor, and draws a peel there',
   for (const spot of MAPPED) {
     const floor = peelFloorH0(spot, onBasis(spot));
     const drawnSet = new Set();
-    for (const m of MONTHLY_OCEAN) {
-      const asked = Math.min(Math.max(m.H0, H0_MIN), H0_MAX);
+    for (const m of MONTHLY_OCEAN) for (const enabled of [false, true]) {
+      const forcing = derivedOceanForcing(m.hsP75, PRESETS[spot].T, { enabled, legacyH0: m.H0 });
+      const asked = Math.min(Math.max(forcing.H0, H0_MIN), H0_MAX);
       const drawn = clamp(spot, asked, onBasis(spot));
       assert.ok(drawn >= floor,
         `${spot} month=${m.key} draws ${drawn} m, below its floor ${floor} m`);
@@ -354,7 +356,7 @@ test('a derived ocean has exactly one clamp owner (MODEL.md 4.5)', () => {
   }
   // applyOcean() nulls state.preset, so the live path must pass the spot key
   // explicitly or the floor lookup silently finds nothing.
-  assert.ok(/setDerivedH0\(o\.hs,[^)]*,\s*spot\)/.test(code),
+  assert.ok(/setDerivedH0\(forcing\.H0,[^)]*,\s*spot\)/.test(code),
     'the #day=live path must hand setDerivedH0 the preset key it captured '
     + 'before applyOcean() cleared state.preset');
 });

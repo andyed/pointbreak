@@ -319,6 +319,23 @@ as §2.6.5's corrected +42…+70° says. Nothing in the SC116 file is near
 200°; the nearest transect normal to it is SC118's 189.98°, two transects
 west, so the "200°-ish" was never SC116's.
 
+## Implementation follow-up, 2026-10-09
+
+The de-shoaling A/B below is now wired as `#deshoal=1` (default 0) in
+`web-three/js/forcing.js`. Live SC116 data is converted at the actual accepted
+period; months convert observed `hsP75` at the site's card period. The same
+`setDerivedH0` then owns the range/peel-floor decision. The readout names site
+Hs, converted H0 and drawn H0, including when the peel floor hides the change.
+Authored cards, named condition days and explicit H0 overrides bypass it.
+
+The generated table retains historical H0 **only for default A/B parity and
+existing audit scripts**; its comments and builder now identify that column
+as legacy, rather than claiming it inverts the current shader. Observed
+`hsP75` is the input to the corrected path. The script helper re-exports the
+renderer helper, keeping the Python-fixture parity check on the runtime math.
+The statistical height convention in item 3 remains unresolved; packet travel
+is unchanged. This is a forcing-frame correction, not field validation.
+
 ## 7. What changes the picture, ranked by visible effect
 
 1. **Tide residual, +0.13–0.18 m on both field days.** The floor moves

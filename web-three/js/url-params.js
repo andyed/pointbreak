@@ -1,3 +1,5 @@
+import { DEFAULT_VIS } from './model-js.js';
+
 // Public permalink contract for web-three. The app intentionally reads the
 // fragment only: static hosting never needs to receive or round-trip state.
 export function readHashParams(hash = globalThis.location?.hash || '') {
@@ -20,6 +22,12 @@ export function parseSpeedParam(value, fallback = 1) {
   const parsed = Number.parseFloat(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(Math.max(parsed, 0), 4);
+}
+
+// A missing, invalid or out-of-range display gain returns to physical scale.
+export function parseVisualGain(value) {
+  const gain = Number.parseFloat(value);
+  return Number.isFinite(gain) && gain > 0 && gain <= 8 ? gain : DEFAULT_VIS;
 }
 
 // Crest-clock wrap ramp width (#wrapw / #wrapl, EXPERIMENT 2026-09-01). The
@@ -59,7 +67,7 @@ export function wrapWidthSeconds(spec, T, LAM) {
 // on the same screen produce different links and neither can tell why.
 export const ROUND_TRIP_PARAMS = [
   'preset', 'cam', 'date', 'day', 'month', 'h0', 'tide', 'fog', 'bank', 'burnoff',
-  'bed', 'surfer', 'board', 'look', 'section', 'audio', 'speed', 'controls',
+  'bed', 'vis', 'surfer', 'board', 'look', 'section', 'audio', 'speed', 'controls',
 ];
 
 // Values equal to these are omitted: a default-state view must serialise to a
@@ -74,7 +82,7 @@ const OMIT_WHEN = {
   // board=0 is the shipped kinematic rider: he IS the breakpoint and cannot be
   // beaten. Any non-zero value is a reader's choice and must survive a link.
   board: '0', look: '0',
-  surfer: '0', section: '0', audio: '0', speed: '1', bed: 'reef',
+  surfer: '0', section: '0', audio: '0', speed: '1', bed: 'reef', vis: '1',
   preset: 'secondpeak', cam: 'free',
   // fog=1 IS the shipped image (a pure multiplier on the aerial-perspective
   // density), bank=0 the uniform layer, burnoff=0 no morning envelope.

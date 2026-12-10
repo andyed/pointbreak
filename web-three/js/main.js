@@ -26,7 +26,7 @@ import { setAudioEnabled, toggleAudio, isAudioEnabled, updateAudio } from './sou
 import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contourZ, rayPhase,
          rayS, oceanH as oceanHJS, surferState as surferStateJS,
          SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, reefWindow, sectionShift,
-         setVis } from './model-js.js';
+         setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
 import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
          bakeBreakLine, breakZAt, derivedAlphaDeg, breakGapAt, BREAK_Z_MIN, BREAK_Z_MAX,
@@ -37,7 +37,9 @@ import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, 
          setShelter, getShelter, setDensityLine, breakCandidates,
          breakExcessProfile, setOnsetMerge, getOnsetMerge,
          cameraFloorY, UNMAPPED_DIP_M, bedElevAt } from './bed.js';
-import { makeSection } from './section.js';
+import { makeSection, sectionProfile } from './section.js';
+import { installEssayBridge } from './essay-bridge.js';
+import { derivedOceanForcing, describeForcing } from './forcing.js';
 import { applyConditionDay, nextGoodDay, CONDITION_DAYS } from './conditions.js';
 import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
@@ -48,7 +50,7 @@ import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
-         parseWrapWidth, wrapWidthSeconds } from './url-params.js';
+         parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
 import { PP_GEO_DATA } from '../../data/model/pp_geo_profiles.js';
 import {
@@ -233,6 +235,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 5000);
 
 const state = makeState();
 let structuralBreaker = 1;   // shipped path; #shape=legacy is the reversible A/B
+let riderScaleTracksVis = true; // the rider follows the chosen display gain unless riderscale=1
 let noclipEnabled = false;   // #noclip=1: disable the world-collision clamp
 
 // ---------- conditions bank (screensaver "good day" curator) ----------
@@ -254,6 +257,15 @@ let activeClock = null;      // clockState() of activeClockMs, for the readout
 let activeWind = null;       // wind.js windState() under the clock, for the readout
 let clampEnabled = true;     // #clamp=0 A/B revert: draw the requested H0 raw
 let activeClamp = null;      // set by setDerivedH0() when the peel floor binds
+let deshoalEnabled = false;  // #deshoal=1: undo SC116 site shoaling before renderer shoaling
+let activeForcing = null;    // physical request, before the range/peel-floor clamps
+let explicitHeight = false; // a typed H0 must survive day/month permalink writing
+let liveOceanRevision = 0;  // stale fetches cannot replace a later reader choice
+let liveSpotKey = null;     // preserve the selected reef in a live-ocean permalink
+
+function monthForcing(m) {
+  return derivedOceanForcing(m.hsP75, state.T, { enabled: deshoalEnabled, legacyH0: m.H0 });
+}
 
 let lastWrittenHash = null;  // what writeHash() last put in the URL (see hashchange)
 // Boot reads the hash, then flips this. Without the gate the first
@@ -398,10 +410,9 @@ const uniforms = {
   // over still water, so no depth the model uses can move. Plateau is the
   // terrace height above still water; 11 m is the measured marine terrace at
   // 38th Avenue (research/SCALE_AND_BROW_2026-09-05.md).
-  // Visual amplitude gain (#vis=<gain>, 2026-09-05). 3.2 = the shipped look.
-  // A uniform so the matched Lookout pose can price the exaggeration against
-  // the photograph; the JS twin tracks it through setVis().
-  u_vis:          { value: 3.2 },
+  // Visual amplitude gain: physical scale by default; exaggeration is opt-in.
+  // The uniform and CPU twin share DEFAULT_VIS and the setVisualGain path.
+  u_vis:          { value: DEFAULT_VIS },
   u_brow:         { value: 0 },
   u_browPlateauM: { value: 11.0 },
   // Birth ramp (EXPERIMENT 2026-09-01, #birth=): whitewater deposit develops
@@ -1548,6 +1559,7 @@ function syncControlUI() {
     pause: Boolean(state.paused),
     section: Boolean(showSection),
     burnoff: Boolean(state.burnoff),
+    exaggerate: getVis() > 1,
   };
   document.querySelectorAll('[data-action]').forEach((button) => {
     const active = toggleStates[button.dataset.action];
@@ -1556,6 +1568,10 @@ function syncControlUI() {
     const stateLabel = button.querySelector('.control-state');
     if (stateLabel) stateLabel.textContent = active ? 'On' : 'Off';
   });
+
+  const exaggerateButton = document.querySelector('[data-action="exaggerate"]');
+  if (exaggerateButton) exaggerateButton.querySelector('.control-state').textContent =
+    getVis() === DEFAULT_VIS ? 'Off' : `${getVis()}× display`;
 
   breakKeys?.querySelectorAll('[data-shortcut]').forEach((button, index) => {
     button.setAttribute('aria-pressed', String(presetKeys[index] === state.preset));
@@ -1604,9 +1620,10 @@ function syncControlUI() {
       // Same honesty as the HUD row: the control must not read back a height
       // the model is not drawing.
       monthValue.textContent = !m ? 'Preset ocean'
+        : explicitHeight ? `p${MONTHLY_OCEAN_PCT} overridden · drawn H₀ ${state.H0.toFixed(2)} m`
         : activeClamp?.bound
-          ? `p${MONTHLY_OCEAN_PCT} ${m.H0.toFixed(2)} m → drawn ${activeClamp.applied.toFixed(2)} m (peel floor)`
-          : `p${MONTHLY_OCEAN_PCT} · ${m.H0.toFixed(2)} m`;
+          ? `p${MONTHLY_OCEAN_PCT} H₀ ${monthForcing(m).H0.toFixed(2)} m → drawn ${activeClamp.applied.toFixed(2)} m (peel floor)`
+          : `p${MONTHLY_OCEAN_PCT} · H₀ ${monthForcing(m).H0.toFixed(2)} m`;
     }
   }
   const dayButton = document.querySelector('[data-cycle="condition-day"]');
@@ -1737,7 +1754,8 @@ function refreshHUD() {
     const clampNote = sizeK < 0.55 ? ' · foam size ×0.55 floor'
       : sizeK > 1.6 ? ' · foam size ×1.6 ceiling' : '';
     hudSwell.textContent =
-      `${state.H0.toFixed(1)} m (${ft.toFixed(1)} ft) · T ${state.T} s${clampNote}`;
+      `${state.H0.toFixed(1)} m (${ft.toFixed(1)} ft) · T ${state.T} s · display ${getVis()}×${clampNote}`
+      + (activeForcing?.corrected ? ` · ${describeForcing(activeForcing, state.H0)}` : '');
   }
   // THE CLAMP MUST NOT BE SILENT. When the peel floor binds, the height on
   // screen is not the height the climatology asked for, and a reader who
@@ -1819,6 +1837,10 @@ function refreshHUD() {
 // repeated presses land on clean values instead of drifting on float error.
 const H0_DEF = PARAM_DEFS.find((d) => d.key === 'H0');
 function clearActiveDay() {
+  if (liveSpotKey && !state.preset) state.preset = liveSpotKey;
+  liveOceanRevision++;
+  liveSpotKey = null;
+  activeForcing = null;
   activeDayLabel = null;
   activeDayKey = null;
 }
@@ -1827,6 +1849,7 @@ function clearActiveDay() {
 // invalidate it — a tide move cannot, which is why this is separate from
 // clearActiveDay() rather than folded into it.
 function clearActiveMonth() {
+  activeForcing = null;
   activeMonthKey = null;
 }
 
@@ -1868,6 +1891,8 @@ function clearActiveMonth() {
 // `presetKey` is explicit because shared/cdip.js applyOcean() nulls
 // state.preset ("live conditions, not a named preset") before this runs.
 function setDerivedH0(requestedH0, sourceLabel, presetKey = state.preset) {
+  activeForcing = null;
+  explicitHeight = false;
   const req = Math.min(Math.max(Number(requestedH0) || 0, H0_DEF.min), H0_DEF.max);
   const spec = PEEL_FLOOR[presetKey] || null;
   const floor = clampEnabled
@@ -1917,17 +1942,23 @@ function setConditionDay(key) {
 }
 
 // Apply a climatological month: the pMONTHLY_OCEAN_PCT swell height typical of
-// that month at SC116, already de-shoaled to the deep-water H0 the shader
-// re-shoals from (see pp_monthly_ocean.js). Size only — the month deliberately
+// that month at SC116. #deshoal=1 converts site Hs at the actual card T;
+// default uses the legacy table H0 for A/B parity. Size only — the month deliberately
 // does not touch T, tide, chop or dF. Returns the month or null.
 //
 // 'card' (or empty) means the site card's own authored ocean. If a month was
 // on, its H0 must be handed back too — clearing only the label would leave
 // the HUD saying "preset ocean" over January's water.
 function setMonth(key) {
+  if (key === 'card' && activeDayKey === 'live') {
+    const spot = state.preset || liveSpotKey;
+    clearActiveDay();
+    if (spot) selectPreset(spot);
+    return null;
+  }
   if (!key || key === 'card') {
     if (activeMonthKey) {
-      const card = state.preset ? PRESETS[state.preset] : null;
+      const card = PRESETS[state.preset || liveSpotKey] || null;
       if (card) {
         // The card's own authored H0, NOT routed through setDerivedH0 — this
         // is the bare-URL state and it must stay bit-identical.
@@ -1953,7 +1984,7 @@ function setMonth(key) {
   // Tide is deliberately NOT restored: it is orthogonal to size and the user's
   // tide is theirs to keep. The measurement backs the card period here anyway:
   // interpolated spectral peak at SC116 is 14.4-15.2 s in every month.
-  const card = state.preset ? PRESETS[state.preset] : null;
+  const card = PRESETS[state.preset || liveSpotKey] || null;
   if (card) {
     state.T = card.T;
     state.chop = card.chop;
@@ -1968,9 +1999,21 @@ function setMonth(key) {
   activeMonthKey = m.key;
   // The month's climatological p75 is a REQUEST. setDerivedH0 decides what the
   // model can actually draw at this spot and records the gap for the HUD.
-  setDerivedH0(m.H0, `${m.label} p${MONTHLY_OCEAN_PCT}`);
+  const forcing = monthForcing(m);
+  setDerivedH0(forcing.H0, `${m.label} p${MONTHLY_OCEAN_PCT}`);
+  activeForcing = forcing;
   refreshHUD();
   return m;
+}
+
+// Display gain changes no forcing, breaking threshold or simulation clock.
+// All consumers — GPU surface query, CPU twin and rider size — move together.
+function setVisualGain(value, { refresh = true } = {}) {
+  const gain = parseVisualGain(value);
+  uniforms.u_vis.value = gain;
+  setVis(gain);
+  surferGroup.scale.setScalar(riderScaleTracksVis ? gain : 1);
+  if (refresh) refreshHUD();
 }
 
 function setH0(value) {
@@ -2142,8 +2185,8 @@ function selectPreset(key) {
   applyPreset(state, key);
   // A site choice owns the reef only. Clear a named condition so the readout
   // cannot imply that the old ocean still describes the new selection.
-  activeDayKey = null;
-  activeDayLabel = null;
+  clearActiveDay();
+  explicitHeight = false;
   activeClamp = null;   // applyPreset restored the card ocean; nothing is clamped
   clearActiveMonth();
   refreshHUD();
@@ -2247,6 +2290,7 @@ window.addEventListener('keydown', (e) => {
 const section = makeSection(document.body, {
   // dragging the water line is the discoverable form of the [ and ] keys
   onTide: setTide,
+  essay: readHashParams().get('essay') === '1' && window.parent !== window,
 });
 let showSection = false;
 let sectionX = 0;
@@ -2427,6 +2471,9 @@ function initControlUI() {
     toggleAudio();
     refreshHUD();
   });
+  document.querySelector('[data-action="exaggerate"]').addEventListener('click', () => {
+    setVisualGain(getVis() > 1 ? DEFAULT_VIS : EXAGGERATED_VIS);
+  });
   document.querySelector('[data-action="pause"]').addEventListener('click', () => {
     state.paused = !state.paused;
     refreshHUD();
@@ -2440,7 +2487,7 @@ function initControlUI() {
     for (const m of MONTHLY_OCEAN) {
       const opt = document.createElement('option');
       opt.value = m.key;
-      opt.textContent = `${m.label} — ${m.H0.toFixed(2)} m`;
+      opt.textContent = `${m.label} — Hs(15 m) ${m.hsP75.toFixed(2)} m`;
       monthControl.append(opt);
     }
     monthControl.addEventListener('change', () => { clearClock(); setMonth(monthControl.value); });
@@ -2884,6 +2931,10 @@ function frame(now) {
 // reverts, feature flags, #sim) stays boot-only: re-running it would re-bake
 // the reef and re-seed the clock, which is neither cheap nor idempotent.
 function applyLiveParams(h, { shapeChanged = false } = {}) {
+  setVisualGain(h.get('vis'), { refresh: false });
+  const liveRevision = ++liveOceanRevision;
+  const typedH0 = parseFloat(h.get('h0'));
+  explicitHeight = Number.isFinite(typedH0);
   setRiderBoard(h.has('board') ? h.get('board') : 0);
   setRiderLook(h.has('look') ? h.get('look') : 0);
   const p = h.get('preset');
@@ -2914,6 +2965,8 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // before #tide= so an explicit tide in the hash still wins over the day's.
   const dayKey = h.get('day');
   if (dayKey === 'live') {
+    activeDayKey = 'live';
+    liveSpotKey = state.preset || liveSpotKey;
     // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
     // Async by nature; applies when it lands. Offline it falls back to the
     // localStorage cache, and with no cache it quietly keeps the preset —
@@ -2921,18 +2974,34 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
     fetchTodaysOcean()
       .catch(() => cachedOcean() || Promise.reject(new Error('offline, no cache')))
       .then((o) => {
+        if (liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
         // applyOcean() nulls state.preset, so the spot has to be captured
         // first or the peel floor would have nothing to look itself up by.
-        const spot = state.preset;
+        const spot = liveSpotKey;
+        if (!Number.isFinite(o.hs) || o.hs < 0 || !Number.isFinite(o.tp) || o.tp <= 0)
+          throw new Error('invalid live observation');
         applyOcean(state, o);
         activeDayLabel = `live · ${describeOcean(o)}`;
         clearActiveMonth();
         // The nowcast is a derived ocean like any other. A 0.6 m summer
         // morning at Sewers collapses the peel exactly the way August does.
-        setDerivedH0(o.hs, `live SC116 nowcast`, spot);
+        const forcing = derivedOceanForcing(o.hs, state.T, { enabled: deshoalEnabled });
+        if (!forcing) throw new Error('invalid live forcing');
+        if (Number.isFinite(typedH0)) {
+          // The async fetch must respect the same explicit override as months.
+          state.H0 = Math.min(Math.max(typedH0, H0_DEF.min), H0_DEF.max);
+          activeClamp = null;
+          explicitHeight = true;
+        } else {
+          setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
+          activeForcing = forcing;
+        }
         refreshHUD();
       })
-      .catch(() => { activeDayLabel = 'live unavailable'; refreshHUD(); });
+      .catch(() => {
+        if (liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
+        activeDayLabel = 'live unavailable'; refreshHUD();
+      });
   } else if (dayKey) {
     setConditionDay(dayKey);
   } else {
@@ -3009,6 +3078,8 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
     if (Number.isFinite(v)) {
       state.H0 = Math.min(Math.max(v, H0_DEF.min), H0_DEF.max);
       activeClamp = null;
+      activeForcing = null;
+      explicitHeight = true;
     }
   }
   if (h.has('speed')) state.speed = parseSpeedParam(h.get('speed'), state.speed);
@@ -3063,6 +3134,8 @@ function applyHashParams() {
   // the peel floor and all. Read BEFORE applyLiveParams, because that is where
   // #month= / #day= run and the clamp decision is taken inside them.
   if (h.has('clamp')) clampEnabled = h.get('clamp') !== '0';
+  deshoalEnabled = h.get('deshoal') === '1';
+  riderScaleTracksVis = h.get('riderscale') !== '1';
   applyLiveParams(h, { shapeChanged });
   if (h.get('drift') === '1') driftEnabled = true;
   if (h.has('m4')) m4Enabled = h.get('m4') !== '0';   // emergent break line (default on; #m4=0 = authored)
@@ -3198,22 +3271,6 @@ function applyHashParams() {
   // or non-finite = shipped. Boot-only, like every other A/B flag here.
   // #brow=<0..1> sharpens the cliff brow; #browtop=<m> moves the plateau the
   // remap works up to. Boot-only, like every other A/B flag here.
-  // #vis=<gain> overrides the visual amplitude gain. Boot-only.
-  const visV = parseFloat(h.get('vis'));
-  if (h.has('vis') && Number.isFinite(visV) && visV > 0 && visV <= 8) {
-    uniforms.u_vis.value = visV;
-    setVis(visV);
-  }
-  // #riderscale (2026-09-24, from "surfer seems way out of scale"): the
-  // rider is built in physical metres (surfer.js, ~1.55 m standing) while the
-  // water is drawn at u_vis x vertical exaggeration, so at the shipped 3.2 a
-  // 2.2 m face stands ~7 m over a human-sized figure. This arm scales the rider
-  // by the same gain so the two share units. Boot-only.
-  // Default since 2026-09-24 evening (Andy: "surfer seems way out of scale",
-  // then "not seeing surfer size fix"): the rider shares the water's units.
-  // #riderscale=1 is the physical-metres revert. Default frames are unmoved
-  // because the shipped boot has surfer=0.
-  if (h.get('riderscale') !== '1') surferGroup.scale.setScalar(uniforms.u_vis.value);
   const browV = parseFloat(h.get('brow'));
   if (h.has('brow') && Number.isFinite(browV) && browV > 0) {
     uniforms.u_brow.value = Math.min(browV, 1);
@@ -3335,7 +3392,7 @@ let hashWriteQueued = false;
 
 function currentHashSnapshot() {
   return {
-    preset: state.preset || null,
+    preset: state.preset || liveSpotKey || null,
     cam: CAM_PRESETS[camIdx]?.name.toLowerCase() || null,
     // Pacific wall time to the minute. Written whenever the clock is on; the
     // tide and month it implies are then left out, below.
@@ -3348,8 +3405,9 @@ function currentHashSnapshot() {
       : (activeClock && activeMonthKey === activeClock.monthKey) ? null
       : (activeMonthKey || 'card'),
     // A month or a day already implies its own H0; writing h0 as well would
-    // pin the size and make the named ocean unfalsifiable on reload.
-    h0: (activeDayKey || activeMonthKey) ? null : state.H0?.toFixed(2),
+    // pin the size and make the named ocean unfalsifiable on reload. A typed
+    // override is intentional and must survive, including three decimals.
+    h0: (activeDayKey || activeMonthKey) && !explicitHeight ? null : state.H0?.toFixed(3),
     // Under the clock the tide is the date's own; pinning it as well would
     // make the date unfalsifiable on reload (same rule as h0 under a month).
     tide: (activeClock && state.tide === activeClock.tide.drawn) ? null
@@ -3364,6 +3422,7 @@ function currentHashSnapshot() {
       : (Number.isFinite(state.fogBank) ? String(+state.fogBank.toFixed(2)) : null),
     burnoff: state.burnoff ? '1' : '0',
     bed: ['reef', 'plane', 'measured'][state.bedShape || 0],
+    vis: String(getVis()),
     surfer: state.surfer ? '1' : '0',
     board: riderBoardMps > 0 ? String(riderBoardMps) : '0',
     look: riderLookaheadM > 0 ? String(riderLookaheadM) : '0',
@@ -3415,6 +3474,31 @@ addEventListener('hashchange', (e) => {
 
 applyCam(0);
 simTime = applyHashParams();
+// Only the explicitly linked, embedded essay views accept a parent clock.
+// Use a fixed #h0 and no month/day in their URLs: setTide otherwise re-derives
+// seasonal height, which would change two variables in the tide experiment.
+{
+  const h = readHashParams();
+  if (h.get('essay') === '1' && window.parent !== window) {
+    state.paused = true;
+    document.body.classList.add('essay-controlled');
+    installEssayBridge({
+      setTime: (t) => {
+        simTime = t;
+        document.body.dataset.essayTime = t.toFixed(3);
+      },
+      setTide,
+      snapshot: () => {
+        const current = sectionProfile(state, sectionX, state.tide || 0, state.bedShape || 0).crossing;
+        const baseline = sectionProfile(state, sectionX, 0, state.bedShape || 0).crossing;
+        return { H0: state.H0, T: state.T, tide: state.tide || 0,
+          tideRange: TIDE_RANGE, mslAboveNavd88: MSL_ABOVE_NAVD88,
+          crossing: current && { z: current.z, depth: current.depth },
+          baseline: baseline && { z: baseline.z, depth: baseline.depth } };
+      },
+    });
+  }
+}
 // Anchor the drift clock to wherever the hash put the sim, so #sim=9000 does
 // not fire a burst of catch-up switches; with no static day picked, drift
 // starts inside the good rotation immediately rather than 300 s from now.

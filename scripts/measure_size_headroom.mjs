@@ -165,8 +165,8 @@ export function pinConstants() {
     offsetLo: pin('web-three/js/bed.js', /return Math\.min\(Math\.max\(breakLineZ - z, -(\d+)\), \d+\);/, 'depthBreakOffset shoreward clamp'),
     // shared/params.js / main.js: the H0 the UI can actually ask for
     h0Slider: pin('shared/params.js', /key: 'H0',\s*label: '[^']*',\s*min: [\d.]+,\s*max: ([\d.]+),/, 'H0 slider max'),
-    // main.js: viewing exaggeration, and the two camera classes
-    vis:      pin('web-three/js/main.js', /u_vis:\s*\{ value: ([\d.]+) \}/, 'VIS'),
+    // model-js.js owns the shared default gain; main.js owns the camera classes
+    vis:      pin('web-three/js/model-js.js', /export const DEFAULT_VIS = ([\d.]+);/, 'VIS'),
     coverStandoff: pin('web-three/js/main.js', /const COVER_STANDOFF_M = ([\d.]+);/, 'Cover standoff'),
     coverEye:      pin('web-three/js/main.js', /const COVER_EYE_M = ([\d.]+);/, 'Cover eye height'),
     stageZ0:  pin('web-three/js/main.js', /const STAGE_W = \d+, STAGE_D = \d+, STAGE_Z0 = (\d+);/, 'stage shoreward edge'),
