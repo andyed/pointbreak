@@ -241,6 +241,28 @@ export function sunStageDir(sun, profile, floorDeg = SUN_LIGHT_FLOOR_DEG) {
   return (Number.isFinite(len) && len > 0) ? v.map((c) => c / len) : [...AUTHORED_SUN_STAGE];
 }
 
+// The night light (v1, 2026-12-10). The scene has no night yet: with the sun
+// down the clock leaves a dim, sunless day. For a screensaver that runs all
+// night that is a dull picture, so as the sun sets the light is handed over to
+// one constant lamp, the direction the scene was lit from before the clock
+// (AUTHORED_SUN_STAGE). It is a pretence and is named as one in the readout.
+// 0 with the sun 10 degrees up or more, 1 from 2 degrees down to any depth
+// below, smooth between, so dusk and dawn cross-fade instead of jumping.
+export function nightLightAmount(elevationDeg) {
+  if (!Number.isFinite(elevationDeg)) return 0;
+  const x = Math.min(1, Math.max(0, (10 - elevationDeg) / 8));
+  return x * x * (3 - 2 * x);
+}
+
+// The light direction with the night light blended in: the sun's own stage
+// direction by day, the constant lamp by night, a unit vector throughout.
+export function litDirection(sunStage, amount, lamp = AUTHORED_SUN_STAGE) {
+  const k = Math.min(1, Math.max(0, Number.isFinite(amount) ? amount : 0));
+  const v = [0, 1, 2].map((i) => sunStage[i] * (1 - k) + lamp[i] * k);
+  const len = Math.hypot(...v);
+  return (Number.isFinite(len) && len > 1e-6) ? v.map((c) => c / len) : [...lamp];
+}
+
 // How much of the sun itself shows: 1 at the horizon and above, 0 by the end
 // of civil twilight (6 degrees under), smooth between. Drives the sky glow
 // and the glitter path; the light direction is sunStageDir's business.

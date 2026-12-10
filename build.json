@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-4-g9e3a105",
-  "commit": "9e3a105ea4d77889f8824320744876d1b29083bb",
-  "short": "9e3a105",
-  "subject": "feat(underwater): a dive camera, one optical law, a seabed worth looking at, and kelp",
-  "builtAt": "2026-12-10T15:53:09Z"
+  "version": "v0.1.0-5-g9b09768",
+  "commit": "9b09768fc41f1943825e233f504028e275b90ece",
+  "short": "9b09768",
+  "subject": "feat(screensaver): screensaver mode on the wall clock, with a night light",
+  "builtAt": "2026-12-10T16:03:01Z"
 }
