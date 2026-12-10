@@ -1,0 +1,494 @@
+# The Pleasure Point plan, in the roadmaip format (~/Documents/dev/roadmaip/docs/SPEC.md).
+# This file is the backlog. An item with no phase is unplaced (the inbox).
+# `asked` quotes Andy's own words.
+#
+# Started 2026-12-10 from ROADMAP.md (the three research milestones), the open
+# head of TODO.md (the 2026-09-24 curl fan-out), and a survey of what El Niño
+# Surfer (~/Documents/dev/mavericks, the donor) has that this repo lacks.
+# TODO.md stays the history; new intent goes here.
+#
+# Backport rule, from ROADMAP.md: Pleasure Point asks whether a surfer could
+# catch a wave and stay on an open face. El Niño Surfer asks what the player
+# does on it. Measurement, water look, weather and light travel this way;
+# board contact, rail grip, tricks, controls, wipeouts and animals stay in the game.
+#
+# Mission (Andy, 2026-12-10): "pleasure points mission is an open source
+# simulation" ... "that includes tides and seasons" ... "no criteters".
+
+schema = 1
+
+[roadmap]
+id = "pointbreak"
+title = "Pleasure Point"
+open_source = true
+current_phase = "second-peak"
+
+[[roadmap.reference]]
+kind = "model"
+title = "The wave model (source of truth)"
+ref = "docs/MODEL.md"
+
+[[roadmap.reference]]
+kind = "research"
+title = "Surfable days under climate change: the research roadmap"
+ref = "ROADMAP.md"
+
+[[roadmap.reference]]
+kind = "history"
+title = "TODO.md: every tranche, verdict and open thread before this file"
+ref = "TODO.md"
+
+[[roadmap.reference]]
+kind = "controls"
+title = "URL flags and camera presets"
+ref = "docs/CONTROLS.md"
+
+[[phase]]
+id = "backport-1"
+title = "Backport round 1"
+goal = "Cliff, sound, froth and the open sea from El Niño Surfer, live at /pleasurepoint."
+ended = 2026-11-30
+
+[[phase]]
+id = "second-peak"
+title = "Validate surfable sessions at Second Peak"
+goal = "On unseen days, does a catchable takeoff plus a connected, makeable section predict surfable windows better than a tide-and-swell rule?"
+
+[[phase]]
+id = "backport-2"
+title = "Backport round 2"
+goal = "The broken water, the weather and the light across tides and seasons, in the order the ranks give."
+
+[[phase]]
+id = "baseline"
+title = "Historical baseline"
+goal = "Second Peak's surfable daylight hours, session lengths and qualifying days by season, over the overlapping swell and tide record."
+
+[[phase]]
+id = "water-level"
+title = "Surfable days against water level"
+goal = "The same historical hours on the same bed at stated sea-level offsets."
+
+[[area]]
+id = "science"
+title = "Measurement & validation"
+intent = "What the model predicts and what the record says: the bed, the forcing, the break line, the surfer thresholds, the session counts."
+
+[[area]]
+id = "water"
+title = "Wave & water look"
+intent = "How the breaking wave and the sea around it are drawn: the head, the bore, the whitewater, the face, the open sea."
+
+[[area]]
+id = "scene"
+title = "Sky, land & cameras"
+intent = "Everything that is not water: sky, weather, light by hour and season, land, cameras and the tour. No animals."
+
+[[area]]
+id = "platform"
+title = "Platform & tooling"
+intent = "How the page runs, is captured and is checked: frame budget, capture sheets, the plan itself."
+
+# ---- Backport round 1 (2026-11-28 to 11-30), closed ----
+
+[item.bp-cliff-audio]
+area = "scene"
+title = "The cliff takes the Purisima shader and the surf sound gets the deep bus"
+kind = "feature"
+phase = "backport-1"
+rank = 10
+asked = "what can we back port from /mavericks to /pleasurepoint ?"
+closed = { resolution = "done", at = 2026-11-28, by = "agent" }
+
+[[item.bp-cliff-audio.receipt]]
+kind = "commit"
+ref = "f7b7582"
+at = 2026-11-28
+by = "agent"
+
+[item.bp-froth]
+area = "water"
+title = "Whitewater carries froth normals, antialiased foam edges and face streaks"
+kind = "feature"
+phase = "backport-1"
+rank = 20
+asked = "what can we back port from /mavericks to /pleasurepoint ?"
+closed = { resolution = "done", at = 2026-11-28, by = "agent" }
+
+[[item.bp-froth.receipt]]
+kind = "commit"
+ref = "3458d4e"
+at = 2026-11-28
+by = "agent"
+
+[item.bp-gerstner-sea]
+area = "water"
+title = "The open sea is ten directional Gerstner trains, not three sines"
+kind = "feature"
+phase = "backport-1"
+rank = 30
+asked = "what can we back port from /mavericks to /pleasurepoint ?"
+closed = { resolution = "done", at = 2026-11-29, by = "agent" }
+
+[[item.bp-gerstner-sea.receipt]]
+kind = "commit"
+ref = "82db5a9"
+at = 2026-11-29
+by = "agent"
+
+[item.bp-cypress]
+area = "scene"
+title = "Wind-torn Monterey cypress, snags and coastal landmarks stand on the cliff"
+kind = "feature"
+phase = "backport-1"
+rank = 40
+closed = { resolution = "done", at = 2026-11-30, by = "agent" }
+notes = "Shares the cypress plates built for Steamer Lane in the donor. The Pleasure Point houses, OSM paths and NAIP cliffside trees (8196b8a) are this repo's own."
+
+[[item.bp-cypress.receipt]]
+kind = "commit"
+ref = "79c0ae1"
+at = 2026-11-30
+by = "agent"
+
+# ---- Milestone 1: Second Peak (ROADMAP.md) ----
+
+[item.second-peak-validation]
+area = "science"
+title = "A held-out comparison at Second Peak: modeled takeoff and makeable section against a tide-and-swell rule"
+kind = "milestone"
+phase = "second-peak"
+rank = 10
+spec = "ROADMAP.md"
+docs = [
+  "docs/research/VALIDATION_PLAN.md",
+  "docs/research/REEF_REFIT_2026-09-24.md",
+  "docs/research/SECONDPEAK_FIELDDAY_2026-09-24.md",
+  "docs/research/FORCING_AUDIT_2026-09-23.md",
+  "docs/research/MAKEABILITY_FIELD_2026-09-19.md",
+]
+origin = "ROADMAP.md:7"
+done_when = [
+  { id = "protocol", text = "Fixed-camera daylight windows are sampled across tide, size and direction and labeled blind, with whole swell events reserved for evaluation" },
+  { id = "paired", text = "The baseline rule and the model run on the same hours from timestamped SC116 forcing, a tide on the bed's datum and the height before any display clamp" },
+  { id = "frozen", text = "The recurrence and ride criteria are set on calibration days and frozen before the held-out labels are opened" },
+  { id = "errors", text = "Hits, misses, false alarms and uncertain hours are published for both predictors on identical coverage" },
+  { id = "manifest", text = "The input manifest, event lists, labeling rules, paired predictions and error table reproduce from the repo" },
+]
+notes = "The 15 August 2026 clip informed the reef fit (6.3 m/s modeled against 4.7 to 6.7 m/s from the camera) and is calibration only. This milestone still needs independent days."
+
+[item.bp-ray-trace]
+area = "science"
+title = "The donor's seabed ray trace runs on the Pleasure Point bed as a second, independent calculation"
+kind = "feature"
+phase = "second-peak"
+rank = 20
+parent = "second-peak-validation"
+asked = "what should we prop back to pleasure point from el nino?"
+origin = "ROADMAP.md:22"
+docs = ["docs/research/CUDEM_BED_2026-09-01.md", "docs/research/EIKONAL_TRAVEL_TIME_2026-09-10.md"]
+done_when = [
+  { id = "gate", text = "The ported trace reproduces a number already shipped in the donor on the donor's own inputs before any Pleasure Point number is reported" },
+  { id = "second-peak", text = "On the 15 August forcing the trace gives a takeoff location and a speed along the break line at Second Peak, beside the fitted reef's 6.3 m/s and the camera's 4.7 to 6.7 m/s" },
+  { id = "frame", text = "The reported speed is along the break line, the frame the rider test uses, not along the moving crest" },
+]
+notes = "Donor, in ~/Documents/dev/mavericks/research/ocean: raytrace.py, break_line.py, compare_directions.py, oceanlib.py, with trace_gate.py as the reproduction gate. The donor computes speed both along the break line and along the moving crest. Refit spatial extent, smoothing and forcing for Second Peak; the donor's values are for Pillar Point. This repo already has an eikonal travel-time bake in the backlog (TODO.md:273); the trace is a check on it, not a replacement for the fitted reef."
+
+[item.bp-direction-sweep]
+area = "science"
+title = "A swell-direction sweep on the Pleasure Point bed shows which breaks turn on and off with direction"
+kind = "feature"
+phase = "second-peak"
+rank = 30
+depends_on = ["bp-ray-trace"]
+relates = ["second-peak-validation"]
+origin = "TODO.md:2292"
+done_when = [
+  { id = "table", text = "A table of first-break position and break-line speed by direction for each of the seven breaks, built by one command" },
+]
+notes = "Donor: research/ocean/sweep_directions.py and crest_by_direction.py. TODO.md has direction-as-a-condition blocked on B_spot since August; a traced sweep is another route to the same question and may or may not unblock it."
+
+# ---- Mission ----
+
+[item.mission-open-simulation]
+area = "science"
+title = "Pleasure Point is an open-source simulation of the break, across tides and seasons"
+kind = "decision"
+asked = "pleasure points mission is an open source simulation ... that includes tides and seasons ... no criteters"
+closed = { resolution = "done", at = 2026-12-10, by = "owner" }
+notes = "The test for any backport: does it make the simulated water, weather or light more true at some tide and month. Game features and animals fail it."
+
+# ---- Backport round 2: the sequence. Ranks are the order. ----
+
+[item.tide-season-clock]
+area = "science"
+title = "One clock runs the simulation through a tide cycle and through the year"
+kind = "feature"
+phase = "backport-2"
+rank = 5
+asked = "that includes tides and seasons"
+docs = ["docs/research/TIDE_FLOOR_2026-09-01.md", "docs/research/PP_CDIP_CLIMATOLOGY.md", "docs/research/PP_SWELL_CLIMATOLOGY.md"]
+done_when = [
+  { id = "date", text = "A date and hour set the tide, the month's swell and the sun together, where today #tide= and #month= are set separately and by hand" },
+  { id = "sweep", text = "Stepping the clock through one tide cycle moves the break as #tide= does, and the page says when a break goes off its reef" },
+  { id = "year", text = "Stepping through twelve months shows the winter and summer swell the SC116 climatology gives, including months too small to break" },
+]
+notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so."
+
+[item.bp-sun-by-date]
+area = "scene"
+title = "The sun stands where the date and hour put it, from dawn to dusk"
+kind = "feature"
+phase = "backport-2"
+rank = 35
+asked = "that includes tides and seasons"
+depends_on = ["tide-season-clock"]
+relates = ["bp-sky", "face-shading"]
+done_when = [
+  { id = "ephemeris", text = "Sun azimuth and elevation come from the date, hour and the site's latitude and longitude, in world space" },
+  { id = "frames", text = "Dawn, midday and dusk renders are set beside camera frames from the same bay at the same hours" },
+]
+notes = "Donor: the Steamer Lane sunrise and sunset item (mavericks/roadmap.toml, steamer-lane-sunrise-sunset), still planned there, and its Cowells coast-camera archive of half-hourly stills three miles west (research/steamer-lane/cowells-coastcam). The reference frames are the reusable part. TODO.md:168: the sun azimuth here is authored in stage space since the unmirror."
+
+[item.bp-whitewater-body]
+area = "water"
+title = "Broken water is matte, lumpy foam over grey that ages to lace, with no streak sprites or glitter"
+kind = "feature"
+phase = "backport-2"
+rank = 10
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+origin = "TODO.md:57"
+docs = ["docs/research/CURL_JURY_2_2026-09-24.md", "docs/research/breaking-foam-volume-2026-10-20.md"]
+done_when = [
+  { id = "jury", text = "A jury sitting on the Sewers close camera and the cliff camera no longer names whitewater material as the first defect" },
+  { id = "authority", text = "The foam still takes its extent and age from the model's breaking state; nothing in the port is a second break authority" },
+]
+notes = "First in the sequence because every seat of the second curl jury named it first. Donor: src/foam-field.js and the whitewater mass behind the break sized by the water the wave carries (spray.js), plus the refined face lace. Round 1 brought froth normals and foam antialiasing; this is the body of the foam, not its edge."
+
+[item.bp-crest-veil]
+area = "water"
+title = "An offshore veil lifts off the standing crest, sized to the wave, with a rainbow when the sun is behind it"
+kind = "feature"
+phase = "backport-2"
+rank = 20
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+depends_on = ["bp-wind-data"]
+done_when = [
+  { id = "sized", text = "The veil scales with crest height and with the offshore wind component, and is absent in an onshore wind" },
+  { id = "small-day", text = "On a small card day the veil does not make a waist-high wave read as a big one" },
+]
+notes = "Donor: src/spray.js (crest veil per break) and src/spray-rainbow.js. The donor sizes it for 40 to 60 ft faces; here it has to stay honest at Pleasure Point sizes."
+
+[item.bp-wind-data]
+area = "scene"
+depends_on = ["tide-season-clock"]
+title = "Wind is data: one sea state, glassy to blown, drives the chop, the whitecaps and the crest spray"
+kind = "feature"
+phase = "backport-2"
+rank = 15
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+origin = "TODO.md:2296"
+done_when = [
+  { id = "one-state", text = "One wind speed and direction feeds the open-sea chop, the whitecaps and the crest veil, with no second wind constant anywhere" },
+  { id = "live", text = "With live conditions on, the wind comes from a named station record beside the SC116 swell" },
+  { id = "glassy", text = "A zero-wind state draws a glassy sea, the morning the site is known for" },
+]
+notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make."
+
+[item.bp-sky]
+area = "scene"
+title = "The sky has marine cloud decks, mist bands and a hazed horizon"
+kind = "feature"
+phase = "backport-2"
+rank = 30
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+relates = ["bp-wind-data", "bp-sun-by-date", "face-shading"]
+done_when = [
+  { id = "cameras", text = "Cliff, lookout and drone cameras each show the new sky without the horizon line moving" },
+  { id = "lookout", text = "The lookout camera, a replayed photograph, still matches its reference frame's horizon row" },
+]
+notes = "Donor: the graduated cloud decks and mist bands built for Fort Point, and src/skyline-haze.js. TODO.md:168 notes the sun azimuth is authored in stage space since the unmirror; settle that before lighting a new sky."
+
+[item.bp-wildlife]
+area = "scene"
+title = "Animals from the donor: pelicans, dolphins, sea lions, seabirds, fish"
+kind = "feature"
+asked = "no criteters"
+closed = { resolution = "dropped", at = 2026-12-10, by = "owner", reason = "Andy, 2026-12-10: no critters. Pleasure Point is an open-source simulation of the water, tides and seasons; the donor's wildlife, animal modes and underwater animal scenes stay in El Niño Surfer." }
+
+[item.bp-tour-transitions]
+area = "scene"
+title = "The screensaver tour varies its wave-to-wave moves and sometimes goes under water"
+kind = "feature"
+phase = "backport-2"
+rank = 40
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+relates = ["bp-seabed-under"]
+origin = "TODO.md:2321"
+done_when = [
+  { id = "varied", text = "Ten consecutive tour cuts use at least three different transitions" },
+  { id = "measured-cams", text = "Lookout and pov stay out of the tour, as CONTROLS.md says" },
+]
+notes = "Donor: src/waveTour.js and src/tour-transition.js (variable transitions, and the underwater scene that watches the waves go over; the animal scenes do not come across). The screensaver has been this repo's stated mission since 2026-08-11 and the hero read failed on 2026-08-14."
+
+[item.bp-seabed-under]
+area = "scene"
+title = "Under water the surveyed bed is drawn with its kelp and surfgrass"
+kind = "feature"
+phase = "backport-2"
+rank = 50
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+done_when = [
+  { id = "bed", text = "The underwater view draws the same CUDEM bed the model breaks on, not a second authored floor" },
+  { id = "flora", text = "Flora sits where the survey or imagery puts it, with the source named" },
+]
+notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view."
+
+[item.bp-camera-dial]
+area = "platform"
+title = "A camera dial on the page picks among the presets, and fades when idle"
+kind = "feature"
+phase = "backport-2"
+rank = 60
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+done_when = [
+  { id = "touch", text = "On a phone every tour-eligible preset is one touch away, with no URL edit" },
+  { id = "still", text = "The dial sits outside layout flow and nothing moves when it fades in" },
+]
+notes = "Donor: src/camera-dial.js (hover-revealed and touch dial, 1.8 s idle fade, proximity wake). Ten presets here are reachable only through #cam=."
+
+[item.bp-thermal]
+area = "platform"
+title = "The page steps its cost down when the device is hot and stops drawing in the background"
+kind = "feature"
+phase = "backport-2"
+rank = 70
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+done_when = [
+  { id = "halt", text = "A hidden tab draws no frames" },
+  { id = "phone", text = "Ten minutes of the tour on a phone, off the charger, holds its frame rate or steps down visibly instead of stuttering" },
+]
+notes = "Donor: src/thermal.js and src/visibility.js. A screensaver is the case that runs longest."
+
+# ---- This repo's own open work, from the head of TODO.md ----
+
+[item.curl-promotions]
+area = "water"
+title = "Decide which curl flags become default: gapfix, sectioncurl, bore"
+kind = "decision"
+origin = "TODO.md:53"
+docs = ["docs/research/CURL_JURY_2_2026-09-24.md", "docs/research/SECTION_GAP_FOAM_2026-09-24.md", "docs/research/BORE_2026-09-24.md"]
+waiting_on = { who = "owner", since = 2026-09-24, question = "Promote #gapfix=1 (no cost found), #sectioncurl=1 (Sewers knuckle, invisible from the cliff) and #bore=1 (passes the site test, costs composition until its extent is fixed)?" }
+
+[item.bore-extent]
+area = "water"
+title = "The bore is thick for the head's life and confined to the live head's line from the cliff"
+kind = "fix"
+origin = "TODO.md:59"
+relates = ["curl-promotions", "bp-whitewater-body"]
+docs = ["docs/research/BORE_2026-09-24.md"]
+
+[item.face-shading]
+area = "water"
+title = "The wall top is the darkest water in frame, as the footage shows"
+kind = "fix"
+origin = "TODO.md:62"
+done_when = [
+  { id = "gradient", text = "The face-luma gradient from trough to crest has the footage's sign, measured on the same frames" },
+]
+notes = "Jury 2: the face is lit at the crest and dark at the trough, the inverse of the footage. The donor's steep-face streaks came across in round 1; its face shading was tuned by eye on 40 ft walls and is not evidence here."
+
+[item.lip-line-knuckle]
+area = "water"
+title = "The knuckle carries a scalloped bright lip line on the grid, not only on the ribbon"
+kind = "fix"
+origin = "TODO.md:64"
+relates = ["bp-tube-look"]
+
+# ---- Unplaced backport candidates ----
+
+[item.bp-tube-look]
+area = "water"
+title = "The opt-in tube takes the donor's barrel look: ceiling ripples, lip drops, light through a thin lip"
+kind = "feature"
+asked = "what should we prop back to pleasure point from el nino?"
+relates = ["lip-line-knuckle"]
+docs = ["docs/research/CURL_TRUTH_2026-09-24.md", "docs/research/TUBE_V2_2026-09-24.md"]
+notes = "Unplaced on purpose. CURL_TRUTH found the bed crosses the plunging threshold only at First Peak x1.3 and the 08-15 footage never opens a tube, so the tube stays behind #tube=1. A better-looking tube is worth having only where the site makes one."
+
+[item.bp-swept-breaker]
+area = "water"
+title = "Decide whether the breaking head becomes a swept cross-section mesh, as in the donor, in place of the folded heightfield"
+kind = "decision"
+asked = "what should we prop back to pleasure point from el nino?"
+docs = ["docs/research/LIP_FACETS_2026-09-24.md", "docs/research/TUBE_MESH_2026-09-24.md", "docs/research/BREAKER_PROFILE_V2_2026-09-24.md"]
+waiting_on = { who = "owner", since = 2026-12-10, question = "Track D showed the heightfield cannot hold a tube and the white plate is the fold itself. The donor draws its wave as a swept curve (src/waveMesh.js, src/breaker.js). Extend the existing ribbon (web-three/js/tube.js) toward that, or leave the head on the grid?" }
+notes = "The largest thing the donor has that this repo lacks, and the one most likely to split the break authority. shared/model-glsl.js stays the source of truth either way; the donor's authored keyframes do not come across."
+
+[item.bp-traced-sheets]
+area = "platform"
+title = "The QA and jury sheets become traced artifacts that record the commit and inputs that made them"
+kind = "feature"
+asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+done_when = [
+  { id = "summary", text = "Each sheet family writes a summary.json with its commit, input paths and output hashes, and the plan names the folder in roadmap.artifacts" },
+  { id = "stale", text = "A sheet whose inputs changed since it was made reads as stale in the roadmap viewer" },
+]
+notes = "Donor: the artifacts/ families with a reproduction gate (shapes, maneuvers, store shots). This repo has about forty capture and build scripts under scripts/ and no record of which sheet came from which commit. TODO.md:1897 and :1932 are two cases where a sheet, not the model, was wrong."
+
+[item.bp-share-clip]
+area = "platform"
+title = "Save a clip of the tour from the page"
+kind = "feature"
+asked = "what should we prop back to pleasure point from el nino?"
+notes = "Donor: src/replay-video.js (Share Clip, hard camera cuts). Low priority: the donor records a ride, and here there is no ride to record, only the tour."
+
+# ---- Milestones 2 and 3 (ROADMAP.md) ----
+
+[item.historical-baseline]
+area = "science"
+title = "Second Peak's surfable hours, session lengths and qualifying days by season over the historical record"
+kind = "milestone"
+phase = "baseline"
+rank = 10
+spec = "ROADMAP.md"
+origin = "ROADMAP.md:28"
+depends_on = ["second-peak-validation"]
+docs = ["docs/research/PP_CDIP_CLIMATOLOGY.md", "docs/research/PP_SWELL_CLIMATOLOGY.md"]
+done_when = [
+  { id = "hindcast", text = "The predictor chosen in milestone 1 runs over the overlapping hourly swell and tide record, with missing coverage reported" },
+  { id = "sensitivity", text = "The counts are repeated across plausible surfer thresholds and reef fits" },
+  { id = "benchmark", text = "Daylight-hour availability is compared over common years with the Save The Waves study of 31 Santa Cruz breaks" },
+]
+
+[item.water-level-sensitivity]
+area = "science"
+title = "How surfable days change with sea level, on the same hours and the same bed"
+kind = "milestone"
+phase = "water-level"
+rank = 10
+spec = "ROADMAP.md"
+origin = "ROADMAP.md:34"
+depends_on = ["historical-baseline"]
+done_when = [
+  { id = "offsets", text = "Each stated offset is applied to physical depth before the break is recomputed, with the reference epoch and datum declared" },
+  { id = "sessions", text = "Gained, lost, shortened and shifted sessions are reported by season, each traced to the takeoff or section responsible" },
+  { id = "range", text = "The range across reef fits and surfer thresholds is reported, including where the sign of change is unresolved" },
+]
+
+# ---- Decided: what does not come across ----
+
+[item.ride-mechanics-stay]
+area = "science"
+title = "Board contact, rail grip, turn and pump controls, tricks and wipeouts stay in El Niño Surfer"
+kind = "decision"
+origin = "ROADMAP.md:24"
+closed = { resolution = "done", at = 2026-12-06, by = "owner" }
+notes = "A rider mechanism earns a place here when it explains a specific observed error and improves prediction on independent days. A board-specific takeoff threshold is the named example worth testing."
+
+[item.game-shell-stays]
+area = "platform"
+title = "The game shell is not backported: scoring, replays of rides, leaderboards, controllers, the store and app upsell"
+kind = "decision"
+asked = "what should we prop back to pleasure point from el nino?"
+closed = { resolution = "dropped", at = 2026-12-10, by = "agent", reason = "Pleasure Point is an open-source simulation with no player; these serve a ride. Recorded so a later survey of the donor does not propose them again. Andy can reopen any of them." }
