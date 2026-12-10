@@ -540,6 +540,16 @@ kind = "feature"
 asked = "what should we prop back to pleasure point from el nino?"
 notes = "Donor: src/replay-video.js (Share Clip, hard camera cuts). Low priority: the donor records a ride, and here there is no ride to record, only the tour."
 
+# ---- Backlog ----
+
+[item.remove-surfer]
+area = "scene"
+title = "The drawn surfer is removed from the simulation"
+kind = "feature"
+asked = "i think we can remove the surfer from PP as well, backlog that"
+relates = ["mission-open-simulation", "ride-mechanics-stay", "second-peak-validation"]
+notes = "Unplaced. What goes: the procedural rider (web-three/js/surfer.js, 195 lines, behind #surfer=1 and off by default), its flags (#surfer, #riderscale, #ridersurface) and the two cameras that ride on it, follow and pov. Open when this is picked up: the research milestones still need a reference surfer as numbers (takeoff, sustained speed, ground recovered), computed headless by scripts/measure_makeability.mjs with nothing drawn. Removing the figure does not remove that calculation, and the tests that pin the rider's surface authority (tests/m4-rider, rider-dynamics, glsl-rider-authority, surface-authority, scripts/measure_rider_surface.mjs) need sorting into which guard the drawn rider and which guard the makeability maths."
+
 # ---- Milestones 2 and 3 (ROADMAP.md) ----
 
 [item.historical-baseline]
