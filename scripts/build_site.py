@@ -71,6 +71,10 @@ ITEMS = [
     ('data/osm/pp_trees.json',         'sim/data/osm/pp_trees.json'),        # trees.js NAIP cliffside cypresses
     ('data/climatology/pp_monthly_ocean.js',
      'sim/data/climatology/pp_monthly_ocean.js'),
+    ('data/climatology/pp_wind_hourly.js',
+     'sim/data/climatology/pp_wind_hourly.js'),   # wind.js: typical wind by month and hour
+    ('data/tide/monterey_9413450.js',
+     'sim/data/tide/monterey_9413450.js'),         # clock.js: tide constituents
 ]
 
 # Same (source, destination) shape, but only copied under --with-qa. qa/ is
