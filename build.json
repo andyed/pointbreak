@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-1-g6a69e9a",
-  "commit": "6a69e9a364554c4f70fbf491a0be1966804222ea",
-  "short": "6a69e9a",
-  "subject": "feat: physical-scale default, deshoaled forcing, and the essay's linked experiments",
-  "builtAt": "2026-12-10T15:07:20Z"
+  "version": "v0.1.0-4-g9e3a105",
+  "commit": "9e3a105ea4d77889f8824320744876d1b29083bb",
+  "short": "9e3a105",
+  "subject": "feat(underwater): a dive camera, one optical law, a seabed worth looking at, and kelp",
+  "builtAt": "2026-12-10T15:53:09Z"
 }

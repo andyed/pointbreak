@@ -11,6 +11,7 @@
 // unit tests can verify projection, elevation gating, winding and counts.
 
 import { SKY_GLSL, FOG_GLSL } from './shaders.js';
+import { blockedByRings } from './camera-framing.js';
 
 // Subdued coastal stucco, cedar, shingle and roof palette matching mavericks'
 // house-mesh.js (tuned for viewing from the water and cliff).
@@ -328,6 +329,20 @@ export function createBuildingsLayer(THREE, uniforms, { enabled = true } = {}) {
   let activeSpot = null;
   let lastStats = null;
   const cache = new Map();
+  // Footprints projected into each spot's stage, with bounds, for blocked().
+  const ringCache = new Map();
+  function ringsFor(spotName, profile) {
+    if (!ringCache.has(spotName)) {
+      const rings = footprints.map((f) => projectFootprintToStage(f, profile)).filter((r) => r.length >= 3);
+      const boxes = rings.map((r) => {
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        return [x0, z0, x1, z1];
+      });
+      ringCache.set(spotName, { rings, boxes });
+    }
+    return ringCache.get(spotName);
+  }
 
   function buildForSpot(spotName, profile, elevAt, opts) {
     if (cache.has(spotName)) return cache.get(spotName);
@@ -394,6 +409,15 @@ export function createBuildingsLayer(THREE, uniforms, { enabled = true } = {}) {
       applyPending();
     },
     getEnabled: () => isEnabled,
+    // True when (x, z) in the active spot's stage is inside a building or
+    // within `margin` metres of one. False until the footprints have loaded,
+    // and always false with the layer off (no houses drawn, nothing to avoid).
+    blocked(x, z, margin = 0) {
+      if (!isEnabled || !footprints || !pending?.profile) return false;
+      const { rings, boxes } = ringsFor(pending.spotName, pending.profile);
+      return blockedByRings(rings, boxes, x, z, margin);
+    },
+    loaded: () => !!footprints,
     getStats: () => (activeSpot ? { spot: activeSpot, ...lastStats } : null),
   };
 }
