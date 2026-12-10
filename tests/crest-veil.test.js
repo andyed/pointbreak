@@ -80,3 +80,9 @@ test('a sun higher than the bow angle puts the whole bow below the horizon', () 
   assert.ok(top(45) < 0);
   assert.ok(top(10) > 30);
 });
+
+test('the spray takes the scene\'s one fog law', () => {
+  assert.match(VEIL_VERT, /fogAmount\(eyeDist, max\(u_camStage\.y - world\.y, 0\.0\), world\.xz, u_time\)/);
+  assert.match(VEIL_VERT, /skyColor\(-toEye\/max\(eyeDist, 0\.001\), u_time\)/);
+  assert.match(VEIL_FRAG, /col = mix\(col, vVeilFog\.rgb, vVeilFog\.a\);\s*\n\s*gl_FragColor/);
+});

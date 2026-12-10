@@ -31,7 +31,7 @@
 // about 41 degrees, and it moves when the camera or the clock does. Thick fog
 // takes the direct sun away and the bow with it.
 
-import { SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
+import { SURFACE_PRELUDE, SURFACE_GLSL, SKY_GLSL, FOG_GLSL } from './shaders.js';
 
 export const VEIL_COUNT = 9000;
 
@@ -39,13 +39,17 @@ export const VEIL_VERT = `
 attribute vec3 aVeilSeed;      // (station x in stage metres, two uniform randoms)
 uniform float u_veil;          // 0..1 wind strength for the veil (wind.js)
 uniform float u_veilWind;      // m/s the puffs end up drifting at, along u_windDir
-uniform vec3  u_sunDir;       // toward the sun, stage coordinates (shaders.js SKY_GLSL)
 varying float vVeilA;
 varying vec2  vVeilUV;
 varying vec3  vVeilView;      // this corner in view space: the view ray for the bow
 varying vec3  vVeilSunV;      // the sun in view space
+varying vec4  vVeilFog;       // rgb the air's colour toward this puff, a how much of it
 ${SURFACE_PRELUDE}
 ${SURFACE_GLSL}
+// The sky and fog the water, land and seabed use (u_sunDir comes with SKY_GLSL),
+// so the spray dissolves into the same air they do.
+${SKY_GLSL}
+${FOG_GLSL}
 
 const float VEIL_LIFE_MIN = 2.2, VEIL_LIFE_MAX = 3.6;     // s
 const float VEIL_SIZE_MIN = 0.15, VEIL_SIZE_MAX = 0.40;   // share of the face height
@@ -59,6 +63,7 @@ void main(){
   vVeilUV = position.xy;
   vVeilView = vec3(0.0, 0.0, -1.0);
   vVeilSunV = vec3(0.0, 1.0, 0.0);
+  vVeilFog = vec4(0.0);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);                 // off screen unless it earns a place
   if (u_veil <= 0.001) return;
 
@@ -110,6 +115,14 @@ void main(){
   float ends = smoothstep(0.0, 0.12, u01)*(1.0 - smoothstep(0.55, 1.0, u01));
   vVeilA = clamp(amount*heightFade*ends*(1.0 - land)*farFadeAt(vec2(x0, zc))*VEIL_GAIN, 0.0, 1.0);
 
+  // One fog law for everything in the scene (FOG_GLSL): the puff takes the
+  // air between it and the eye, banks included. Per puff, not per pixel: a
+  // puff is far smaller than the fog's scale.
+  vec3 toEye = u_camStage - world;
+  float eyeDist = length(toEye);
+  vVeilFog = vec4(skyColor(-toEye/max(eyeDist, 0.001), u_time),
+                  fogAmount(eyeDist, max(u_camStage.y - world.y, 0.0), world.xz, u_time));
+
   // A soft puff in world metres, facing the camera, laid along its own travel.
   vec4 mv = modelViewMatrix*vec4(world, 1.0);
   vec3 vel = vec3(vw.x + (v0.x - vw.x)*drag, vy0*lift, vw.y + (v0.y - vw.y)*drag);
@@ -141,6 +154,7 @@ varying float vVeilA;
 varying vec2  vVeilUV;
 varying vec3  vVeilView;
 varying vec3  vVeilSunV;
+varying vec4  vVeilFog;
 
 vec3 seaSprayBow(float mu){
   vec3 d = (vec3(mu) - vec3(0.752414909, 0.761538308, 0.772733573))/0.0045;
@@ -169,6 +183,8 @@ void main(){
     // blob (first render, 2026-12-10). 0.3 leaves a pale arc.
     col = mix(col, col*0.55 + vec3(1.0, 0.97, 0.90)*bow*0.75, min(0.3, 0.45*weight*peak));
   }
+  // Fog last, over the bow too: thick air takes the colour with the spray.
+  col = mix(col, vVeilFog.rgb, vVeilFog.a);
   gl_FragColor = vec4(col, a);
 }
 `;
