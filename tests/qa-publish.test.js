@@ -190,29 +190,32 @@ test('the app build has an identity that moves when the shipped bytes move', () 
 });
 
 test('the n/a cells explain themselves on the page', () => {
-  // These sheets legitimately report n/a at a site with no measured bed (no
-  // baked line to project a corridor onto and no depth ceiling to be under).
-  // Privates was that site until 2026-09-02; no shipped preset is now, and the
-  // note must say so rather than keep presenting Privates as bed-less. A
-  // published reader cannot be left to guess at a blank.
+  // foam_pix is read over a corridor projected into the frame; where none of
+  // it lands in the frame the cell says n/a. A published reader cannot be left
+  // to guess at a blank, so the footer says why and the marker carries the
+  // reason on hover.
   assert.match(rig, /const NA_NOTE = /);
-  assert.ok(/A site with no measured bed has no ceiling to be over/.test(rig),
-    'the n/a note does not state why a bed-less site has no ceiling');
-  assert.ok(/<b>Privates<\/b> was that site until\s*\n?2026-09-02/.test(rig),
-    'the n/a note must record that Privates is mapped, not present it as bed-less');
+  assert.match(rig, /no part of that corridor lands in\s+the frame/,
+    'the n/a note does not state why a cell has no pixel read');
   assert.ok(!/Privates has no measured bed/.test(rig) && !/Privates is the synthetic-stage site/.test(rig),
     'the rig still describes Privates as bed-less / synthetic-stage');
-  // the locations row carries what still sets Privates apart — the reef, not the bed
-  assert.match(rig, /PRESET_NOTE = \{ privates: 'mapped 2026-09-02/,
-    'the Privates row note must state the mapped bed and the non-converging reef fit');
-  // and the marker itself carries a reason without needing the footer
-  assert.match(rig, /class="na" title="No baked break line/);
+  assert.match(rig, /class="na" title="No part of the break-line corridor projects into this frame/);
+});
+
+test('the sheet projects stage points through the app\'s own stage-to-world sign', () => {
+  // The app mounts the stage with world z = zSign * stage z (main.js). A rig
+  // that projects a stage point as if it were a world point draws its marker,
+  // crop and pixel corridor on the mirror image of the wave it describes.
+  const projections = [...rig.matchAll(/new \(cam\.position\.constructor\)\(x, y, ([^)]+)\); v\.project\(cam\)/g)];
+  assert.ok(projections.length >= 2, 'the rig no longer projects through the live camera');
+  for (const m of projections)
+    assert.equal(m[1], 'z * ZS', 'a projection takes stage z as world z');
+  assert.match(rig, /const ZS = Number\.isFinite\(pb\.zSign\) \? pb\.zSign : 1;/);
 });
 
 test('the standing block states what the sheet is not', () => {
-  // README is explicit that the model is unvalidated and that a first
-  // validation pass is the largest open gap. A published QA artifact that
-  // omits that reads as a validation.
+  // A published QA artifact that does not say it is self-consistency only
+  // reads as a validation.
   assert.match(rig, /unvalidated against measured surf/);
   assert.match(rig, /QA instrument/);
   assert.match(rig, /not a forecast|Not a surf report, not a forecast/i);

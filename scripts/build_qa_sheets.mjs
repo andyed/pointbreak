@@ -463,7 +463,7 @@ const PRESET_LABELS = {
 // (foam_pix), a depth ceiling (ceilM; 1.41-1.58 m of water under the card
 // line, stage max 2.86 m) and a real crest/ceiling fill (set-peak pocket
 // median 1.17) — and the "Synthetic stage" row banner no longer fires there.
-const PRESET_NOTE = { privates: 'mapped 2026-09-02 (truncated contour, 1.87 m RMS) · reef fit does not converge (7.6° vs 31°) · wedge activates at 0.72 m, above the 0.70 m card — the peel is the surveyed platform\'s' };
+const PRESET_NOTE = { privates: 'down-point site · bed fitted on a truncated contour window (1.87 m RMS)' };
 const LOCATION_KEYS = ['sewers', 'firstpeak', 'secondpeak', 'jacks', 'thehook', 'sharks', 'privates'];
 const SEASON_PRESETS = ['sewers', 'secondpeak'];
 // The caption names the ASKED height and says so. The DRAWN height, and whether
@@ -481,6 +481,15 @@ const SEASON_MONTHS = [
     note: `${m.tag} — asked H₀ p${MONTHLY_OCEAN_PCT} ${mo.H0.toFixed(3)} m${m.extra || ''}; drawn H₀ in the header` };
 });
 const floorTxt = (k) => `${PEEL_FLOOR[k].floorH0.toFixed(2)} m`;
+// Which sampled months ask for less than a site's peel floor. Computed from the
+// two tables the model owns, so the sentence moves when either table does.
+const SEASON_FLOOR_TXT = 'A site draws no derived swell smaller than its peel floor, the smallest swell that still peels there. '
+  + SEASON_PRESETS.map((p) => {
+    const under = SEASON_MONTHS.filter((m) => getMonthlyOcean(m.key).H0 < PEEL_FLOOR[p].floorH0).map((m) => m.label);
+    return `${PRESET_LABELS[p]} (floor ${floorTxt(p)}): ${under.length === 0 ? 'every sampled month is above it and is drawn as asked'
+      : under.length === SEASON_MONTHS.length ? 'every sampled month is below it, so those rows draw the same wave'
+        : `${under.join(' and ')} ${under.length === 1 ? 'is' : 'are'} below it and ${under.length === 1 ? 'is' : 'are'} drawn at the floor`}.`;
+  }).join(' ');
 
 // ---------------------------------------------------------------------------
 // WHAT THE PUBLISHED SET KEEPS, AND WHY
@@ -614,7 +623,7 @@ const SHEETS = [
       },
       {
         id: 'drone', label: 'Drone camera — overhead',
-        note: 'Same six rows, same derived clocks, from above: this is where the along-crest peel (the zipper) reads instead. Tilted 15° off nadir since 2026-08-22 — it stood at 6.25°, near enough to straight down that a crest had no silhouette and the shot could only show the plan of the break, never its form.',
+        note: 'From above, tilted 15° off straight down: the view in which the break travelling along the crest reads.',
         base: 'preset=secondpeak&cam=drone', rows: BREAK_ROWS,
       },
     ],
@@ -631,9 +640,8 @@ const SHEETS = [
         pubLabel: 'Locations — three presets, month=january',
         note: 'The location axis: every shipped site preset at the same climatological month, so what differs between rows is the reef.',
         pubNote: 'The location axis: three shipped site presets at the same climatological month, so what differs '
-            + 'between rows is the reef. Sewers and Second Peak are the ends of the breaker-character range '
-            + '(ξ 1.15 against 0.65); Privates is the down-point site whose bed was mapped on 2026-09-02 and whose '
-            + 'reef fit does not converge (7.6° against 31°), so its rows show the surveyed platform\'s own peel.',
+            + 'between rows is the reef. Sewers (ξ 1.15) and Privates (ξ 0.35) are the two ends of the bank\'s '
+            + 'breaker-character range, and Second Peak (ξ 0.65) is the site the break sheet uses.',
         base: 'cam=drone',
         rows: LOCATION_KEYS.map((k) => ({
           id: `loc-${k}`, label: PRESET_LABELS[k],
@@ -644,11 +652,10 @@ const SHEETS = [
       {
         id: 'seasons', label: 'Requested seasons — two presets × three months',
         pubLabel: 'Seasons — two presets × two months',
-        note: `The requested season axis: January (peak), October (shoulder), August (flat). The shipped peel floor then governs the drawn H₀: Sewers collapses all three requests to ${floorTxt('sewers')}; Second Peak keeps January at ${getMonthlyOcean('january').H0.toFixed(3)} m and raises October/August to ${floorTxt('secondpeak')}. Each row header prints asked and drawn H₀, whether the floor applied, and whether the asked height reaches the reef at all — see "What month actually does".`,
+        note: `The requested season axis: January (peak), October (shoulder), August (flat). ${SEASON_FLOOR_TXT} Each row header prints asked and drawn H₀. See "What month actually does".`,
         pubNote: `The season axis at its two extremes: January (the peak month, H₀ p75 ${getMonthlyOcean('january').H0.toFixed(3)} m) against August `
-            + `(the flat request, ${getMonthlyOcean('august').H0.toFixed(3)} m). The shipped peel floor may raise the drawn H₀; Sewers collapses `
-            + `both requests to ${floorTxt('sewers')}, while Second Peak draws ${getMonthlyOcean('january').H0.toFixed(3)} m against ${floorTxt('secondpeak')}. `
-            + 'Each row header prints asked and drawn H₀ and whether the asked height reaches the reef. See "What month actually does".',
+            + `(${getMonthlyOcean('august').H0.toFixed(3)} m). ${SEASON_FLOOR_TXT} `
+            + 'Each row header prints asked and drawn H₀. See "What month actually does".',
         base: 'cam=drone',
         rows: SEASON_PRESETS.flatMap((p) => SEASON_MONTHS.map((m) => ({
           id: `sea-${p}-${m.key}`, label: `${PRESET_LABELS[p]} · ${m.label}`,
@@ -750,9 +757,12 @@ function readState(CORR) {
   const u = pb.uniforms, st = pb.state;
   const cam = pb.camera;
   cam.updateMatrixWorld(true);
+  const ZS = Number.isFinite(pb.zSign) ? pb.zSign : 1;
   const W = innerWidth, H = innerHeight;
   const proj = (x, y, z) => {
-    const v = new (cam.position.constructor)(x, y, z); v.project(cam);
+    // Stage -> world: the app mounts the stage under a root group with
+    // scale.z = zSign (main.js), so a stage point is at world (x, y, z*zSign).
+    const v = new (cam.position.constructor)(x, y, z * ZS); v.project(cam);
     return { px: (v.x * 0.5 + 0.5) * W, py: (1 - (v.y * 0.5 + 0.5)) * H, ndcZ: v.z };
   };
   // lineProbe returns the BAKE only. The GLSL breakLine() the foam attaches to
@@ -866,9 +876,12 @@ function trackedWave({ watchX, seedZ, lineStep, ribStep, ribBack, ribFwd, ribHal
   const pb = window.__pointbreak;
   const cam = pb.camera;
   cam.updateMatrixWorld(true);
+  const ZS = Number.isFinite(pb.zSign) ? pb.zSign : 1;
   const W = innerWidth, H = innerHeight;
   const proj = (x, y, z) => {
-    const v = new (cam.position.constructor)(x, y, z); v.project(cam);
+    // Stage -> world: the app mounts the stage under a root group with
+    // scale.z = zSign (main.js), so a stage point is at world (x, y, z*zSign).
+    const v = new (cam.position.constructor)(x, y, z * ZS); v.project(cam);
     return { px: (v.x * 0.5 + 0.5) * W, py: (1 - (v.y * 0.5 + 0.5)) * H, ndcZ: v.z };
   };
   // Same line construction as readState: the bake plus the sections shift, or
@@ -1828,48 +1841,49 @@ const CSS = `/* generated by scripts/build_qa_sheets.mjs — see the contrast bl
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
 body{background:var(--bg);color:var(--ink);
-  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 a{color:var(--link)}
-.wrap{max-width:1760px;margin:0 auto;padding:22px 18px 64px}
+sub{font-size:16px}   /* subscripts stay at the 16 px floor */
+.wrap{max-width:1960px;margin:0 auto;padding:22px 18px 64px}
 h1{font-size:25px;margin:0 0 6px;letter-spacing:-.01em}
-h2{font-size:18px;margin:0 0 4px}
+h2{font-size:20px;margin:0 0 4px}
 .lede{color:var(--ink-dim);margin:0 0 14px;max-width:78ch}
 .meta{background:var(--panel);border:1px solid var(--line);border-radius:8px;
   padding:12px 14px;margin:0 0 22px}
 .meta dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:0}
-.meta dt{color:var(--ink-dim);font-size:13px}
-.meta dd{margin:0;font-size:13px}
-.meta code, code{font-family:var(--mono);font-size:12.5px}
-.groupnote{color:var(--ink-dim);font-size:13.5px;margin:0 0 10px;max-width:88ch}
+.meta dt{color:var(--ink-dim);font-size:16px}
+.meta dd{margin:0;font-size:16px}
+.meta code, code{font-family:var(--mono);font-size:16px}
+.groupnote{color:var(--ink-dim);font-size:16px;margin:0 0 10px;max-width:88ch}
 .group{margin:30px 0 0}
-.grid{display:grid;grid-template-columns:176px repeat(5,minmax(0,1fr));
+.grid{display:grid;grid-template-columns:250px repeat(5,minmax(0,1fr));
   gap:8px;align-items:start}
 .colhead{position:sticky;top:0;z-index:3;background:var(--panel);
   border:1px solid var(--line);border-radius:6px;padding:6px 8px;
-  font-size:12.5px;font-weight:600}
-.colhead .sub{display:block;color:var(--ink-dim);font-weight:400;font-size:11.5px}
+  font-size:16px;font-weight:600}
+.colhead .sub{display:block;color:var(--ink-dim);font-weight:400;font-size:16px}
 .corner{position:sticky;top:0;left:0;z-index:4;background:var(--panel);
   border:1px solid var(--line);border-radius:6px;padding:6px 8px;
-  font-size:12.5px;font-weight:600}
+  font-size:16px;font-weight:600}
 .rowhead{position:sticky;left:0;z-index:2;background:var(--panel);
-  border:1px solid var(--line);border-radius:6px;padding:8px 9px;font-size:12.5px}
+  border:1px solid var(--line);border-radius:6px;padding:8px 9px;font-size:16px}
 .rowhead .title{font-weight:600;display:block;margin-bottom:2px}
-.rowhead .sub{color:var(--ink-dim);font-size:11.5px;display:block;margin-bottom:6px}
+.rowhead .sub{color:var(--ink-dim);font-size:16px;display:block;margin-bottom:6px}
 .rowhead dl{display:grid;grid-template-columns:max-content 1fr;gap:1px 8px;margin:0;
-  font-size:11.5px}
+  font-size:16px}
 .rowhead dt{color:var(--ink-dim)}
 .rowhead dd{margin:0;font-variant-numeric:tabular-nums}
-.rowhead .base{display:block;margin-top:6px;font-family:var(--mono);font-size:10.5px;
+.rowhead .base{display:block;margin-top:6px;font-family:var(--mono);font-size:16px;
   color:var(--link);word-break:break-all;text-decoration:none}
 .cell{background:var(--panel);border:1px solid var(--line);border-radius:6px;
   padding:6px;display:flex;flex-direction:column;gap:5px;min-width:0}
 .cell.flat{border-color:var(--bad)}
 .cell img{display:block;width:100%;height:auto;border-radius:3px;background:#000}
-.nums{display:flex;flex-wrap:wrap;gap:3px 8px;font-size:11.5px;
+.nums{display:flex;flex-wrap:wrap;gap:3px 8px;font-size:16px;
   font-variant-numeric:tabular-nums;color:var(--ink-dim)}
 .nums b{color:var(--ink);font-weight:600}
 .badge{display:inline-block;border:1px solid var(--line2);border-radius:999px;
-  padding:0 6px;font-size:11px;color:var(--ink-dim)}
+  padding:0 6px;font-size:16px;color:var(--ink-dim)}
 .badge.peak{color:var(--warn);border-color:var(--warn)}
 .badge.flat{color:var(--bad);border-color:var(--bad);font-weight:600}
 /* The tracked wave's own readout. --warn on --panel is 12.00:1, and the badge
@@ -1882,44 +1896,44 @@ h2{font-size:18px;margin:0 0 4px}
 .badge.lost{color:var(--bad);border-color:var(--bad);cursor:help}
 /* A row that does not break says so where the header would otherwise promise
    one. --bad is 8.52:1 on --panel. */
-.rowhead .nobreak{display:block;margin-top:6px;color:var(--bad);font-size:11px;line-height:1.35}
+.rowhead .nobreak{display:block;margin-top:6px;color:var(--bad);font-size:16px;line-height:1.35}
 .rowhead .nobreak b{color:var(--bad)}
-.foamrow{display:flex;gap:4px;align-items:baseline;font-size:11px;
+.foamrow{display:flex;gap:4px;align-items:baseline;font-size:16px;
   font-variant-numeric:tabular-nums;color:var(--ink-dim);margin-top:5px}
 .foamrow b{color:var(--ink)}
-.rowhead .cropnote{display:block;margin-top:6px;color:var(--ink-dim);font-size:11px;line-height:1.35}
+.rowhead .cropnote{display:block;margin-top:6px;color:var(--ink-dim);font-size:16px;line-height:1.35}
 .rowhead .cropnote b{color:var(--ink)}
-.hash{font-family:var(--mono);font-size:10.5px;line-height:1.35;color:var(--link);
+.hash{font-family:var(--mono);font-size:16px;line-height:1.35;color:var(--link);
   word-break:break-all;text-decoration:none;display:block}
 .hash:hover{text-decoration:underline}
 .foot{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;
-  color:var(--ink-dim);font-size:13px;max-width:88ch}
+  color:var(--ink-dim);font-size:16px;max-width:88ch}
 .foot b{color:var(--ink)}
 ul{margin:6px 0 0;padding-left:20px}
 li{margin:3px 0}
 .alert{border:1px solid var(--bad);border-radius:8px;padding:10px 13px;margin:0 0 18px;
-  color:var(--bad);font-size:13.5px}
+  color:var(--bad);font-size:16px}
 .alert b{color:var(--bad)}
 /* Provenance. Not a source comment — a published QA artifact has to state its
    own build on the page a reader is looking at. */
 .prov{background:var(--panel);border:1px solid var(--line);border-radius:8px;
   padding:12px 14px;margin:0 0 14px}
-.prov h3{margin:0 0 7px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;
+.prov h3{margin:0 0 7px;font-size:16px;letter-spacing:.06em;text-transform:uppercase;
   color:var(--ink-dim);font-weight:600}
 .prov dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:0}
-.prov dt{color:var(--ink-dim);font-size:13px}
-.prov dd{margin:0;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.prov dt{color:var(--ink-dim);font-size:16px}
+.prov dd{margin:0;font-size:16px;min-width:0;overflow-wrap:anywhere}
 .prov .clean{color:var(--ok);font-weight:600}
 .prov .dirty{color:var(--bad);font-weight:600}
 .provlinks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;
-  padding-top:9px;border-top:1px solid var(--line);font-size:13px}
+  padding-top:9px;border-top:1px solid var(--line);font-size:16px}
 .dirtybanner{border:1px solid var(--bad);border-radius:8px;padding:11px 14px;
-  margin:0 0 16px;background:var(--panel);color:var(--bad);font-size:13.5px}
+  margin:0 0 16px;background:var(--panel);color:var(--bad);font-size:16px}
 .dirtybanner b{color:var(--bad)}
 .dirtybanner ul{color:var(--bad)}
 .dirtybanner code{color:var(--bad)}
 .standing{background:var(--panel);border:1px solid var(--line);border-radius:8px;
-  padding:12px 14px;margin:0 0 18px;font-size:13.5px;color:var(--ink-dim);max-width:88ch}
+  padding:12px 14px;margin:0 0 18px;font-size:16px;color:var(--ink-dim);max-width:88ch}
 .standing b{color:var(--ink)}
 .standing p{margin:0 0 8px}
 .standing p:last-child{margin:0}
@@ -1930,9 +1944,9 @@ li{margin:3px 0}
 /* n/a is a result here, not a gap. It carries its reason on hover and the
    footer spells both classes out — a reader must never have to guess. */
 .na{color:var(--warn);font-weight:600;border-bottom:1px dotted var(--warn);cursor:help}
-.rowhead .nabed{display:block;margin-top:5px;color:var(--warn);font-size:11px;line-height:1.35}
+.rowhead .nabed{display:block;margin-top:5px;color:var(--warn);font-size:16px;line-height:1.35}
 @media (max-width:900px){
-  .grid{grid-template-columns:140px repeat(5,minmax(0,1fr));gap:6px}
+  .grid{grid-template-columns:200px repeat(5,minmax(0,1fr));gap:6px}
 }
 `;
 
@@ -1988,10 +2002,10 @@ const STANDING = `<section class="standing">
 pinned by the model itself, laid out so a defect is visible by scanning rather than by hunting. Every cell
 is labelled with the exact URL hash it was taken at and links into the simulator at that state, so any frame
 here can be reopened and argued with.</p>
-<p><b>What this is not.</b> Not a validation. The model is <b>unvalidated against measured surf</b> — a first
-validation pass, model residuals against an independent record of a specific day, is the largest open gap in
-the project. These sheets check the model against <i>itself</i>: that it is deterministic, that its phases
-differ, that something breaks where something should. They cannot tell you whether it matches Pleasure Point.
+<p><b>What this is not.</b> Not a validation. The frames here are unvalidated against measured surf: these
+sheets check the model <i>against itself</i>, that it is deterministic, that its phases differ, that something
+breaks where something should. They cannot tell you whether it matches Pleasure Point; the comparisons with the
+real point are listed in the essay.
 Not a surf report, not a forecast, and not usable for any decision about entering the water.</p>
 <p><b>What a still cannot show.</b> No frame here supports a claim with a verb of motion in it. What each cell
 states is a <i>position at a known clock</i>, read out of the model; the frames are ordered by the model's own
@@ -2009,20 +2023,10 @@ Seasonality: CDIP MOP v1.1 SC116 hindcast (Scripps).</span></p>
 
 // The two ways this sheet legitimately says n/a. Both are results — a number
 // would be the dishonest option — so they are explained where they appear.
-const NA_NOTE = `<p><b>Where this sheet says <span class="na">n/a</span>, and why.</b> Two measures go blank at
-any site with no baked break line. <b>foam<sub>pix</sub></b> needs a baked line to project a corridor onto; with
-no measured bed there is no baked line, so there is nothing to sample and the cell reads <code>n/a</code> instead
-of sampling an arbitrary band of pixels. <b>ceilM</b>, the depth-limited crest ceiling in the JSON, is
-<code>null</code> for the same root cause one step further on: such a site runs <code>u_depthMix = 0</code>, the
-seabed sampler is a 1×1 stand-in, and the depth the shader reads back is the storage format's quantization floor
-rather than a seabed — so γh never binds and the "ceiling" would be <code>1.878·H₀</code> wearing a depth limit's
-name. <b>A site with no measured bed has no ceiling to be over.</b> <b>Privates</b> was that site until
-2026-09-02, when its bed was mapped on a truncated contour window (1.87 m RMS); an earlier sheet did print the
-degenerate number there and produced a headline defect ("2.2× over its ceiling") that was entirely an artifact of
-dividing by it. On a build from the mapped bed every Privates cell carries real reads — its ceiling at the card is
-1.41–1.58 m of water under the line and its set-peak pocket fill is 1.17, at the top of the mapped family — and
-<code>n/a</code> should appear nowhere on these pages; if it does, a preset has failed closed and this note
-explains the blank.</p>`;
+const NA_NOTE = `<p><b>Where this sheet says <span class="na">n/a</span>.</b> <b>foam<sub>pix</sub></b> is read
+over a corridor either side of the break line, projected into the frame. Where no part of that corridor lands in
+the frame there are no pixels to read, and the cell says <code>n/a</code>. <b>foam<sub>model</sub></b> in the same
+cell does not depend on the camera and is the number to read there.</p>`;
 
 // What the tracked wave is doing in this cell, derived from the model reads
 // rather than asserted. Each phrase is a STATE at a known clock, never a verb
@@ -2045,7 +2049,7 @@ function trackedLabel(cell, row) {
   const ring = (cell.bpX === null || cell.bpX === undefined)
     ? '<span title="No part of this wave is at the break line yet, so there is no breaking point to ring. An empty column 1 is what &quot;still unbroken&quot; looks like.">no ring — not at the line yet</span>'
     : `<span title="The ring: the point on the tracked crest with the largest pocket, which is this wave's own breaking point. Down the point is +x.">ring at x = ${cell.bpX >= 0 ? '+' : ''}${cell.bpX.toFixed(0)} m</span>`;
-  return `<span class="badge track ${cls}" title="Read from the model's foam AT THE TRACKED CREST, not at a fixed point in the water — the bore left by previous waves never goes quiet there, which is how the first version of this sheet reported 0.87 in a column whose wave had not broken.">${esc(state)}<span class="fm"> · foam on the crest ${f.toFixed(2)}</span></span>`
+  return `<span class="badge track ${cls}" title="Read from the model's foam AT THE TRACKED CREST, not at a fixed point in the water, where the bore left by previous waves never goes quiet.">${esc(state)}<span class="fm"> · foam on the crest ${f.toFixed(2)}</span></span>`
     + `<span>${esc(where.replace(/^ · /, ''))}</span>`
     + `<span>${ring}</span>`;
 }
@@ -2079,7 +2083,7 @@ function cellHTML(base, cell, row) {
   <div class="nums">
     <span>foam<sub>model</sub> <b>${cell.modelFoamMax.toFixed(2)}</b> (${(cell.modelFoamFrac * 100).toFixed(0)}% of stage)</span>
     <span>foam<sub>pix</sub> ${cell.pixFracLo === null
-      ? '<b class="na" title="No baked break line at this site (no measured bed), so there is no corridor to project a pixel read onto. n/a is the result, not a gap — see the footer.">n/a</b>'
+      ? '<b class="na" title="No part of the break-line corridor projects into this frame, so there are no pixels to read. The model-side foam beside it does not depend on the camera.">n/a</b>'
       : `<b>${(cell.pixFracLo * 100).toFixed(1)}%</b>`}</span>
   </div>
   <a class="hash" href="${esc(url)}" title="${esc('#' + cell.hash)}">#${esc(cell.hash)}</a>
@@ -2124,7 +2128,7 @@ function rowHTML(base, row) {
     : `<dt>ring off line</dt><dd title="Worst distance, over this row's ringed columns, between the ring and the break line. A breaking point belongs on the line, so this is the ring's own error bar.">≤ ${row.markerOffMaxM.toFixed(2)} m</dd>`}
     <dt>cam drift</dt><dd>${row.camDriftM === undefined ? '—' : row.camDriftM.toFixed(2) + ' m'}</dd>
   </dl>
-  ${row.accept ? `<div class="foamrow" title="The model's whitewater AT THE TRACKED CREST, at the takeoff station the window was measured at, for each of the five clocks. This is the row's acceptance: it must start pre-break and end broken.">foam on the crest
+  ${row.accept && row.accept.foam.some((v) => v !== null) ? `<div class="foamrow" title="The model's whitewater AT THE TRACKED CREST, at the takeoff station the window was measured at, for each of the five clocks. This is the row's acceptance: it must start pre-break and end broken.">foam on the crest
     <b>${row.accept.foam.map((v) => (v === null ? '—' : v.toFixed(2))).join(' → ')}</b>
     ${row.accept.pass ? '' : '<span style="color:var(--bad)">✗</span>'}</div>` : ''}
   ${row.clocks && row.clocks.breaks === false
@@ -2229,11 +2233,9 @@ ${flats.length ? `<div class="alert"><b>${flats.length} cell${flats.length === 1
     break, gets the fuller wording.</dd>`}
   <dt>the acceptance</dt><dd><b>foam on the crest</b> in each row header is the model's whitewater at the tracked
     crest at each of the five clocks. It is this sheet's own pass/fail: a row must start <i>pre-break</i> and end
-    <i>broken</i>. It is read on the crest and not at a fixed point in the water on purpose — at a point break the
-    line is more or less permanently breaking somewhere, so a fixed station never goes quiet between waves, and an
-    earlier version of this sheet reported foam 0.87 in a column whose own wave had not broken. Rows that cannot
-    pass are labelled on the page and kept out of the published set rather than given a header that promises a
-    break their frames do not contain.</dd>
+    <i>broken</i>. It is read on the crest and not at a fixed point in the water, because at a point break the
+    line is breaking somewhere almost all the time and a fixed station never goes quiet between waves. Rows that
+    cannot pass are labelled on the page and kept out of the published set.</dd>
   <dt>framing</dt><dd>Cells are <b>cropped</b> to a window containing the tracked wave across all five columns of
     that row, computed from the marker's own projected extent and identical in every column, so the wave moves
     through a fixed frame instead of being re-centred out of its own motion. The <b>camera is never moved</b> — the
@@ -2247,31 +2249,22 @@ ${flats.length ? `<div class="alert"><b>${flats.length} cell${flats.length === 1
     is aimed, read straight off the GPU through <code>__pointbreak.curlProbe</code> (which runs the shipped
     shader chunk, not a re-derivation). One of 11 transects along the stage; the stage-wide max is in the JSON as
     <code>crestMaxM</code>, and it barely moves across a wave period because some wave is always cresting
-    somewhere on 200 m of line. These are <b>displayed</b> metres — the renderer applies a viewing gain of
-    <code>VIS = 3.2</code> (<code>shared/model-glsl.js</code>), so they are not physical wave heights.<br>
+    somewhere on 200 m of line. Heights are drawn at physical scale, so these are metres of the model's own
+    water surface.<br>
     <b>crest<sub>±T/2</sub></b> (set sheet only) — the same read swept across <b>one full wave period centred on
     the column clock</b> (12 sub-clocks) and maxed: the tallest wave to cross that station around this moment.
     This is the set sheet's headline number, and <b>inst</b> beside it is the single instant the frame shows.
-    A set beat is 31–42 s per column against a 12–15 s wave, so the two are unrelated phases and an instant
-    aliases the carrier into a number that claims to be about sets — measured at The Hook, the instant reads
-    3.13 m in the peak column where the envelope reads 5.27 m and the biggest wave (5.30 m) crossed 3.9 s
-    earlier. When they disagree, the wave is simply between crests at that station in that frame.<br>
+    A set beat is 31–42 s per column against a 12–15 s wave, so the column clock lands on an arbitrary phase of
+    the passing wave. When the two numbers disagree, the wave is between crests at that station in that frame.<br>
     <b>foam<sub>model</sub></b> — the shader's own foam field at those same transects: peak value, and the share of
     the 11 stations carrying foam ≥ 0.15. Camera-independent, so the framing cannot move it.<br>
     <b>foam<sub>pix</sub></b> — the camera's answer: share of samples at luma ≥ ${FOAM_LO} over the whitewater
     <i>attachment corridor</i>, ${CORRIDOR_N} points per line station spanning ${CORRIDOR_M[0]} m to
     +${CORRIDOR_M[1]} m across the break line in <i>world</i> metres (sections shift included), each the max of its
-    3×3 neighbourhood. Reads <code>n/a</code> where there is no baked line to project (no shipped preset since
-    Privates was mapped on 2026-09-02).
+    3×3 neighbourhood. Reads <code>n/a</code> where no part of the corridor lands in the frame.
     It is corridor-local: whitewater that has already advected shoreward is outside it by design.<br>
-    <b>ceilM</b> (JSON only) — the depth-limited crest ceiling <code>0.8·VIS·min(H₀K<sub>s</sub>, γh)</code> at those
-    transects. <code>null</code> at a site with no measured bed, and that is a result, not a gap: such a site runs
-    <code>u_depthMix = 0</code>, the seabed sampler is a 1×1 stand-in, and the depth the shader reads back is the
-    storage format's own quantization floor (a flat 30.91 m stage-wide) rather than a seabed. <code>γh</code> then
-    never binds and the "ceiling" is <code>1.878·H₀</code> wearing a depth limit's name, while the crest above it
-    came from the depth-free synthetic branch. <b>A site with no measured bed has no ceiling to be over.</b> Privates
-    was that site until 2026-09-02 (its January set-peak crest, 5.32 m, was in family with the six mapped sites'
-    4.99–5.32 m on the same day); on the mapped bed its ceiling is a depth and prints like the others'.</dd>
+    <b>ceilM</b> (JSON only) — the depth-limited crest ceiling <code>0.8·min(H₀K<sub>s</sub>, γh)</code> at those
+    transects, in metres.</dd>
   <dt>links</dt><dd>Every hash is a live link into <code>${esc(base)}web-three/</code> at that exact state, so clicking a
     suspicious frame drops you into the simulator at it. ${prov.mode === 'published'
       ? 'Those links are <b>relative to this page</b> and resolve against the simulator published beside the essay, so they work wherever this bundle is served from.'
@@ -2282,7 +2275,7 @@ ${flats.length ? `<div class="alert"><b>${flats.length} cell${flats.length === 1
     full-resolution capture before any crop, marker or downscale, and the hash link reopens the state at full fidelity in the
     simulator, which is better evidence than any still.`
       : `Clicking the <b>image</b> opens the uncropped ${VIEW.width}×${VIEW.height} frame instead.`}
-    Captures were taken on their own separate port so they never touched your dev server.</dd>
+    </dd>
 </dl></div>
 ${groups}
 <div class="foot">
@@ -2315,41 +2308,29 @@ these frames still cannot tell you which way the peel runs.</p>
 // page, with the reason — and the local matrix it was cut from is named.
 const PUB_NOTES = {
   'break-progression': `
-<p><b>This is the published view: 2 of 6 rows.</b> The full local sheet runs six wave sizes — four condition
+<p><b>This is the published view: 2 of 6 rows.</b> The full local sheet runs six wave sizes: four condition
 bundles (<code>day=small</code>, <code>modelcard</code>, <code>overhead</code>, <code>big</code>) and two
 <code>h0=</code>-only rows that hold period and tide fixed. Published here are the two <b>ends of the range that
-breaks at this site</b>: the model-card day (H₀ 1.50 m, T 14 s) against the big groundswell (H₀ 2.50 m, T 17 s).
-The <code>h0=</code> rows separate height from period, which is a QA question rather than a reader's, and
-<code>day=overhead</code> sits between the two kept rows.</p>
-<p><b>Why the small end is not the smallest day.</b> <code>day=small</code> is H₀ 0.70 m, and Second Peak's
-<i>measured peel floor</i> is ${floorTxt('secondpeak')} — below it the baked break line abandons the oblique reef branch and the
-peel collapses (stage α 6.6° against a 41° target). Measured on the same instrument as every other row,
-whitewater at the tracked crest there peaks at <b>0.193</b>, against <b>0.858–0.890</b> for every row that
-breaks. It is not a small break; it is not a break. Publishing it under a header that says
-<i>breaking — whitewater at the crest</i> would be the exact failure this page exists to avoid, so it stays on
-the local sheet, labelled, with its own numbers on it.
+breaks at this site</b>: the model-card day (H₀ 1.50 m, T 14 s) and the big groundswell (H₀ 2.50 m, T 17 s).
+<code>day=overhead</code> sits between them, and the <code>h0=</code> rows separate height from period, which is
+a QA question rather than a reader's.</p>
+<p><b>Why the small end is not the smallest day.</b> At <code>day=small</code> (H₀ 0.70 m) whitewater at the
+tracked crest stays below the ${CREST_FOAM_BREAK.toFixed(2)} this sheet counts as broken, so that row does not
+pass the sheet's own acceptance. It stays on the local sheet, labelled as a row that does not break.
 <b>All five clocks are kept in every row</b>: this sheet is a progression, and a progression sampled at three
 points stops being one.</p>
-<p><b>Why only the drone camera.</b> The local sheet shows the same rows and the same derived clocks from the
-cliff stand as well, and that view is the better one in principle — throw, curtain and collapse are all edge-on
-from a low profile. In practice the break at Second Peak is several hundred metres off that stand, so the
-tracked crest lands within about 20 px of the horizon and the whitewater burst this page measures at 0.86 is a
-few pixels of grey. The crop is bounded at 2.4× before upsampling turns soft, so it cannot rescue the frame;
-reaching further needs capture at a higher device scale factor, which moves the pixel-corridor coordinates the
-foam measurement depends on. That is deliberate work rather than a side effect, so the cliff rows stay on the
-local sheet until it is done.</p>`,
+<p><b>Why only the drone camera.</b> From the cliff stand the break at Second Peak is several hundred metres
+off, so the tracked crest is a few pixels tall, too small to judge at this frame size. The cliff and close-up
+rows stay on the local sheet.</p>`,
 
   'sets-locations-seasons': `
 <p><b>This is the published view: 7 of 13 rows.</b> The full local sheet runs all seven site presets at
 <code>month=january</code> plus two presets across three months. Published here are three sites and two
-months. The sites are <b>Sewers</b> (ξ 1.15, the most plunging in the bank), <b>Second Peak</b> (ξ 0.65, the
-most spilling) and <b>Privates</b> (the down-point site, mapped on 2026-09-02 on a truncated contour window,
-whose reef fit does not converge — 7.6° against 31° — so its rows show the surveyed platform's own peel; until
-that date it was the one synthetic-stage site and the source of this page's
-<span class="na" title="Explained in full at the foot of this page.">n/a</span> readings) — the two ends of the
-breaker-character range plus the edge case. The four omitted sites sit between Sewers and Second Peak. The months are <b>January</b> and <b>August</b>, the two the CDIP record actually separates: H₀ p75
-1.245 m against 0.585 m, with zero hours at or above Hs 1.3 m across twenty-five Augusts. October is the
-shoulder month and is in the local sheet to catch a monotonicity break, which is QA rather than exposition.
+months. The sites are <b>Sewers</b> (ξ 1.15, the most plunging in the bank), <b>Privates</b> (ξ 0.35, the most
+spilling) and <b>Second Peak</b> (ξ 0.65), the site the break sheet uses. The four omitted sites sit between
+Sewers and Privates. The months are <b>January</b> and <b>August</b>, the two the CDIP record separates most:
+H₀ p75 ${getMonthlyOcean('january').H0.toFixed(3)} m against ${getMonthlyOcean('august').H0.toFixed(3)} m, with zero hours at or above Hs 1.3 m across twenty-five Augusts.
+October, the shoulder month, is in the local sheet.
 <b>All five clocks are kept in every row</b>: lull → building → peak → easing → lull is the demonstration.</p>`,
 };
 
@@ -2357,114 +2338,62 @@ shoulder month and is in the local sheet to catch a monotonicity break, which is
 // Silent truncation is the thing to avoid, so the omissions are on the page.
 const SHEET_NOTES = {
   'break-progression': `
-<p><b>What the five clocks are (2026-08-20).</b> They are that row's own <b>break event</b>, measured rather than
+<p><b>What the five clocks are.</b> They are that row's own <b>break event</b>, measured rather than
 chosen: from the last clock at which the model's whitewater <i>at the tracked crest</i> is still at or below
-0.02, to the first at which it reaches 0.60, at the <b>takeoff station</b> — the place where a crest first meets
-the break line, so where this wave's break starts and its peel begins. The window is found by seeding on the
-crest nearest the line at the set anchor and walking time <i>backwards</i> until that crest is unbroken and
-forwards until it is whitewater. Walking backwards is the whole point: the clock this sheet needs is
-<i>before it breaks</i>, and there is no forward-only way to find that from an anchor that already sits
-mid-break.</p>
-<p><b>Two things this sheet got wrong first, both recorded because the numbers hid them.</b>
-<i>(1) The span.</i> The columns used to run one full wave period at T/5. A crest advances exactly one crest
-spacing per period, so column 5 sat 0.80 of a spacing on — 0.20 from where the <i>next wave upstream</i> had been
-in column 1, and the sheet very nearly aliased back onto itself. That ratio is not site-specific: advance ÷
-spacing = Δt ÷ T cancels the local wavelength, so it was 0.80 on every row, at every camera, at every H₀. It is
-visible in the sheet's own reads — laid out over a full T the tracked breakpoint goes
-<code>36 / 56 / 88 / 4 / 36</code> at <code>day=small</code>, back on column 1's station to the metre.
-<i>(2) The anchor, which survived the first fix.</i> The row was anchored on the argmax of crest <b>height</b> at
-the break line. A wave is tallest <i>at</i> the line, and at the line it is already breaking — so the anchor sat
-at or after break onset by construction, and the frames showed it: an established whitewater band up-line of the
-mark in column 1, foam 0.87 in the first cell, and the tracked wave then <i>decaying</i> across the row
-(crest 2.98 → 2.71 m) rather than breaking. A correct measurement of the wrong instant.</p>
-<p><b>Why the foam is read at the crest and not at a station.</b> At a point break the line is more or less
-permanently breaking somewhere, so whitewater at a <i>fixed point in the water</i> never goes quiet between
-waves — it is the bore left by the wave before. That is how a column whose own wave had not broken could report
-foam 0.87. Every acceptance number on this sheet is read <b>on the tracked crest</b>, so it is this wave's state
-and nobody else's.</p>
+${CREST_FOAM_PRE}, to the first at which it reaches ${CREST_FOAM_BREAK.toFixed(2)}, at the <b>takeoff station</b>, the place where a crest first meets
+the break line. The window is found by seeding on the crest nearest the line at the set anchor and walking time
+backwards until that crest is unbroken and forwards until it is whitewater.</p>
+<p><b>Why the foam is read at the crest and not at a station.</b> At a point break the line is breaking
+somewhere almost all the time, so whitewater at a <i>fixed point in the water</i> never goes quiet between
+waves: it is the bore left by the wave before. Every acceptance number on this sheet is read <b>on the tracked
+crest</b>, so it is this wave's state.</p>
 <p><b>What is on this sheet.</b> Six wave sizes at <code>preset=secondpeak</code>. Four rows are the curated
 <i>condition bundles</i> from <code>web-three/js/conditions.js</code>: a bundle moves H₀, period, tide
 and Δf together, the way a real day does. Two rows are <code>h0=</code> only, which moves swell height
-against the site card's own T = 15 s, tide and Δf — so the pair isolates height from period and tide.
-Read the bundle rows for "what does this day look like" and the h0 rows for "what does size alone do".</p>
-<p><b>What was left out.</b> <code>day=pulse</code> and <code>day=stormy</code> (the bank has six days; the
-four sampled span the surf-worthy range and <code>stormy</code> is marked <code>good: false</code>).
-One site only — cross-site comparison is the other sheet's job. Second Peak is ξ 0.65, so it spills more
-than it plunges; Sewers (ξ 1.15) is the site to open if you are judging throw specifically. Tide is not
-swept independently: it rides inside the bundles, which is why the bundle and h0 rows are not directly
-comparable and are labelled as such.</p>
-<p><b>The foam number can be occluded.</b> It samples the <i>projected</i> attachment corridor whether or not
-terrain sits in front of it, so a low camera behind a bluff reads low foam for a wave that is breaking fine.
-The model-side <code>pocket</code>/<code>brk</code> readings in the JSON are the check; a cell is only
-flagged FLAT when both the pixels and the model say nothing broke.</p>
-<p><b>The marker can be wrong, and it will say so.</b> The line is the tracked crest and the ring is the point on
-it with the largest <code>pocket</code> — this wave's own breaking point. Both are model reads, not annotations,
-so each carries a number. <b>ring off line</b> in the row header is the worst distance, over the columns where
-this wave is actually at the line, between the ring and the break line it belongs on. And where no part of the
-wave has reached the line yet there is <b>no ring at all</b>, rather than a ring on the previous wave: an empty
-column 1 is what <i>still unbroken</i> looks like, and it is the single clearest tell that the anchor is now in
-the right place.</p>
+against the site card's own period, tide and Δf, so the pair isolates height.</p>
+<p><b>What was left out.</b> <code>day=pulse</code> and <code>day=stormy</code>.
+One site only: cross-site comparison is the other sheet's job. Second Peak is ξ 0.65, so it spills more
+than it plunges; Sewers (ξ 1.15) is the site to open for judging throw. Tide is not swept independently: it
+rides inside the bundles, so the bundle and h0 rows are not directly comparable.</p>
+<p><b>The pixel foam number can be occluded.</b> It samples the <i>projected</i> corridor whether or not
+terrain sits in front of it, so a low camera behind a bluff reads low foam for a wave that is breaking.
+The model-side readings are the check; a cell is only flagged FLAT when both the pixels and the model say
+nothing broke.</p>
+<p><b>The marker carries its own error.</b> The line is the tracked crest and the ring is the point on it with
+the largest <code>pocket</code>, this wave's own breaking point. Both are model reads, not annotations.
+<b>ring off line</b> in the row header is the worst distance, over the columns where this wave is at the line,
+between the ring and the break line it belongs on. Where no part of the wave has reached the line yet there is
+<b>no ring</b>.</p>
 <p><b>A row that does not break says so.</b> Acceptance is measured per row and printed on it: whitewater at the
-tracked crest must start pre-break and end broken. Two rows cannot pass, and both are H₀ 0.70 m at a site whose
-measured peel floor is ${floorTxt('secondpeak')} — <code>day=small</code> peaks at 0.193 and <code>h0=0.7</code> at 0.341, against
-0.858–0.890 for every row that breaks. Their headers say <i>crest intact → crest gone</i> instead of promising a
-break, their five clocks span the crest indicator's own collapse, and they are kept out of the published set.
-The gap between 0.35 and 0.85 is empty across the whole bank, which is why the 0.60 line sits in it.</p>
-<p><b>Stills in a known order.</b> Each cell states a <i>position</i> at a <i>known clock</i>; nothing on this page
-claims a direction of travel from the pictures. The row header's <b>peel</b> is the difference between two model
-reads at two model-derived clocks, not a motion measured off the frames — which is the distinction
-MEASUREMENT_LESSONS 1 is about. The frames are ordered by the model's own clock, so the ordering is established
-rather than inferred, and that is the only reason a reader may read the five states as a sequence.</p>`,
+tracked crest must start pre-break and end broken. A row that cannot pass says <i>crest intact → crest gone</i>
+in its header instead of promising a break, and is kept out of the published set.</p>`,
   'sets-locations-seasons': `
-<p><b>What <code>month=</code> actually does.</b> It sets H₀ to that month's <b>p75</b> significant wave
-height at CDIP SC116 (MOP v1.1, whole years 2000–2024, 218,975 hours used), de-shoaled from the 15 m
-contour to the deep-water H₀ the shader re-shoals from. <b>Size only.</b> Period is seasonless in this
-data — the interpolated spectral peak is 14.4–15.2 s in every month — so a month restores the site
-card's own T, chop and Δf and changes nothing but height. Tide is not a CDIP product and is left alone.
+<p><b>What <code>month=</code> does.</b> It sets H₀ to that month's <b>p75</b> significant wave
+height at CDIP SC116 (MOP v1.1, whole years 2000–2024), de-shoaled from the 15 m
+contour to the deep-water H₀ the shader re-shoals from. <b>Size only.</b> Period is nearly seasonless in this
+data (the spectral peak is 14.4–15.2 s in every month), so a month keeps the site
+card's own T, chop and Δf and changes nothing but height. Tide is left alone.
 <code>month=</code> and <code>day=</code> are mutually exclusive; an explicit <code>h0=</code> beats both.
-August is the flat one for a measured reason: across 2000–2024 there are <b>zero hours</b> at or above
-Hs 1.3 m in July or August. See <code>docs/research/PP_CDIP_CLIMATOLOGY.md</code>.</p>
-<p><b>The requested and drawn heights are not always the same.</b> Monthly p75 is routed through the shipped
-peel floor before rendering. In this sampled matrix Sewers raises January, October and August to the same
-${floorTxt('sewers')} drawn H₀; Second Peak keeps January at ${getMonthlyOcean('january').H0.toFixed(3)} m and raises
-October/August to ${floorTxt('secondpeak')}. Identical Sewers season rows are therefore a visible cost of the
-current model policy, not stale captures. Every row header prints <b>both</b> heights — <i>asked</i> (the
-climatology) and <i>drawn</i> (what the frames show) — with the verdict beside them: <b>floor applied</b>
-where the asked height reaches the reef but not a peel, or <b>reef inactive … n/a as a season</b> where it
-does not reach the reef at all. That second case is the summer at Sewers and Second Peak: the reef's own
-activation height (the depth of the wedge's shallowest cell — Sewers 1.24 m, Second Peak 1.00 m at tide 0)
-sits above the August p75, so the season there is a lull and the frames in that row are the floor's wave,
-not August's. The requested climatology also remains in the row label and permalink. See
-<code>docs/MODEL.md</code> §4.6, <code>docs/research/REEF_ACTIVATION_2026-09-01.md</code> and the
-<code>clamp</code> control.</p>
+See <code>docs/research/PP_CDIP_CLIMATOLOGY.md</code>.</p>
+<p><b>The requested and drawn heights are not always the same.</b> ${SEASON_FLOOR_TXT}
+Every row header that the floor touched prints <b>both</b> heights, <i>asked</i> (the climatology) and
+<i>drawn</i> (what the frames show), with the verdict beside them. Where the asked height does not reach the
+reef at all, the header says so: the frames in that row are the floor's wave, not that month's.
+See <code>docs/MODEL.md</code> §4.6.</p>
 <p><b>What is on this sheet.</b> The location axis is all seven presets at <code>month=january</code>
 (7 rows). The season axis is two presets × three months (6 rows): January the peak month, October the
-autumn shoulder, August the flat one. <code>privates</code> is the down-point site: mapped on 2026-09-02
-(truncated contour, 1.87 m RMS), but its synthetic reef fit does not converge (7.6° against 31°) and its wedge
-activates at 0.72 m, above the 0.70 m card, so the card-state line is the surveyed platform's own peel and the
-app's readout says <i>reef synthetic</i>.
-Camera is <code>cam=drone</code> throughout: a set is a property of the whole lineup, and the overhead
-view is the one that shows the envelope arriving down the point.</p>
-<p><b>What was left out.</b> 7 presets × 12 months × 5 clocks would be 420 frames. The sampled
-7 + 6 = 13 rows cover the location axis completely at one month and the season axis at its two extremes
-plus a shoulder, on the two sites with the most contrast in ξ (Sewers 1.15, Second Peak 0.65).
-Not sampled: the other five presets across months; the nine unsampled months; any tide or Δf variation
-(a month touches neither).</p>
-<p><b>Why the crest number is swept, not sampled (2026-08-19).</b> A set sheet is about the <i>envelope</i>, and this
-sheet's columns are one quarter of a set beat apart — 31–42 s — against a carrier wave of 12–15 s. Those two
-periods have no relation, so a single-instant crest at one station lands on an arbitrary point of the passing
-wave in every column. It looked exactly like a model defect: The Hook read
-<code>1.04 / 3.63 / <b>3.13</b> / 1.25 / 0.98</code> m across the beat, a set apparently peaking a column early
-and half over by the peak column. Sweeping that same station every 1 s across the beat found waves of
-2.11–5.30 m with the biggest arriving at t = 184 s, <b>3.9 s (0.027 beat) before</b> the peak column's own clock —
-the envelope was where it was designed to be and the instrument was reading between two waves. The headline
-<code>crest<sub>±T/2</sub></code> is now the max over one carrier period centred on the column clock; the instant
-is printed beside it because that is what the frame shows. Nothing in the model moved.
-See <code>docs/research/MEASUREMENT_LESSONS.md</code> 12.</p>
-<p><b>Why the lull is not flat.</b> <code>#env</code> floors the set envelope at 0.15 instead of exactly
-zero — <code>env = (1−m) + m·cos(…)</code>, m = 0.425, so the peak is unchanged at 1.0 by construction and
-only the trough rises. That floor is derived from the SC116 spectra two independent ways, not picked.
-Columns 1 and 5 are the lull; if they read as dead flat water, that is the regression this sheet is for.</p>`,
+autumn shoulder, August the flat one. Camera is <code>cam=drone</code> throughout: a set is a property of the
+whole lineup, and the overhead view shows the envelope arriving down the point.</p>
+<p><b>What was left out.</b> The other five presets across months, the nine unsampled months, and any tide or
+Δf variation (a month touches neither).</p>
+<p><b>Why the crest number is swept, not sampled.</b> This sheet's columns are one quarter of a set beat
+apart, 31–42 s, against a wave of 12–15 s. Those two periods have no relation, so a single-instant crest at one
+station lands on an arbitrary point of the passing wave in every column. The headline
+<code>crest<sub>±T/2</sub></code> is the max over one wave period centred on the column clock; the instant
+is printed beside it because that is what the frame shows.</p>
+<p><b>Why the lull is not flat.</b> The set envelope is floored at 0.15 instead of zero:
+<code>env = (1−m) + m·cos(…)</code>, m = 0.425, so the peak stays at 1.0 and only the trough rises.
+Columns 1 and 5 are the lull.</p>`,
 };
 
 function indexHTML(built) {
