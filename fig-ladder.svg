@@ -45,7 +45,7 @@ depth and exposure.</desc>
 
 
 <text class="fg-text title" font-family="Georgia, 'Times New Roman', serif" x="40" y="34.0">THE DOWN-POINT GRADIENT — one point, seven breaks</text>
-<text class="fg-text subtitle" x="40" y="56.0">Pleasure Point, u = down-point arclength from the apex (m). Same u-axis, three strips: what&#8217;s under you, how exposed you are, who you become.</text>
+<text class="fg-text subtitle" x="40" y="56.0">Pleasure Point, u = metres along the shore from the corner. One axis, three strips: reef depth, exposure, the seven breaks.</text>
 
 <line class="grid-line" x1="365.3" y1="78.0" x2="365.3" y2="862.0"/>
 <line class="grid-line" x1="436.1" y1="78.0" x2="436.1" y2="862.0"/>
@@ -102,7 +102,7 @@ depth and exposure.</desc>
 <text class="foam-text annot" x="283.0" y="374.0" text-anchor="middle">(-55&#176;→57&#176;)</text>
 <text class="fg-text annot" x="798.0" y="462.0" text-anchor="middle">past First Peak, tangent just wobbles (mean ≈ 47&#176;)</text>
 <text class="fg-text annot" x="798.0" y="484.0" text-anchor="middle">the down-point gradient here is SHELTERING, not angle</text>
-<text class="fg-text strip-label" x="40" y="490.0">THE LADDER</text>
+<text class="fg-text strip-label" x="40" y="490.0">THE BREAKS</text>
 <line x1="130.0" y1="678.0" x2="1160.0" y2="678.0" class="teal-line" stroke-width="3"/>
 
 <defs>

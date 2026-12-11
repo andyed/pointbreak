@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-6-gb363423",
-  "commit": "b363423e56bb444e444226305f8071f635a6345e",
-  "short": "b363423",
-  "subject": "feat(screensaver): touch — tap to leave, swipe to step the break, pinch to zoom",
-  "builtAt": "2026-12-10T16:06:37Z"
+  "version": "v0.1.0-8-g1fceb94",
+  "commit": "1fceb94cd6ec5719a289b47cd2c05f075d728b0e",
+  "short": "1fceb94",
+  "subject": "docs(essay): shorten the essay to current state and add tides and seasons",
+  "builtAt": "2026-12-11T14:19:14Z"
 }
