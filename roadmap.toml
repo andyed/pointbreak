@@ -697,6 +697,97 @@ done_when = [
   { id = "range", text = "The range across reef fits and surfer thresholds is reported, including where the sign of change is unresolved" },
 ]
 
+# ---- From the 2026-12-11 donor survey: the science and essay side ----
+
+[item.essay-number-gate]
+area = "science"
+title = "Every number the essay quotes is rebuilt from the data or pinned to a research note"
+kind = "feature"
+asked = "lets knock out 1. Essay number checker. El Niño's essays have scripts that test every number in the prose against data"
+docs = ["tests/essay-numbers.test.js"]
+done_when = [
+  { id = "data", text = "Numbers the simulation's own files hold (presets, reef fit, tide check, climatology, Sentinel-2 score) are computed in the test and must appear in the essay as written" },
+  { id = "notes", text = "Numbers taken from a research note fail the test when the note stops saying them" },
+  { id = "ungated", text = "A number in the prose with no entry fails npm test, so the staging gate refuses it" },
+]
+notes = "Donor: research/steamer-lane/check_essay_numbers.py and research/ocean/check_numbers.py. Here it is a node test so the existing staging gate runs it. Built on branch docs/essay-short."
+
+[item.fidelity-scorecard]
+area = "science"
+title = "One fidelity scorecard for the whole break, pinned to a commit"
+kind = "feature"
+asked = "lets knock out 2. Fidelity scorecard pinned to a commit, as in research/rincon/SCORECARD.md. It also serves the README item's evidence criterion."
+spec = "docs/SCORECARD.md"
+done_when = [
+  { id = "rows", text = "Each dimension states whether it is measured, modelled or authored, with a rating, what it rests on and what is missing" },
+  { id = "pinned", text = "The card names the commit it was reviewed at" },
+  { id = "linked", text = "The README and the essay link to it" },
+]
+notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail."
+
+[item.bp-sea-level-protocol]
+area = "science"
+title = "The water-level milestone uses the donor's sea-level sensitivity protocol"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: docs/plans/SEA_LEVEL_BREAK_SENSITIVITY.md sets +0.2, +0.5 and +1.0 m offsets applied to depth before tracing, with datum rules. A ready method for water-level-sensitivity."
+
+[item.bp-kelp-from-naip]
+area = "scene"
+title = "Kelp canopy is mapped from NAIP near-infrared, with the source named"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: research/steamer-lane/kelp_canopy.py and KELP.md. Would meet the flora criterion of bp-seabed-under. The same folder's essay_swell.py reads the Monterey tide station this repo uses."
+
+[item.bp-swell-archive]
+area = "science"
+title = "Dated swell events are archived in the repo for held-out validation days"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: research/ocean/fetch_ndbc.sh, spectra.py and fetch_gfs.py keep dated spectra in git because realtime files expire after 45 days. This repo has a live fetch and a climatology. Not checked: whether dated events are already stored here."
+
+[item.bp-phase-matched-ab]
+area = "platform"
+title = "One A/B harness matches frames by wave phase, in place of the separate capture scripts"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: tests/playtest/ab.mjs and render-baseline.mjs match frames by wave phase at a reference position. This repo has about fifteen scripts/capture_*_ab.mjs keyed on clock time. Pairs with bp-traced-sheets."
+
+[item.bp-ocean-cutaway]
+area = "science"
+title = "An interactive cutaway shows water motion and pressure over the measured bed"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: docs/science/cutaway/ocean-physics.mjs and docs/science/build_cutaway.mjs. This repo has only experiments/aquarium-cutaway-mock.html. The donor's storm globe is large and strains a one-break essay."
+
+[item.bp-seeded-variation]
+area = "water"
+title = "Waves vary one to the next from a seed, and sets have lulls, labelled as authored"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: src/breaker.js seeded per-wave variation and set scheduling. This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md)."
+
+[item.bp-water-field]
+area = "water"
+title = "One water sample carries height, normal, velocity, aeration and depth for every consumer"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: src/water-field.js. Here web-three/js/surface-query.js returns height and normal, beside a CPU replica in model-js.js. It would allow flow tracers and current layers; any current drawn here would be unmeasured."
+
+[item.bp-wind-sound]
+area = "scene"
+title = "The surf sound has a wind layer from the clock's wind, and an underwater rumble"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: src/audio.js offshore-wind layer and underwater rumble. This repo's sound.js has no wind term, though wind is now data."
+
+[item.bp-phone-benchmark]
+area = "platform"
+title = "Phone frame-rate checks follow the donor's benchmark protocol"
+kind = "feature"
+asked = "backlog the rest"
+notes = "Donor: docs/PHONE_BENCHMARKING.md. Serves the phone criterion of bp-thermal."
+
 # ---- Decided: what does not come across ----
 
 [item.ride-mechanics-stay]
