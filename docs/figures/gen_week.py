@@ -13,6 +13,9 @@ Captures come from scripts/capture_presets.mjs. Run that first:
 import json, re, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from figure_names import BY_PRESET
+
 ROOT = Path(__file__).resolve().parents[2]
 PARAMS = ROOT / 'shared/params.js'
 ASSETS = ROOT / 'docs/figures/assets'
@@ -24,13 +27,13 @@ BG, INK, FOAM, KELP, SAND, SLATE = '#0f1216', '#e6e4d2', '#eef2f3', '#1d2b28', '
 # invented: feather -> crumble -> plunge as xi rises, sparse -> heavy sectioning
 # as sigma rises.
 READS = {
-    'sewers':     ['hollow plunging lip, heavy', 'sectioning at the apex'],
-    'firstpeak':  ['steeper tapered wall,', 'crumble building toward a lip'],
-    'secondpeak': ['glassy shoulder, mellow', 'crumble at the pocket'],
-    'jacks':      ['soft crumble along the face,', 'light peel, rare section'],
-    'thehook':    ['curling lip at the pocket,', 'mixed crumble and section'],
+    'sewers':     ['hollow, throwing lip', 'that breaks in sections'],
+    'firstpeak':  ['steeper wall,', 'crumbling toward a lip'],
+    'secondpeak': ['smooth shoulder,', 'soft crumble'],
+    'jacks':      ['soft crumble', 'along the face'],
+    'thehook':    ['curling lip,', 'mixed crumble'],
     'sharks':     ['slow rolling shoulder,', 'wide mellow lines'],
-    'privates':   ['thin feathering crest,', 'barely spilling, sheltered'],
+    'privates':   ['thin feathering crest,', 'barely spilling'],
 }
 
 
@@ -61,6 +64,29 @@ def load_presets():
 def esc(s):
     return (s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
              .replace("'", '&#39;'))
+
+
+def spec_line(p):
+    """One break's settings in words a reader can parse without a key."""
+    return (f'peel {p["alpha"]:.0f}° · ξ {p["xi"]:g} · '
+            f'{p["H0"]:g} m at {p["T"]:g} s')
+
+
+def cards_html(presets):
+    """The figure as page text: one card per break, legible at any width."""
+    out = ['<ol class="brk-cards">']
+    for p in presets:
+        n, shown = BY_PRESET[p['key']]
+        read = ' '.join(READS.get(p['key'], [])).rstrip(',')
+        out.append(
+            f'<li><img src="assets/cliff_{p["key"]}.png" width="1280" height="720" loading="lazy" '
+            f'alt="Model render of {esc(shown)} from above">'
+            f'<div><strong><span class="brk-n">{n}</span> {esc(shown)}</strong>'
+            f'<span class="brk-spec"><span>peel {p["alpha"]:.0f}° · breaker ξ {p["xi"]:g}</span> '
+            f'<span>swell {p["H0"]:g} m at {p["T"]:g} s</span></span>'
+            f'<span class="brk-read">{esc(read)}</span></div></li>')
+    out.append('</ol>')
+    return '\n'.join(out) + '\n'
 
 
 def main():
@@ -97,13 +123,9 @@ def main():
 </style>''',
          f'<rect class="wk-bg" x="0" y="0" width="{W}" height="{H}"/>']
 
-    o.append(f'<text class="wk-title" x="{M}" y="{M + 18}">SEVEN SITES — one point, apex to down-point</text>')
-    # WIP badge, top right
-    bw = 236
-    o.append(f'<rect class="wk-badge" x="{W - M - bw}" y="{M + 2}" width="{bw}" height="22" rx="3"/>')
-    o.append(f'<text class="wk-badge-t" x="{W - M - bw + 11}" y="{M + 17}">WORK-IN-PROGRESS RENDER</text>')
+    o.append(f'<text class="wk-title" x="{M}" y="{M + 18}">SEVEN BREAKS — from the corner down the point</text>')
     o.append(f'<text class="wk-sub" x="{M}" y="{M + 44}">'
-             'Simulated frames from the pointbreak model — not photographs, and not validated against this break.</text>')
+             'Model renders from above, at mean sea level and physical wave height.</text>')
 
     top = M + 34 + 26
     for i, p in enumerate(presets):
@@ -131,10 +153,9 @@ def main():
                  f'font-family="-apple-system, sans-serif">{i + 1}</text>')
 
         ty = y + IMG_H + 26
-        o.append(f'<text class="wk-name" x="{x}" y="{ty}">{esc(p["label"])}</text>')
+        o.append(f'<text class="wk-name" x="{x}" y="{ty}">{esc(BY_PRESET[p["key"]][1])}</text>')
         o.append(f'<line class="wk-rule" x1="{x}" y1="{ty + 9}" x2="{x + CW}" y2="{ty + 9}"/>')
-        spec = (f'α{p["alpha"]:.0f}° · ξ{p["xi"]:g} · '
-                f'σ{p["sections"]:g} · T{p["T"]:g}s · H0 {p["H0"]:g}m')
+        spec = spec_line(p)
         o.append(f'<text class="wk-spec" x="{x}" y="{ty + 30}">{spec}</text>')
         for j, line in enumerate(READS.get(p['key'], ['', ''])):
             o.append(f'<text class="wk-read" x="{x}" y="{ty + 52 + j * 20}">{esc(line)}</text>')
@@ -142,10 +163,10 @@ def main():
     fy = H - 26
     o.append(f'<line class="wk-rule" x1="{M}" y1="{fy - 22}" x2="{W - M}" y2="{fy - 22}"/>')
     o.append(f'<text class="wk-foot" x="{M}" y="{fy}">'
-             'α peel angle · ξ Iribarren (barrel-ness) · σ section noise · '
-             'T period · H0 swell height. All authored. Depth profiles from the NOAA NCEI grid.</text>')
+             'Peel angle, breaker type ξ, swell height in deep water and period are set by hand for each break.</text>')
     o.append('</svg>')
     OUT.write_text('\n'.join(o))
+    (OUT.parent / 'fig-week-cards.html').write_text(cards_html(presets))
     print(f'wrote {OUT.name} ({W}x{H}) — {len(presets)} sites')
     for p in presets:
         print(f"  {p['label']:<16} α{p['alpha']:.0f} ξ{p['xi']:g}  geo={p['geoSpot']}")

@@ -25,8 +25,12 @@ Output: fig-ladder.svg next to this script.
 """
 import json
 import os
+import re
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from figure_names import BREAKS, DISPLAY, NUMBER
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 with open(os.path.join(REPO, "data", "osm", "pp_geometry.json")) as f:
@@ -93,25 +97,17 @@ LADDER_NAMES = [
     "Sewer Peak", "First Peak", "Second Peak", "38th", "The Hook",
     "Shark's Cove", "Private's",
 ]
-LADDER_DISPLAY = {
-    "Sewer Peak": "Sewers",
-    "First Peak": "First Peak",
-    "Second Peak": "Second Peak",
-    "38th": "38th",
-    "The Hook": "The Hook",
-    "Shark's Cove": "Sharks",
-    "Private's": "Private's",
-}
+LADDER_DISPLAY = DISPLAY
 # one-clause captions, paraphrased from PP_VISITORS_GUIDE_NOTES.md spot canon (section
 # "Spot canon, top -> down-point") -- short factual clauses, not verbatim guide prose.
 CAPTIONS = {
-    "Sewer Peak": "fastest, most competitive",
-    "First Peak": "steeper walls, shortboard",
-    "Second Peak": "~90 m peel, longboard",
-    "38th": "needs swell to activate",
-    "The Hook": "handles size, mixed bag",
-    "Shark's Cove": "space, mellow lines",
-    "Private's": "breaks on a lower tide",
+    "Sewer Peak": "most exposed",
+    "First Peak": "steeper walls",
+    "Second Peak": "long, gentle ride",
+    "38th": "needs swell",
+    "The Hook": "holds bigger swell",
+    "Shark's Cove": "sheltered, mellow",
+    "Private's": "needs a low tide",
 }
 
 # reef / exposure profiles: all spots in the OSM/bathy join whose u falls in-range,
@@ -123,7 +119,14 @@ PROFILE_ORDER = [
 ]
 CANON_SET = set(LADDER_NAMES)
 
-reef_pts = [(elev_spots[n]["u"], elev_spots[n]["elev_navd88_m"]) for n in PROFILE_ORDER]
+# The essay speaks in metres below mean sea level; the grid is NAVD88. The
+# offset is the simulator's own (data/model/pp_depth_patches.js).
+MSL_NAVD88 = float(re.search(r'"mslAboveNavd88M":\s*([\d.]+)',
+                             open(os.path.join(REPO, "data", "model", "pp_depth_patches.js")).read()).group(1))
+def below_msl(name):
+    """Reef elevation relative to mean sea level, negative below it."""
+    return elev_spots[name]["elev_navd88_m"] - MSL_NAVD88
+reef_pts = [(elev_spots[n]["u"], below_msl(n)) for n in PROFILE_ORDER]
 exp_pts = [(geom_spots[n]["u"], geom_spots[n]["coast_tangent_deg"]) for n in PROFILE_ORDER]
 ladder_pts = [(n, geom_spots[n]["u"]) for n in LADDER_NAMES]
 
@@ -136,7 +139,7 @@ TITLE_Y, SUBTITLE_Y = 34.0, 56.0
 
 R_LABEL_Y = 84.0
 R_TOP, R_BOT = 100.0, 216.0
-R_ELEV_TOP, R_ELEV_BOT = 0.2, -2.0
+R_ELEV_TOP, R_ELEV_BOT = -0.7, -2.9
 R_ANNOT_Y0 = R_BOT + 30.0   # inversion annotation, 2 lines
 
 def RY(elev):
@@ -177,18 +180,17 @@ for name, u in sorted(ladder_pts, key=lambda t: X(t[1])):
 
 N_TIERS = len(_tiers_rightmost)
 
-LADDER_LABEL_Y0 = E_ANNOT_Y0 + 48.0                 # top of the highest label tier
+LADDER_LABEL_Y0 = E_BOT + 62.0                 # top of the highest label tier
 SPINE_Y = LADDER_LABEL_Y0 + N_TIERS * TIER_GAP + 24.0
 LADDER_STRIP_LABEL_Y = LADDER_LABEL_Y0 - 20.0
 
 ARC_Y = SPINE_Y + 64.0
-STAGE_LABEL_Y = ARC_Y + 28.0
-AXIS_Y = STAGE_LABEL_Y + 40.0
+AXIS_Y = ARC_Y + 40.0
 APEX_TAG_Y = AXIS_Y + 40.0
 
-GRID_TOP = R_LABEL_Y - 6.0
-GRID_BOT = APEX_TAG_Y + 12.0
-CANVAS_H = GRID_BOT + 20.0
+GRID_TOP = R_TOP - 4.0      # below the strip title and its key
+GRID_BOT = E_BOT
+CANVAS_H = APEX_TAG_Y + 32.0
 CANVAS_W = 1200.0
 
 svg_parts = []
@@ -214,10 +216,9 @@ svg_parts.append("<!--\n" + "\n".join(contrast_comment_lines) + "\n-->")
 
 svg_parts.append(f'''
 <title>The down-point gradient at Pleasure Point</title>
-<desc>Three aligned strips along Pleasure Point's down-point coordinate u (meters from the
-apex): reef elevation (NAVD88), coastal exposure (coast tangent, degrees), and the seven-spot
-skill ladder from Private's to Sewers, with shared vertical gridlines tying spot position to
-depth and exposure.</desc>
+<desc>Three aligned strips by distance along the shore from the corner: reef depth below
+mean sea level, the direction the shore runs, and the seven breaks from Sewers to Privates,
+with shared vertical gridlines.</desc>
 <style>
   .bg {{ fill: var(--mg-bg, {BG}); }}
   .fg-text {{ fill: var(--mg-fg, {FG}); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }}
@@ -247,8 +248,8 @@ depth and exposure.</desc>
 # Title
 # ---------------------------------------------------------------------------
 svg_parts.append(f'''
-<text class="fg-text title" font-family="Georgia, 'Times New Roman', serif" x="40" y="{TITLE_Y:.1f}">THE DOWN-POINT GRADIENT — one point, seven breaks</text>
-<text class="fg-text subtitle" x="40" y="{SUBTITLE_Y:.1f}">Pleasure Point, u = metres along the shore from the corner. One axis, three strips: reef depth, exposure, the seven breaks.</text>
+<text class="title" style="fill:#e6e4d2;font-family:Georgia,'Times New Roman',serif" x="40" y="{TITLE_Y:.1f}">THE DOWN-POINT GRADIENT — one point, seven breaks</text>
+<text class="fg-text subtitle" x="40" y="{SUBTITLE_Y:.1f}">One axis, metres along the shore from the corner. Three strips: reef depth, shore direction, the seven breaks.</text>
 ''')
 
 # shared vertical gridlines spanning all three strips -- the alignment IS the argument
@@ -259,12 +260,12 @@ for name, u in ladder_pts:
 # ---------------------------------------------------------------------------
 # STRIP 1 — REEF
 # ---------------------------------------------------------------------------
-svg_parts.append(f'<text class="fg-text strip-label" x="40" y="{R_LABEL_Y:.1f}">REEF</text>')
+svg_parts.append(f'<text class="fg-text strip-label" x="40" y="{R_LABEL_Y:.1f}">REEF DEPTH BELOW MEAN SEA LEVEL</text>')
 
-for elev in (0.0, -1.0, -2.0):
+for elev in (-1.0, -2.0):
     y = RY(elev)
     svg_parts.append(f'<line x1="{PLOT_X0:.1f}" y1="{y:.1f}" x2="{PLOT_X1:.1f}" y2="{y:.1f}" class="slate-line" stroke-width="1" opacity="0.25"/>')
-    svg_parts.append(f'<text class="fg-text axis-label" x="{PLOT_X0-10:.1f}" y="{y+5:.1f}" text-anchor="end">{elev:.0f} m</text>')
+    svg_parts.append(f'<text class="fg-text axis-label" x="{PLOT_X0-10:.1f}" y="{y+5:.1f}" text-anchor="end">{-elev:.0f} m</text>')
 
 step_path = [f"M {X(reef_pts[0][0]):.1f} {RY(reef_pts[0][1]):.1f}"]
 for i in range(1, len(reef_pts)):
@@ -274,12 +275,12 @@ for i in range(1, len(reef_pts)):
     step_path.append(f"L {xm:.1f} {RY(e_prev):.1f} L {xm:.1f} {RY(e_cur):.1f}")
 line_d = " ".join(step_path)
 x_first, x_last = X(reef_pts[0][0]), X(reef_pts[-1][0])
-area_d = line_d + f" L {x_last:.1f} {RY(0.0):.1f} L {x_first:.1f} {RY(0.0):.1f} Z"
+area_d = line_d + f" L {x_last:.1f} {R_BOT:.1f} L {x_first:.1f} {R_BOT:.1f} Z"
 svg_parts.append(f'<path d="{area_d}" class="teal-fill" opacity="0.30" stroke="none"/>')
 svg_parts.append(f'<path d="{line_d}" fill="none" class="teal-line" stroke-width="2.5"/>')
 
 for name in PROFILE_ORDER:
-    u, e = elev_spots[name]["u"], elev_spots[name]["elev_navd88_m"]
+    u, e = elev_spots[name]["u"], below_msl(name)
     x, y = X(u), RY(e)
     if name in CANON_SET:
         svg_parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{FOAM}" stroke="{BG}" stroke-width="1"/>')
@@ -287,25 +288,25 @@ for name in PROFILE_ORDER:
         svg_parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{FOAM}" stroke="{BG}" stroke-width="1" opacity="0.55"/>')
 
 # inversion annotation: First Peak (deepest) -> Private's (shallowest)
-fp_u, fp_e = elev_spots["First Peak"]["u"], elev_spots["First Peak"]["elev_navd88_m"]
-pr_u, pr_e = elev_spots["Private's"]["u"], elev_spots["Private's"]["elev_navd88_m"]
+fp_u, fp_e = elev_spots["First Peak"]["u"], below_msl("First Peak")
+pr_u, pr_e = elev_spots["Private's"]["u"], below_msl("Private's")
 fx = X(fp_u)
 px_ = X(pr_u)
 bracket_y = R_BOT + 12.0
 svg_parts.append(f'<path d="M {fx:.1f} {R_BOT+4:.1f} L {fx:.1f} {bracket_y:.1f} L {px_:.1f} {bracket_y:.1f} L {px_:.1f} {R_BOT+4:.1f}" fill="none" class="sand-line" stroke-width="1.4"/>')
 mx = (fx + px_) / 2
-svg_parts.append(f'<text class="sand-text annot" x="{mx:.1f}" y="{R_ANNOT_Y0:.1f}" text-anchor="middle">the reef gets SHALLOWER down-point</text>')
-svg_parts.append(f'<text class="sand-text annot" x="{mx:.1f}" y="{R_ANNOT_Y0+22:.1f}" text-anchor="middle">First Peak {fp_e:.2f} m → Private&#8217;s {pr_e:.2f} m NAVD88</text>')
+svg_parts.append(f'<text class="sand-text annot" x="{mx:.1f}" y="{R_ANNOT_Y0:.1f}" text-anchor="middle">the reef gets shallower down the point</text>')
+svg_parts.append(f'<text class="sand-text annot" x="{mx:.1f}" y="{R_ANNOT_Y0+22:.1f}" text-anchor="middle">First Peak {-fp_e:.1f} m below mean sea level, Privates {-pr_e:.1f} m</text>')
 
 # ---------------------------------------------------------------------------
 # STRIP 2 — EXPOSURE
 # ---------------------------------------------------------------------------
-svg_parts.append(f'<text class="fg-text strip-label" x="40" y="{E_LABEL_Y:.1f}">EXPOSURE</text>')
+svg_parts.append(f'<text class="fg-text strip-label" x="40" y="{E_LABEL_Y:.1f}">SHORE DIRECTION, DEGREES NORTH OF EAST</text>')
 
 for deg in (70, 35, 0, -35, -70):
     y = EY(deg)
     svg_parts.append(f'<line x1="{PLOT_X0:.1f}" y1="{y:.1f}" x2="{PLOT_X1:.1f}" y2="{y:.1f}" class="slate-line" stroke-width="1" opacity="0.25"/>')
-    svg_parts.append(f'<text class="fg-text axis-label" x="{PLOT_X0-10:.1f}" y="{y+5:.1f}" text-anchor="end">{deg:+d}&#176;</text>')
+    svg_parts.append(f'<text class="fg-text axis-label" x="{PLOT_X0-10:.1f}" y="{y+5:.1f}" text-anchor="end">{("0" if deg == 0 else f"{deg:+d}")}&#176;</text>')
 
 fp_u2 = geom_spots["First Peak"]["u"]
 zx0, zx1 = X(U_MIN), X(fp_u2)
@@ -327,14 +328,14 @@ lw_deg = geom_spots["Little Wind-an-Sea"]["coast_tangent_deg"]
 fp_deg = geom_spots["First Peak"]["coast_tangent_deg"]
 swing = fp_deg - lw_deg
 zone_cx = (zx0 + zx1) / 2
-svg_parts.append(f'<text class="foam-text annot" x="{zone_cx:.1f}" y="{E_TOP+22:.1f}" text-anchor="middle" font-weight="700">APEX ROTATION</text>')
-svg_parts.append(f'<text class="foam-text annot" x="{zone_cx:.1f}" y="{E_TOP+42:.1f}" text-anchor="middle">{swing:.0f}&#176; swing</text>')
+svg_parts.append(f'<text class="foam-text annot" x="{zone_cx:.1f}" y="{E_TOP+22:.1f}" text-anchor="middle" font-weight="700">THE CORNER</text>')
+svg_parts.append(f'<text class="foam-text annot" x="{zone_cx:.1f}" y="{E_TOP+42:.1f}" text-anchor="middle">turns {swing:.0f}&#176;</text>')
 svg_parts.append(f'<text class="foam-text annot" x="{zone_cx:.1f}" y="{E_TOP+62:.1f}" text-anchor="middle">({lw_deg:.0f}&#176;→{fp_deg:.0f}&#176;)</text>')
 
-mean_dp = sum(d for u, d in exp_pts if u > fp_u2) / len([1 for u, d in exp_pts if u > fp_u2])
+dp = [d for u, d in exp_pts if u > fp_u2]
 sheltered_cx = (zx1 + PLOT_X1) / 2
-svg_parts.append(f'<text class="fg-text annot" x="{sheltered_cx:.1f}" y="{E_ANNOT_Y0:.1f}" text-anchor="middle">past First Peak, tangent just wobbles (mean ≈ {mean_dp:.0f}&#176;)</text>')
-svg_parts.append(f'<text class="fg-text annot" x="{sheltered_cx:.1f}" y="{E_ANNOT_Y0+22:.1f}" text-anchor="middle">the down-point gradient here is SHELTERING, not angle</text>')
+svg_parts.append(f'<text class="fg-text annot" x="{sheltered_cx:.1f}" y="{E_BOT-34:.1f}" text-anchor="middle">past First Peak the shore runs between {min(dp):.0f}&#176; and {max(dp):.0f}&#176;</text>')
+svg_parts.append(f'<text class="fg-text annot" x="{sheltered_cx:.1f}" y="{E_BOT-12:.1f}" text-anchor="middle">the lower breaks are softer because they are sheltered</text>')
 
 # ---------------------------------------------------------------------------
 # STRIP 3 — THE LADDER
@@ -357,34 +358,7 @@ svg_parts.append('''
 svg_parts.append(f'<path d="{arc_d}" fill="none" class="sand-line" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>')
 for x in arc_xs:
     svg_parts.append(f'<circle cx="{x:.1f}" cy="{ARC_Y:.1f}" r="3" fill="{SAND}"/>')
-svg_parts.append(f'<text class="sand-text annot" x="{(arc_xs[0]+arc_xs[-1])/2:.1f}" y="{ARC_Y-12:.1f}" text-anchor="middle">wave power and breaking intensity increase up-point toward the apex</text>')
-
-# stage labels along the arc
-STAGES = [
-    ("most sheltered", ["Private's", "Shark's Cove"]),
-    ("mixed exposure", ["The Hook"]),
-    ("low-gradient shelf", ["38th", "Second Peak"]),
-    ("steepening walls", ["First Peak"]),
-    ("apex, most exposed", ["Sewer Peak"]),
-]
-stage_centers = []
-for label, members in STAGES:
-    xs = [X(geom_spots[n]["u"]) for n in members]
-    cx = sum(xs) / len(xs)
-    stage_centers.append(cx)
-# nudge apart any adjacent stage labels whose estimated widths would collide
-min_pad = 12.0
-for i in range(1, len(stage_centers)):
-    w_prev = text_w(STAGES[i-1][0], 16, bold=True) / 2.0
-    w_cur = text_w(STAGES[i][0], 16, bold=True) / 2.0
-    needed = w_prev + w_cur + min_pad
-    gap = stage_centers[i-1] - stage_centers[i]  # arc runs right->left, decreasing x
-    if gap < needed:
-        shift = (needed - gap) / 2.0
-        stage_centers[i-1] += shift
-        stage_centers[i] -= shift
-for (label, _), cx in zip(STAGES, stage_centers):
-    svg_parts.append(f'<text class="fg-text stage-label" x="{cx:.1f}" y="{STAGE_LABEL_Y:.1f}" text-anchor="middle">{esc(label)}</text>')
+svg_parts.append(f'<text class="sand-text annot" x="{(arc_xs[0]+arc_xs[-1])/2:.1f}" y="{ARC_Y-12:.1f}" text-anchor="middle">waves get bigger and faster toward the corner</text>')
 
 # spot dots, names, captions -- tiers assigned above via greedy interval scheduling
 for name, u in ladder_pts:
@@ -393,7 +367,7 @@ for name, u in ladder_pts:
     svg_parts.append(f'<circle cx="{x:.1f}" cy="{SPINE_Y:.1f}" r="6.5" class="teal-fill" stroke="{FOAM}" stroke-width="2"/>')
     cap_y = SPINE_Y - (tier * TIER_GAP) - 18.0
     name_y = cap_y - 20.0
-    leader_top = name_y - 16.0
+    leader_top = cap_y + 7.0     # the leader stops under the caption, never through it
     svg_parts.append(f'<line x1="{x:.1f}" y1="{SPINE_Y-9:.1f}" x2="{x:.1f}" y2="{leader_top:.1f}" class="slate-line" stroke-width="1" opacity="0.6"/>')
     svg_parts.append(f'<text class="fg-text spot-name" x="{x:.1f}" y="{name_y:.1f}" text-anchor="middle">{esc(LADDER_DISPLAY[name])}</text>')
     svg_parts.append(f'<text class="foam-dim-text spot-caption" x="{x:.1f}" y="{cap_y:.1f}" text-anchor="middle">{esc(CAPTIONS[name])}</text>')
@@ -403,17 +377,16 @@ svg_parts.append(f'<line x1="{PLOT_X0:.1f}" y1="{AXIS_Y:.1f}" x2="{PLOT_X1:.1f}"
 for u in (0, 500, 1000, 1500, 2000):
     x = X(u)
     svg_parts.append(f'<line x1="{x:.1f}" y1="{AXIS_Y-4:.1f}" x2="{x:.1f}" y2="{AXIS_Y+4:.1f}" class="slate-line" stroke-width="1"/>')
-    svg_parts.append(f'<text class="fg-text u-axis" x="{x:.1f}" y="{AXIS_Y+22:.1f}" text-anchor="middle">u={u} m</text>')
-svg_parts.append(f'<text class="fg-text u-axis" x="{X(0):.1f}" y="{APEX_TAG_Y:.1f}" text-anchor="middle" font-style="italic" opacity="0.85">apex</text>')
+    svg_parts.append(f'<text class="fg-text u-axis" x="{x:.1f}" y="{AXIS_Y+22:.1f}" text-anchor="middle">{u} m</text>')
+svg_parts.append(f'<text class="fg-text u-axis" x="{X(0):.1f}" y="{APEX_TAG_Y:.1f}" text-anchor="middle" font-style="italic">the corner</text>')
 # minor-spot legend (muriel audit #9): the reef/exposure strips also plot
 # Little Wind-an-Sea and Suicide's -- real measured spots, just not on the
 # seven-name ladder canon -- as smaller r=3 dots with no distinguishing key
 # until now; the ladder strip's own dots are the full r=6.5/r=4.5 canon size.
-_legend_txt = "small = minor spot (unnamed here)"
+_legend_txt = "small dot = a minor spot"
 _legend_w = text_w(_legend_txt, 16, bold=False)
-_legend_dot_x = PLOT_X1 - _legend_w - 14
-svg_parts.append(f'<circle cx="{_legend_dot_x:.1f}" cy="{APEX_TAG_Y-4:.1f}" r="3" fill="{FOAM}" stroke="{BG}" stroke-width="1" opacity="0.55"/>')
-svg_parts.append(f'<text class="fg-text u-axis" x="{PLOT_X1:.1f}" y="{APEX_TAG_Y:.1f}" text-anchor="end">{esc(_legend_txt)}</text>')
+svg_parts.append(f'<circle cx="{PLOT_X1 - _legend_w - 14:.1f}" cy="{R_LABEL_Y-5:.1f}" r="3" fill="{FOAM}" stroke="{BG}" stroke-width="1"/>')
+svg_parts.append(f'<text class="fg-text u-axis" x="{PLOT_X1:.1f}" y="{R_LABEL_Y:.1f}" text-anchor="end">{esc(_legend_txt)}</text>')
 
 body = "\n".join(svg_parts)
 svg = f'<svg viewBox="0 0 {CANVAS_W:.0f} {CANVAS_H:.0f}" xmlns="http://www.w3.org/2000/svg">\n{body}\n</svg>\n'
@@ -423,6 +396,26 @@ with open(out_path, "w") as f:
     f.write(svg)
 
 print("wrote", out_path, f"viewBox 0 0 {CANVAS_W:.0f} {CANVAS_H:.0f}", f"tiers={N_TIERS}")
+
+# ---------------------------------------------------------------------------
+# Phone form. Three strips of 16 px labels cannot be read in a 320 px column,
+# so the page shows the same measured values there as a table, numbered to
+# match the phone map (figure_names.NUMBER).
+# ---------------------------------------------------------------------------
+rows = []
+for geo, _key, shown in BREAKS:
+    rows.append(
+        f'<tr><th scope="row"><span class="brk-n">{NUMBER[geo]}</span> {esc(shown)}</th>'
+        f'<td>{geom_spots[geo]["u"]:.0f}</td>'
+        f'<td>{-below_msl(geo):.1f}</td>'
+        f'<td>{geom_spots[geo]["coast_tangent_deg"]:.0f}&deg;</td></tr>'.replace('>-', '>&minus;'))
+table = ('<table class="brk-table">\n'
+         '<thead><tr><th scope="col">Break</th><th scope="col">Along shore (m)</th>'
+         '<th scope="col">Reef depth (m)</th><th scope="col">Shore runs, north of east</th></tr></thead>\n'
+         '<tbody>\n' + "\n".join(rows) + '\n</tbody>\n</table>\n')
+with open(os.path.join(HERE, "fig-ladder-phone.html"), "w") as f:
+    f.write(table)
+print("wrote fig-ladder-phone.html")
 print()
 print("Computed contrast ratios:")
 for k, v in CONTRASTS.items():

@@ -25,9 +25,11 @@ space with the coastline, spots and avenues through the same transform.
 
 Deterministic; no randomness.
 """
-import json, math, os
+import json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from figure_names import DISPLAY, NUMBER
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 with open(os.path.join(ROOT, "data/osm/pp_geometry.json")) as f:
@@ -52,10 +54,13 @@ WX0, WX1 = -400.0, 2300.0
 WY0, WY1 = -800.0, 300.0   # Y0=sea-ward extreme, Y1=land-ward extreme
 
 # ---------------------------------------------------------------- SVG layout
-VB_W, VB_H = 1200, 820
+VB_W = 1200
 PAD_X = 30
 TITLE_H = 86
 BOTTOM_H = 64
+# Height follows the map: the window is wider than tall, so a fixed height
+# left empty bands above and below it.
+VB_H = round(TITLE_H + BOTTOM_H + (VB_W - 2 * PAD_X) / (WX1 - WX0) * (WY1 - WY0))
 
 avail_w = VB_W - 2 * PAD_X
 avail_h = VB_H - TITLE_H - BOTTOM_H
@@ -236,7 +241,7 @@ parts.append(f'<svg viewBox="0 0 {VB_W} {VB_H}" xmlns="http://www.w3.org/2000/sv
              f'font-family="{SANS}">')
 parts.append('<title>Pleasure Point, the point, measured — topo-bathy map</title>')
 parts.append('<desc>Planform map of Pleasure Point, Santa Cruz: measured coastline '
-             '(OSM), depth contours from NOAA NCEI bathymetry, and the seven canon '
+             '(OSM), depth contours from NOAA NCEI bathymetry, and the seven named '
              'surf spots with along-point arclength u.</desc>')
 
 parts.append(f"""
@@ -311,6 +316,8 @@ parts.append(f'<rect class="frame" x="{MAP_X0:.1f}" y="{MAP_Y0:.1f}" '
 for lv in LEVELS:
     if lv in contour_labels:
         x, y = contour_labels[lv]
+        x = min(max(x, MAP_X0 + 34), MAP_X1 - 34)
+        y = min(max(y, MAP_Y0 + 30), MAP_Y1 - 8)
         parts.append(halo_text(x, y - 6, f"{lv} m", size=16, weight=500,
                                 cls="lbl-dim", anchor="middle", dx=0, dy=0))
 
@@ -337,7 +344,7 @@ ax, ay = enu_to_svg(0, 0)
 _r = 6.5
 parts.append(f'<path class="apex" d="M {ax:.1f},{ay-_r:.1f} L {ax+_r:.1f},{ay:.1f} '
              f'L {ax:.1f},{ay+_r:.1f} L {ax-_r:.1f},{ay:.1f} Z"/>')
-parts.append(halo_text(ax - 10, ay + 20, "apex, u=0 m", size=16, weight=600,
+parts.append(halo_text(ax - 10, ay + 20, "the corner, u=0 m", size=16, weight=600,
                         cls="lbl", anchor="end"))
 
 # avenue access points (38th & 41st) — snapped onto the coastline at matching
@@ -350,6 +357,7 @@ parts.append(halo_text(ax - 10, ay + 20, "apex, u=0 m", size=16, weight=600,
 # end); the displayed text comes from the `short` dict there. Edit that one to
 # change what a reader sees.
 avenue_note = {}  # spot name -> access note text (values currently unused)
+access_u = {}    # avenue -> u of the coast point its tick is drawn at
 access_tick_svg = []  # deferred: painted AFTER spot labels so a halo box can
                        # never occlude a tick (muriel audit #1 -- The Hook's
                        # label halo previously painted over the 41st Ave mark)
@@ -372,6 +380,7 @@ for avname, (spot_name, note) in _AVE_TO_SPOT_NOTE.items():
         if d < best_d:
             best_d, best_i = d, i
     cxw, cyw = coast[best_i]
+    access_u[avname] = coast_u[best_i]
     vx, vy = enu_to_svg(cxw, cyw)
     access_tick_svg.append(f'<path class="access" d="M {vx-5:.1f},{vy-5:.1f} '
                  f'L {vx+5:.1f},{vy+5:.1f} M {vx-5:.1f},{vy+5:.1f} '
@@ -417,7 +426,7 @@ for sp, x, y, canon in spot_svg:
         parts.append(f'<circle class="spot-canon" cx="{x:.1f}" cy="{y:.1f}" r="{r}"/>')
         side = canon_side.get(sp["name"], -1)
         leader_gap = LEADER_GAP_OVERRIDE.get(sp["name"], 13)
-        lines = [(sp["name"], 17, 700, "lbl-foam"),
+        lines = [(DISPLAY[sp["name"]], 17, 700, "lbl-foam"),
                  (f"u={sp['u']:.0f} m", 16, 500, "lbl-dim")]
         # stack_labels() processes `lines` in order, placing each successive
         # item FARTHER from the spot. For side>0 that already reads name
@@ -438,22 +447,13 @@ for sp, x, y, canon in spot_svg:
     else:
         r = 3.2
         parts.append(f'<circle class="spot-extra" cx="{x:.1f}" cy="{y:.1f}" r="{r}"/>')
-        parts.append(halo_text(x + 7, y - 7, sp["name"], size=16, weight=400,
-                                cls="lbl-dim", anchor="start"))
+        if sp["name"] == "Little Wind-an-Sea":
+            parts.append(halo_text(x + 7, y - 7, sp["name"], size=16, weight=400,
+                                    cls="lbl-dim", anchor="start"))
 
 # access ticks painted last among map-layer elements -- always on top of every
 # spot-label halo box (muriel audit #1)
 parts.extend(access_tick_svg)
-
-# off-map note for spots beyond the window (e.g. Bombora) — real numbers, no map slot
-if offmap_notes:
-    note_bits = []
-    for sp in offmap_notes:
-        note_bits.append(f"{sp['name']} — u={sp['u']:.0f} m, "
-                          f"{sp['offshore_m']:.0f} m offshore (off map, east)")
-    note_txt = "  |  ".join(note_bits)
-    parts.append(halo_text(MAP_X1 - 6, MAP_Y1 - 10, note_txt, size=16, weight=500,
-                            cls="lbl-dim", anchor="end"))
 
 # ---------------------------------------------------------------- scale bar + north arrow
 bar_m = 500.0
@@ -499,16 +499,13 @@ parts.append(halo_text(PAD_X, 66, "Coastline & spots: OpenStreetMap (ODbL 1.0). 
 
 # cliff access caption, bottom-left (the two sand ticks on the coast in the
 # 38th/Hook stretch) — kept off the crowded spot-label stack, see avenue_note
-if avenue_note:
-    short = {"38th": "38th Ave, u≈981 m",
-             "The Hook": "The Hook County Park, 511 41st Ave, u≈1331 m"}
-    av_bits = [short[k] for k in avenue_note if k in short]
-    parts.append(halo_text(PAD_X, VB_H - 12, "✕ cliff access: " + "  ·  ".join(av_bits),
+if access_u:
+    parts.append(halo_text(PAD_X, VB_H - 12, "✕ cliff stairs: 38th Ave and 41st Ave",
                             size=16, weight=500, cls="lbl-dim", anchor="start"))
 
 # legend, bottom-right (right-aligned so it never runs off the viewBox edge)
 lg_x, lg_y = VB_W - PAD_X, VB_H - 12
-parts.append(halo_text(lg_x, lg_y, "● break   ○ minor   line=depth (m)   ◆ corner",
+parts.append(halo_text(lg_x, lg_y, "○ named break  ·  small dot = minor spot  ·  contours in metres  ·  ◆ the corner",
                         size=16, weight=500, cls="lbl-dim", anchor="end"))
 
 parts.append('</svg>')
@@ -518,6 +515,80 @@ out_path = os.path.join(HERE, "fig-topology.svg")
 with open(out_path, "w") as f:
     f.write(svg)
 print("wrote", out_path)
+
+# ---------------------------------------------------------------- phone map
+# At phone width the full figure's labels render at about 4 px. This second
+# drawing is the same coast and contours in a 600-unit frame with nothing but
+# numbered markers, sized so the numbers render at 16 px in a 320 px column.
+# The page lists the names beside the numbers (figure_names.NUMBER).
+P_W = 600
+P_WX0, P_WX1 = -250.0, 2150.0
+P_WY0, P_WY1 = -640.0, 300.0
+P_S = P_W / (P_WX1 - P_WX0)
+P_H = round((P_WY1 - P_WY0) * P_S)
+
+def phone_xy(x, y):
+    X, Y = to_point_frame(x, y)
+    return (X - P_WX0) * P_S, (P_WY1 - Y) * P_S
+
+pp = [f'<svg viewBox="0 0 {P_W} {P_H}" xmlns="http://www.w3.org/2000/svg" font-family="{SANS}" role="img">',
+      '<title>Pleasure Point: the coast and the seven breaks, numbered from the corner</title>',
+      '<style>'
+      ' .p-sea { fill: #142229; } .p-land { fill: #1d2b28; fill-opacity: 0.55; }'
+      ' .p-coast { fill: none; stroke: #e6e4d2; stroke-width: 2.4; stroke-linejoin: round; }'
+      ' .p-contour { fill: none; stroke: #4a8f85; stroke-width: 0.9; opacity: 0.8; }'
+      ' .p-lead { stroke: #e6e4d2; stroke-width: 1.4; }'
+      ' .p-dot { fill: #eef2f3; stroke: #4a8f85; stroke-width: 1.4; }'
+      # number on the page ground: foam #eef2f3 on bg #0f1216 = 16.66:1
+      ' .p-disc { fill: #0f1216; stroke: #c9a86a; stroke-width: 2; }'
+      ' .p-num { fill: #eef2f3; font-size: 34px; font-weight: 700; }'
+      ' .p-halo { fill: #0f1216; } .p-txt { fill: #e6e4d2; font-size: 34px; font-weight: 600; }'
+      ' .p-corner { fill: #c9a86a; stroke: #0f1216; stroke-width: 1.2; }'
+      '</style>',
+      f'<rect class="p-sea" width="{P_W}" height="{P_H}"/>']
+p_coast = [phone_xy(x, y) for (x, y), u in zip(coast, coast_u) if P_WX0 - 400 <= u <= P_WX1 + 400]
+pp.append('<path class="p-land" d="M ' + " L ".join(f"{x:.1f},{y:.1f}" for x, y in p_coast)
+          + f' L {P_W},0 L 0,0 Z"/>')
+for lv in LEVELS:
+    d = []
+    for (x1, y1), (x2, y2) in contour_segs[lv]:
+        a1, b1 = phone_xy(x1, y1); a2, b2 = phone_xy(x2, y2)
+        if -40 <= a1 <= P_W + 40 and -40 <= b1 <= P_H + 40:
+            d.append(f"M {a1:.1f},{b1:.1f} L {a2:.1f},{b2:.1f}")
+    pp.append(f'<path class="p-contour" d="{" ".join(d)}"/>')
+pp.append('<path class="p-coast" d="M ' + " L ".join(f"{x:.1f},{y:.1f}" for x, y in p_coast) + '"/>')
+cx0, cy0 = phone_xy(0, 0)
+pp.append(f'<path class="p-corner" d="M {cx0:.1f},{cy0-7:.1f} L {cx0+7:.1f},{cy0:.1f} '
+          f'L {cx0:.1f},{cy0+7:.1f} L {cx0-7:.1f},{cy0:.1f} Z"/>')
+# Markers alternate seaward and landward so neighbours 40 px apart never touch.
+R_DISC, OFF = 22, 56
+for sp, _x, _y, canon in spot_svg:
+    if not canon:
+        continue
+    n = NUMBER[sp["name"]]
+    x, y = phone_xy(sp["x"], sp["y"])
+    side = 1 if n % 2 else -1            # odd numbers out to sea, even on the land
+    my = min(max(y + side * OFF, R_DISC + 3), P_H - R_DISC - 3)
+    pp.append(f'<line class="p-lead" x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="{my:.1f}"/>')
+    pp.append(f'<circle class="p-dot" cx="{x:.1f}" cy="{y:.1f}" r="4.5"/>')
+    pp.append(f'<circle class="p-disc" cx="{x:.1f}" cy="{my:.1f}" r="{R_DISC}"/>')
+    pp.append(f'<text class="p-num" x="{x:.1f}" y="{my + 12:.1f}" text-anchor="middle">{n}</text>')
+# scale bar on the land at the top, clear of every marker
+bar = 500 * P_S
+bx, by = 300, 66
+pp.append(f'<rect class="p-halo" x="{bx - 6}" y="{by - 50}" width="{bar + 12:.1f}" height="60" rx="4"/>')
+pp.append(f'<path class="p-lead" d="M {bx},{by - 6} L {bx},{by} L {bx + bar:.1f},{by} L {bx + bar:.1f},{by - 6}" fill="none"/>')
+pp.append(f'<text class="p-txt" x="{bx + bar / 2:.1f}" y="{by - 14}" text-anchor="middle">500 m</text>')
+# north, top right
+ntx, nty = P_W - 64, 62
+pp.append(f'<line class="p-lead" x1="{ntx:.1f}" y1="{nty:.1f}" x2="{ntx + 26 * dnx:.1f}" y2="{nty + 26 * dny:.1f}" stroke-width="2.4"/>')
+pp.append(f'<rect class="p-halo" x="{ntx + 26 * dnx + 2:.1f}" y="{nty + 26 * dny - 34:.1f}" width="34" height="38" rx="4"/>')
+pp.append(f'<text class="p-txt" x="{ntx + 26 * dnx + 17:.1f}" y="{nty + 26 * dny - 8:.1f}" text-anchor="middle">N</text>')
+pp.append('</svg>')
+phone_path = os.path.join(HERE, "fig-topology-phone.svg")
+with open(phone_path, "w") as f:
+    f.write("\n".join(pp))
+print("wrote", phone_path, f"viewBox {P_W}x{P_H}")
 print("viewBox", VB_W, VB_H, "map rect", MAP_X0, MAP_Y0, map_w, map_h, "scale", SCALE)
 print("north dir (dx,dy)", round(dnx, 3), round(dny, 3))
 print("canon spots plotted:", [s[0]["name"] for s in spot_svg if s[3]])

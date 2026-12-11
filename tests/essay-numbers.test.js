@@ -38,9 +38,9 @@ const ENTITIES = {
 };
 function proseOf(html) {
   let m = html.slice(html.indexOf('<header class="essay-header">'), html.indexOf('<footer>'));
-  m = m.replace(/<!--[\s\S]*?-->/g, ' ');
   // Generated figures carry their own numbers from their own generators.
-  m = m.replace(/<div class="fig-frame[\s\S]*?(?=<figcaption)/g, ' ');
+  m = m.replace(/<!-- GEN:(\S+) BEGIN[\s\S]*?<!-- GEN:\1 END -->/g, ' ');
+  m = m.replace(/<!--[\s\S]*?-->/g, ' ');
   m = m.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ');
   m = m.replace(/<[^>]+>/g, ' ');
   m = m.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
