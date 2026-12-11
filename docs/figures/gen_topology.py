@@ -508,7 +508,7 @@ if avenue_note:
 
 # legend, bottom-right (right-aligned so it never runs off the viewBox edge)
 lg_x, lg_y = VB_W - PAD_X, VB_H - 12
-parts.append(halo_text(lg_x, lg_y, "● canon   ○ minor   line=depth (m)   ◆ apex",
+parts.append(halo_text(lg_x, lg_y, "● break   ○ minor   line=depth (m)   ◆ corner",
                         size=16, weight=500, cls="lbl-dim", anchor="end"))
 
 parts.append('</svg>')

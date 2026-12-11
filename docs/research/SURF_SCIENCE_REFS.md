@@ -216,7 +216,7 @@ its Table 2 and §Subtask 2.2:
 Collected late spring 2006 → late spring 2007.
 
 **Why WPT is the wrong method here.** Wave Peel Tracking (Thompson, Zelich, Watterson &
-Baldock 2021) and the CNN breakpoint+crest detector (Atkin, McIntosh & Bryan, ICCE 2022)
+Baldock 2021) and the CNN breakpoint+crest detector (Atkin, Davies-Campbell & McIntosh, ICCE 2022, published 2023)
 both consume a *frame sequence* — they track a breakpoint through time. The archived
 video products are 10-minute **averages**; the raw 5 Hz frames are not among the
 described products. A timex cannot yield a peel angle, because the peel is kinematic and
@@ -297,7 +297,7 @@ Two further calibration points, both modelled rather than instrument-measured:
   our bank assigns to Second Peak (58) is *above* the value the review literature
   uses to illustrate a fast wave. A much larger instrument-measured dataset exists — Manu
 Bay, Raglan, ~1.6 M breakpoint+crest pairs, 2017–2020, the first work to detect both
-directly from imagery (Atkin, McIntosh & Bryan, ICCE 2022) — but it defers all numbers
+directly from imagery (Atkin, Davies-Campbell & McIntosh, ICCE 2022, published 2023) — but it defers all numbers
 to Atkin (2021), Proc. 25th Australasian Coasts & Ports Conf., which is not obtainable
 online. That is the highest-value missing document for this project.
 

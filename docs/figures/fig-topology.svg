@@ -120,5 +120,5 @@
 <rect class="halo" x="26.0" y="14.0" width="590.3" height="34.0" rx="3"/><text class="title" x="30.0" y="40.0" font-size="26" font-weight="700" text-anchor="start" font-family="Georgia, 'Times New Roman', serif">PLEASURE POINT — the point, measured</text>
 <rect class="halo" x="26.0" y="50.0" width="1051.6" height="24.0" rx="3"/><text class="credit" x="30.0" y="66.0" font-size="16" font-weight="400" text-anchor="start">Coastline &amp; spots: OpenStreetMap (ODbL 1.0). Bathymetry: NOAA NCEI Monterey Bay 1/3″ coastal DEM, NAVD88.</text>
 <rect class="halo" x="26.0" y="792.0" width="823.4" height="24.0" rx="3"/><text class="lbl-dim" x="30.0" y="808.0" font-size="16" font-weight="500" text-anchor="start">✕ cliff access: 38th Ave, u≈981 m  ·  The Hook County Park, 511 41st Ave, u≈1331 m</text>
-<rect class="halo" x="737.4" y="792.0" width="436.6" height="24.0" rx="3"/><text class="lbl-dim" x="1170.0" y="808.0" font-size="16" font-weight="500" text-anchor="end">● canon   ○ minor   line=depth (m)   ◆ apex</text>
+<rect class="halo" x="717.6" y="792.0" width="456.4" height="24.0" rx="3"/><text class="lbl-dim" x="1170.0" y="808.0" font-size="16" font-weight="500" text-anchor="end">● break   ○ minor   line=depth (m)   ◆ corner</text>
 </svg>

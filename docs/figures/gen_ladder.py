@@ -248,7 +248,7 @@ depth and exposure.</desc>
 # ---------------------------------------------------------------------------
 svg_parts.append(f'''
 <text class="fg-text title" font-family="Georgia, 'Times New Roman', serif" x="40" y="{TITLE_Y:.1f}">THE DOWN-POINT GRADIENT — one point, seven breaks</text>
-<text class="fg-text subtitle" x="40" y="{SUBTITLE_Y:.1f}">Pleasure Point, u = down-point arclength from the apex (m). Same u-axis, three strips: what&#8217;s under you, how exposed you are, who you become.</text>
+<text class="fg-text subtitle" x="40" y="{SUBTITLE_Y:.1f}">Pleasure Point, u = metres along the shore from the corner. One axis, three strips: reef depth, exposure, the seven breaks.</text>
 ''')
 
 # shared vertical gridlines spanning all three strips -- the alignment IS the argument
@@ -339,7 +339,7 @@ svg_parts.append(f'<text class="fg-text annot" x="{sheltered_cx:.1f}" y="{E_ANNO
 # ---------------------------------------------------------------------------
 # STRIP 3 — THE LADDER
 # ---------------------------------------------------------------------------
-svg_parts.append(f'<text class="fg-text strip-label" x="40" y="{LADDER_STRIP_LABEL_Y:.1f}">THE LADDER</text>')
+svg_parts.append(f'<text class="fg-text strip-label" x="40" y="{LADDER_STRIP_LABEL_Y:.1f}">THE BREAKS</text>')
 svg_parts.append(f'<line x1="{PLOT_X0:.1f}" y1="{SPINE_Y:.1f}" x2="{PLOT_X1:.1f}" y2="{SPINE_Y:.1f}" class="teal-line" stroke-width="3"/>')
 
 # progression arc (sand, graphic-only) below the spine, right (Private's) -> left (Sewers)
