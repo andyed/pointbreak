@@ -74,7 +74,20 @@
       return;
     }
 
-    var adapter = lib.createPostHogAdapter(window.posthog);
+    // Not window.posthog itself: this runs at DOMContentLoaded, before array.js
+    // has loaded, and array.js replaces the snippet's stub with a new object. An
+    // adapter holding the stub queued every flush into an array nobody reads —
+    // started without flushes, from 2026-09-06 until this fix. The proxy looks
+    // posthog up per call, and sends the exit summary by beacon so it survives
+    // the page being torn down.
+    var adapter = lib.createPostHogAdapter({
+      capture: function (event, props) {
+        var ph = window.posthog;
+        if (!ph || typeof ph.capture !== 'function') return;
+        if (/_summary$/.test(event)) ph.capture(event, props, { transport: 'sendBeacon' });
+        else ph.capture(event, props);
+      }
+    });
     var rd = new lib.ReadingDoppler({ onFlush: adapter.onFlush });
     rd.observe(container);
     // One per pageview. At this page's volume that is a rounding error, and it

@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-9-g0bac8dd",
-  "commit": "0bac8dd38da9c2a4c6047fddfd4dca38d8b79be2",
-  "short": "0bac8dd",
-  "subject": "test(essay): gate every number in the essay, and add a fidelity scorecard",
-  "builtAt": "2026-12-11T14:25:20Z"
+  "version": "v0.1.0-13-g647924e",
+  "commit": "647924e89b81f20123dd66267cbc9e4a0b26e8ce",
+  "short": "647924e",
+  "subject": "fix(figures): legible on a phone, one name per break, no colliding labels",
+  "builtAt": "2026-12-11T15:10:16Z"
 }
