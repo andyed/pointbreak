@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-8-g1fceb94",
-  "commit": "1fceb94cd6ec5719a289b47cd2c05f075d728b0e",
-  "short": "1fceb94",
-  "subject": "docs(essay): shorten the essay to current state and add tides and seasons",
-  "builtAt": "2026-12-11T14:19:14Z"
+  "version": "v0.1.0-9-g0bac8dd",
+  "commit": "0bac8dd38da9c2a4c6047fddfd4dca38d8b79be2",
+  "short": "0bac8dd",
+  "subject": "test(essay): gate every number in the essay, and add a fidelity scorecard",
+  "builtAt": "2026-12-11T14:25:20Z"
 }
