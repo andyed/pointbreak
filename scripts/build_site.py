@@ -46,6 +46,12 @@ DEFAULT_OUT = ROOT.parent / 'mindbendingpixels-www' / 'pleasurepoint'
 ITEMS = [
     ('docs/figures/index.html',        'index.html'),
     ('docs/figures/og-card.png',       'og-card.png'),
+    # Per-app favicons. These and the essay's schema block were once added only
+    # in the deployed copy; they live here so a rebuild cannot drop them.
+    ('docs/figures/favicon.ico',       'favicon.ico'),
+    ('docs/figures/favicon.svg',       'favicon.svg'),
+    ('docs/figures/favicon-32.png',    'favicon-32.png'),
+    ('docs/figures/apple-touch-icon.png', 'apple-touch-icon.png'),
     ('docs/figures/fig-topology.svg',  'fig-topology.svg'),
     ('docs/figures/fig-ladder.svg',    'fig-ladder.svg'),
     ('docs/figures/fig-week.svg',      'fig-week.svg'),
