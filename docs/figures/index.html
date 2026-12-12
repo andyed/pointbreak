@@ -10,7 +10,7 @@
 <meta name="description" content="Seven surf breaks at Pleasure Point, Santa Cruz, modelled in the browser from the OpenStreetMap coastline and the NOAA NCEI seabed grid: how the seabed, the tide and the season set where the wave breaks.">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://mindbendingpixels.com/pleasurepoint/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Modelling the waves at Pleasure Point — a first pass","description":"Seven surf breaks at Pleasure Point, Santa Cruz, modelled in the browser from the OpenStreetMap coastline and the NOAA NCEI seabed grid: how the seabed, the tide and the season set where the wave breaks.","url":"https://mindbendingpixels.com/pleasurepoint/","image":"https://mindbendingpixels.com/pleasurepoint/og-card.png","datePublished":"2026-10-01","dateModified":"2026-12-11","author":{"@type":"Person","name":"Andy Edmonds","url":"https://mindbendingpixels.com/"},"publisher":{"@type":"Organization","name":"Mind Bending Pixels","url":"https://mindbendingpixels.com/","logo":{"@type":"ImageObject","url":"https://mindbendingpixels.com/android-chrome-512x512.png"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Modelling the waves at Pleasure Point — a first pass","description":"Seven surf breaks at Pleasure Point, Santa Cruz, modelled in the browser from the OpenStreetMap coastline and the NOAA NCEI seabed grid: how the seabed, the tide and the season set where the wave breaks.","url":"https://mindbendingpixels.com/pleasurepoint/","image":"https://mindbendingpixels.com/pleasurepoint/og-card.png","datePublished":"2026-10-01","dateModified":"2026-12-12","author":{"@type":"Person","name":"Andy Edmonds","url":"https://mindbendingpixels.com/"},"publisher":{"@type":"Organization","name":"Mind Bending Pixels","url":"https://mindbendingpixels.com/","logo":{"@type":"ImageObject","url":"https://mindbendingpixels.com/android-chrome-512x512.png"}}}</script>
 
 <!-- Social preview. og-card.png is generated, not drawn: gen_og.py redraws the
      coastline from the same committed OSM/NCEI files the figures and the
@@ -575,7 +575,7 @@
 <div class="page">
 
   <header class="essay-header">
-  <p class="kicker">Work in progress &middot; <time datetime="2026-12-11">Last updated 11 December 2026</time></p>
+  <p class="kicker">Work in progress &middot; <time datetime="2026-12-12">Last updated 12 December 2026</time></p>
   <h1>Modelling the waves at Pleasure Point</h1>
   <p class="deck">Seven surf breaks along 1.6&nbsp;km of Santa Cruz coast, running in a browser. Change the tide, the season or the seabed and watch where the waves break. The coastline and seabed come from public maps. The reef shapes are set by hand, and the essay says which is which.</p>
   <figure class="sim-figure hero-sim">
@@ -1202,6 +1202,30 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
       <p class="experiment-note" data-datum>The model will report its tide range and elevation datum when loaded.</p>
       <noscript><p>Enable JavaScript for the tide control, or open the full-size model above.</p></noscript>
     </div>
+
+    <h3 class="sub" id="sea-level-rise">What rising seas could change</h3>
+    <p class="prose">
+      First and Second Peak could still break but offer fewer hours to surf.
+      Save The Waves and its partners estimate that both peaks met local surfers&rsquo;
+      criteria for more than 65% of daylight hours in the historical record.
+      Replaying the same swell with one foot of sea-level rise drops both peaks
+      to 50&ndash;65% of daylight hours, assuming no new coastal adaptation.
+      <a href="https://www.savethewaves.org/wp-content/uploads/2025/09/Climate-Vulnerability-of-Californias-Natural-Surfing-Capital_2025_SaveTheWavesCoalition.pdf#page=21">Santa Cruz surfability study, East Side map</a>.
+    </p>
+    <p class="prose">
+      Deeper water can let the same wave travel farther in before it breaks.
+      In the county&rsquo;s East Cliff example, a one-metre breaking wave on a 2% slope
+      broke 19&nbsp;m closer to shore with 38&nbsp;cm of rise. The shape of each ledge
+      matters for how much open wave a surfer can ride.
+      <a href="https://documents.coastal.ca.gov/reports/2007/12/Th13a-s-12-2007-a2.pdf#page=75">East Cliff breaker calculation</a>.
+    </p>
+    <p class="prose">
+      How much rise might a surfer see in thirty years? Interpolating the state&rsquo;s
+      Intermediate scenario for Monterey gives about 19&nbsp;cm from 2026 to 2056.
+      The surfability study reports its results in whole feet, so the share of
+      daylight hours at that smaller rise is still an open question.
+      <a href="https://cawaterlibrary.net/wp-content/uploads/2025/02/California-Sea-Level-Rise-Guidance-2024-508.pdf#page=89">California sea-level guidance, Monterey table</a>.
+    </p>
   </section>
 
   <section class="essay-part">

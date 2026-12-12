@@ -769,3 +769,9 @@ to design". Narrowneck, Boscombe, Mount Maunganui, Opunake, Pratte's and Kovalam
 > direction to compensate for refraction of waves beyond surfable peel angles. As a
 > consequence, point-breaks often have better surfing conditions than coasts that are
 > oriented towards the dominant swell direction."
+
+## Sea-level rise at Pleasure Point
+
+- [Save The Waves and partners, 2025, East Side assessment, Figure 5.C](https://www.savethewaves.org/wp-content/uploads/2025/09/Climate-Vulnerability-of-Californias-Natural-Surfing-Capital_2025_SaveTheWavesCoalition.pdf#page=21). First and Second Peak each move from more than 65% of daylight hours in the historical record to 50–65% with one foot of sea-level rise under historical swell and no additional adaptation. These bins describe the share of daylight hours meeting the local criteria. They have no assigned year.
+- [Santa Cruz County, East Cliff Drive, Exhibit F, Attachment 2](https://documents.coastal.ca.gov/reports/2007/12/Th13a-s-12-2007-a2.pdf#page=75). The simplified example uses a 1 m breaking wave on a 2% slope. With 38 cm of rise the modeled breakpoint moves from 64 m to 45 m offshore, a 19 m shift toward shore.
+- [California Ocean Protection Council, 2024 guidance, Appendix 2, Table 8](https://cawaterlibrary.net/wp-content/uploads/2025/02/California-Sea-Level-Rise-Guidance-2024-508.pdf#page=89). The Monterey Intermediate scenario gives 0.2, 0.3, 0.7 and 1.0 ft relative to 2000 for 2020, 2030, 2050 and 2060 respectively. Linear interpolation gives 0.26 ft in 2026 and 0.88 ft in 2056. The 0.62 ft difference is about 19 cm from 2026 to 2056. This is a regional scenario increment derived from rounded decadal medians.
