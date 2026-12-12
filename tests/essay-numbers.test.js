@@ -108,6 +108,10 @@ const data = {
 // [phrase in the essay, note, sentence(s) the note must still carry]
 const R = 'docs/research';
 const notes = {
+  sea_level_baseline: ['more than 65% of daylight hours', `${R}/SURF_SCIENCE_REFS.md`, ['more than 65% of daylight hours in the historical record']],
+  sea_level_hours: ['50–65% of daylight hours', `${R}/SURF_SCIENCE_REFS.md`, ['50–65% with one foot of sea-level rise']],
+  sea_level_break: ['a one-metre breaking wave on a 2% slope broke 19 m closer to shore with 38 cm of rise', `${R}/SURF_SCIENCE_REFS.md`, ['1 m breaking wave on a 2% slope', 'With 38 cm of rise', 'a 19 m shift toward shore']],
+  sea_level_monterey: ['about 19 cm from 2026 to 2056', `${R}/SURF_SCIENCE_REFS.md`, ['0.26 ft in 2026 and 0.88 ft in 2056', '0.62 ft difference is about 19 cm from 2026 to 2056']],
   span_deck: ['along 1.6 km of Santa Cruz coast', `${R}/PP_MAP_GEOMETRY.md`, ['~1.6 km']],
   span_body: ['About 1.6 km of shore', `${R}/PP_MAP_GEOMETRY.md`, ['~1.6 km']],
   cliff: ['A cliff of 10–12 m', `${R}/assets/pleasure-point-2026-09-05/README.md`, ['10–12 m cliff']],
