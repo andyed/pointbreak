@@ -31,6 +31,14 @@ Run the predictor selected in milestone 1 across the overlapping hourly swell an
 
 Compare daylight-hour availability over common years with the Santa Cruz study covering 31 breaks. Its benchmark combines a 1996–2023 tide and swell record with local experts’ viable conditions. Pointbreak’s proposed contribution is to identify *which sections* account for a window opening or closing, *who* could ride them, and when losing hours costs an entire session. [Santa Cruz surf break vulnerability assessment, methodology and East Side results](https://www.savethewaves.org/wp-content/uploads/2025/09/Climate-Vulnerability-of-Californias-Natural-Surfing-Capital_2025_SaveTheWavesCoalition.pdf)
 
+### Revisit a day at Pleasure Point
+
+Joy remembers a good morning at Pleasure Point. She picks the date, chooses Second Peak and moves the clock to the hour she paddled out. She can see what the instruments reported, load those conditions on the reef, and try a different line in a playable version. Her memory of where she took off and which section stayed open gives us something specific to compare with the simulation.
+
+Keep every local date on the season calendar, including the small days. Preserve the time-stamped swell height, period and direction, tide and available wind readings within each day. A morning session and an afternoon session can have very different water over the same reef. Keep UTC timestamps underneath the local clock, source identifiers, units, quality flags and gaps. Label offshore buoy observations, the SC116 nearshore hindcast and modeled breaking faces separately. Any “surfable” filter can be derived later using the validated criteria above.
+
+Start with one completed season at Second Peak. Backfill the historical inputs, then append new observations as they become available. A repeatable wave sequence would let Joy try two takeoffs under the same reconstructed conditions. The actual sequence she surfed would require independent observations. Test the first replay with a local who can name a session before seeing the model. Pointbreak supplies the conditions and reef response. Player-controlled rides can use that same record in El Niño Surfer. [SC116 data and archive](docs/research/CDIP_LIVE_DATA.md)
+
 ## Milestone 3 · Estimate how surfable days change with water level
 
 Replay the same historical hours on the same bed, first at the baseline water level and then with stated sea-level offsets. Declare the reference epoch and vertical datum. Apply each offset to physical depth before recomputing where waves break. Track gained, lost, shortened and shifted sessions by season and trace representative changes back to the takeoff or section responsible. Report the range across plausible reef fits and surfer thresholds, including cases where the sign of change is unresolved.
