@@ -666,6 +666,19 @@ notes = "Unplaced. Andy first asked to remove the surfer, then revised it the sa
 
 # ---- Milestones 2 and 3 (ROADMAP.md) ----
 
+[item.second-peak-season-replay]
+area = "science"
+title = "Revisit any local day of one Second Peak season"
+kind = "feature"
+asked = "I went out to Pleasure Point, you know, and I had a good day. And if I could go back in the simulator and play that day again, that would be interesting."
+relates = ["historical-baseline", "bp-swell-archive"]
+docs = ["ROADMAP.md"]
+notes = "Pointbreak owns the hourly conditions and reef response. A playable ride can consume that record in El Niño Surfer. Preserve small days and distinguish missing observations from a genuinely quiet morning."
+done_when = [
+  { id = "archive", text = "Backfill one complete season by local calendar date. Retain time-stamped swell height, period, direction, tide and available wind with units, quality flags and source. Label offshore observations and nearshore hindcasts." },
+  { id = "revisit", text = "Pick a remembered date and hour. Rerun the same forcing and repeatable wave sequence, then compare the afternoon tide on the same bed. A returning local can compare the modeled takeoff and open section with their recollection." },
+]
+
 [item.historical-baseline]
 area = "science"
 title = "Second Peak's surfable hours, session lengths and qualifying days by season over the historical record"
