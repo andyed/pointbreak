@@ -682,6 +682,18 @@ done_when = [
   { id = "benchmark", text = "Daylight-hour availability is compared over common years with the Save The Waves study of 31 Santa Cruz breaks" },
 ]
 
+[item.pleasure-point-plus-30-years]
+area = "science"
+title = "Compare Pleasure Point today and 30 years from now in the app"
+kind = "feature"
+asked = "backlog modeling +30 years at pleasrue point in the app"
+relates = ["water-level-sensitivity", "second-peak-validation"]
+done_when = [
+  { id = "replay", text = "At Second Peak, a viewer can switch the same swell and tide between 2026 and 2056 and see where the wave starts to break and how the open shoulder changes on the same reef." },
+  { id = "depth", text = "Apply the projected change in local mean sea level between those years to the water depth used by the wave model. Keep the tidal variation the same in both replays." },
+  { id = "source", text = "Show the sea-level scenario, the rise used, its source and reference datum alongside the comparison. Label changes in the break as model results." },
+]
+
 [item.water-level-sensitivity]
 area = "science"
 title = "How surfable days change with sea level, on the same hours and the same bed"
