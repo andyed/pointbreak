@@ -705,7 +705,13 @@ done_when = [
   { id = "replay", text = "At Second Peak, a viewer can switch the same swell and tide between 2026 and 2056 and see where the wave starts to break and how the open shoulder changes on the same reef." },
   { id = "depth", text = "Apply the projected change in local mean sea level between those years to the water depth used by the wave model. Keep the tidal variation the same in both replays." },
   { id = "source", text = "Show the sea-level scenario, the rise used, its source and reference datum alongside the comparison. Label changes in the break as model results." },
+  { id = "benchmark", text = "Show the published First and Second Peak daylight-hour bands at the historical baseline and +1 ft alongside the dated replay. Keep each value labeled with its own water-level assumption and unit." },
 ]
+notes = """
+Use the California Ocean Protection Council’s Monterey scenarios (2024, Appendix 2, Table 8, https://opc.ca.gov/wp-content/uploads/2024/05/California-Sea-Level-Rise-Guidance-2024-508.pdf#page=89). Interpolate both years on the same curve and subtract. The Intermediate scenario adds about 19 cm from 2026 to 2056.
+Save The Waves and partners (2025, Figure 5.C, https://www.savethewaves.org/wp-content/uploads/2025/09/Climate-Vulnerability-of-Californias-Natural-Surfing-Capital_2025_SaveTheWavesCoalition.pdf#page=21) put both peaks above 65% of daylight hours historically and at 50–65% with one foot of rise under historical swell and no additional adaptation. The published bins leave the exact 2056 share open.
+For a separate check on where waves break, the East Cliff permit exhibit models a 1 m breaker on a 2% slope (Exhibit F, https://documents.coastal.ca.gov/reports/2007/12/Th13a-s-12-2007-a2.pdf#page=75). Its 19 m shoreward shift assumes 0.38 m of rise. Compare geometry under those assumptions before interpreting a particular reef section.
+"""
 
 [item.water-level-sensitivity]
 area = "science"
