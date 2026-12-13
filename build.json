@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-13-g647924e",
-  "commit": "647924e89b81f20123dd66267cbc9e4a0b26e8ce",
-  "short": "647924e",
-  "subject": "fix(figures): legible on a phone, one name per break, no colliding labels",
-  "builtAt": "2026-12-11T15:10:16Z"
+  "version": "v0.1.0-25-g3d8e847",
+  "commit": "3d8e847b0172648360f8afc538e7cdc705544fce",
+  "short": "3d8e847",
+  "subject": "feat(live): show a Live badge in the top bar and add Live to the day cycle",
+  "builtAt": "2026-12-13T19:26:35Z"
 }

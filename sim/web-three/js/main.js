@@ -272,6 +272,13 @@ let activeForcing = null;    // physical request, before the range/peel-floor cl
 let explicitHeight = false; // a typed H0 must survive day/month permalink writing
 let liveOceanRevision = 0;  // stale fetches cannot replace a later reader choice
 let liveSpotKey = null;     // preserve the selected reef in a live-ocean permalink
+// The live reading behind the top-bar badge. Kept apart from activeDayLabel
+// (the drawer's long form) so the badge can age the reading as the page stays
+// open: 'loading' until the fetch lands, then 'ok' or 'down'.
+let liveObs = null;
+let liveStatus = null;
+const LIVE_STALE_MS = 2 * 3600 * 1000; // older than this, the badge says how old
+const NARROW_BAR = matchMedia('(max-width: 700px)'); // style.css top-bar breakpoint
 
 function monthForcing(m) {
   return derivedOceanForcing(m.hsP75, state.T, { enabled: deshoalEnabled, legacyH0: m.H0 });
@@ -1599,6 +1606,46 @@ const hudClamp = document.getElementById('hudClamp');
 const hudClampKey = document.getElementById('hudClampKey');
 const topMenusEl = document.getElementById('topMenus');
 const topPaused = document.getElementById('topPaused');
+const topLive = document.getElementById('topLive');
+
+// "Live · 0.7 m · 12 s · 09:00", in the bar a viewer always sees. The time is
+// the reading's own (SC116 is hourly), not the fetch's, and past
+// LIVE_STALE_MS the age is spelled out: a 09:00 reading at 17:00 is not "live".
+function liveBadge(now = Date.now()) {
+  if (activeDayKey !== 'live') return null;
+  if (liveStatus === 'down') return { text: 'Live data unavailable', cls: 'is-down' };
+  if (!liveObs) return { text: 'Live · loading', cls: '' };
+  const atMs = liveObs.time ? liveObs.time * 1000 : liveObs.fetched;
+  const at = new Date(atMs);
+  const hhmm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  const ageMs = now - atMs;
+  const old = Number.isFinite(ageMs) && ageMs > LIVE_STALE_MS;
+  const h = Math.round(ageMs / 3600000);
+  const age = old ? (h >= 48 ? `${Math.round(h / 24)} d old` : `${h} h old`) : null;
+  // Phone width (the CSS breakpoint): height, and the age once it matters.
+  // The period, the reading's clock time and "cached" go to the tooltip and
+  // the drawer; the amber dot still marks a cached or old reading.
+  if (NARROW_BAR.matches) {
+    return { text: `Live · ${liveObs.hs.toFixed(1)} m${age ? ` · ${age}` : ''}`, cls: old || liveObs.stale ? 'is-stale' : '' };
+  }
+  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s · ${hhmm}`;
+  if (age) text += ` · ${age}`;
+  if (liveObs.stale) text += ' · cached';
+  return { text, cls: old || liveObs.stale ? 'is-stale' : '' };
+}
+
+function syncLiveBadge() {
+  if (!topLive) return;
+  const b = liveBadge();
+  topLive.hidden = !b;
+  if (!b) return;
+  if (topLive.textContent !== b.text) topLive.textContent = b.text;
+  topLive.className = `top-live ${b.cls}`.trim();
+  topLive.title = activeDayLabel || '';
+}
+// The reading ages while the page stays open (a screensaver can run all day).
+setInterval(syncLiveBadge, 60 * 1000);
+NARROW_BAR.addEventListener?.('change', syncLiveBadge);
 const siteControls = document.getElementById('siteControls');
 const cameraControls = document.getElementById('cameraControls');
 const menuToggle = document.getElementById('menuToggle');
@@ -1628,6 +1675,7 @@ const sectionPositionValue = document.getElementById('sectionPositionValue');
 
 function syncControlUI() {
   syncTopMenus();
+  syncLiveBadge();
   if (topPaused) topPaused.hidden = !state.paused;
 
   siteControls?.querySelectorAll('[data-preset]').forEach((button) => {
@@ -1924,6 +1972,8 @@ function clearActiveDay() {
   if (liveSpotKey && !state.preset) state.preset = liveSpotKey;
   liveOceanRevision++;
   liveSpotKey = null;
+  liveObs = null;
+  liveStatus = null;
   activeForcing = null;
   activeDayLabel = null;
   activeDayKey = null;
@@ -2258,10 +2308,20 @@ function setFogBank(value) {
   refreshHUD();
 }
 
+// The authored days, then today's ocean, then round again.
+const DAY_CYCLE = [...CONDITION_DAYS.map((day) => day.key), 'live'];
 function cycleConditionDay() {
-  const i = CONDITION_DAYS.findIndex((day) => day.key === activeDayKey);
-  const next = CONDITION_DAYS[(i + 1 + CONDITION_DAYS.length) % CONDITION_DAYS.length].key;
-  if (setConditionDay(next)) refreshHUD();
+  const i = DAY_CYCLE.indexOf(activeDayKey);
+  const next = DAY_CYCLE[(i + 1) % DAY_CYCLE.length];
+  // Leaving live: clearActiveDay hands the reef back (applyOcean nulled
+  // state.preset) and drops the reading, before the next day is applied.
+  if (activeDayKey === 'live') clearActiveDay();
+  if (next === 'live') {
+    startLiveOcean(++liveOceanRevision);
+    refreshHUD(); // 'Live · loading' now, the reading when it lands
+  } else if (setConditionDay(next)) {
+    refreshHUD();
+  }
 }
 
 function cycleBedMode() {
@@ -2596,7 +2656,10 @@ let topBarItems = [];
 
 function syncTopMenus() {
   if (!spotMenuData) return;
-  const label = state.preset ? PRESETS[state.preset].label : 'Custom';
+  // Live conditions null state.preset (applyOcean) but keep the reef in
+  // liveSpotKey: the break is still that spot, so say so, not "Custom".
+  const spotKey = state.preset || liveSpotKey;
+  const label = spotKey && PRESETS[spotKey] ? PRESETS[spotKey].label : 'Custom';
   if (topBarItems[0] && topBarItems[0].textContent !== label) topBarItems[0].textContent = label;
   // Panels are rebuilt from these arrays on every open; mutating swatches here
   // is all it takes to move the active markers.
@@ -3193,6 +3256,56 @@ function frame(now) {
 // not on screen. Everything else in applyHashParams (reef-shape sweeps, A/B
 // reverts, feature flags, #sim) stays boot-only: re-running it would re-bake
 // the reef and re-seed the clock, which is neither cheap nor idempotent.
+// Today's ocean as the condition day: #day=live and the Condition day cycle
+// both come here. `revision` is the liveOceanRevision the caller claimed, so a
+// fetch that lands after the reader moved on is dropped. `typedH0` is an
+// explicit #h0= that the live height must not overwrite.
+function startLiveOcean(revision, typedH0 = NaN) {
+  const liveRevision = revision;
+  activeDayKey = 'live';
+  liveSpotKey = state.preset || liveSpotKey;
+  liveObs = null;
+  liveStatus = 'loading';
+  // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
+  // Async by nature; applies when it lands. Offline it falls back to the
+  // localStorage cache, and with no cache it quietly keeps the preset —
+  // a screensaver must never die on a fetch.
+  fetchTodaysOcean()
+    .catch(() => cachedOcean() || Promise.reject(new Error('offline, no cache')))
+    .then((o) => {
+      if (liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
+      // applyOcean() nulls state.preset, so the spot has to be captured
+      // first or the peel floor would have nothing to look itself up by.
+      const spot = liveSpotKey;
+      if (!Number.isFinite(o.hs) || o.hs < 0 || !Number.isFinite(o.tp) || o.tp <= 0)
+        throw new Error('invalid live observation');
+      applyOcean(state, o);
+      liveObs = o;
+      liveStatus = 'ok';
+      activeDayLabel = `live · ${describeOcean(o)}`;
+      clearActiveMonth();
+      // The nowcast is a derived ocean like any other. A 0.6 m summer
+      // morning at Sewers collapses the peel exactly the way August does.
+      const forcing = derivedOceanForcing(o.hs, state.T, { enabled: deshoalEnabled });
+      if (!forcing) throw new Error('invalid live forcing');
+      if (Number.isFinite(typedH0)) {
+        // The async fetch must respect the same explicit override as months.
+        state.H0 = Math.min(Math.max(typedH0, H0_DEF.min), H0_DEF.max);
+        activeClamp = null;
+        explicitHeight = true;
+      } else {
+        setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
+        activeForcing = forcing;
+      }
+      refreshHUD();
+    })
+    .catch(() => {
+      if (liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
+      liveStatus = 'down';
+      activeDayLabel = 'live unavailable'; refreshHUD();
+    });
+}
+
 function applyLiveParams(h, { shapeChanged = false } = {}) {
   setVisualGain(h.get('vis'), { refresh: false });
   const liveRevision = ++liveOceanRevision;
@@ -3228,43 +3341,7 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // before #tide= so an explicit tide in the hash still wins over the day's.
   const dayKey = h.get('day');
   if (dayKey === 'live') {
-    activeDayKey = 'live';
-    liveSpotKey = state.preset || liveSpotKey;
-    // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
-    // Async by nature; applies when it lands. Offline it falls back to the
-    // localStorage cache, and with no cache it quietly keeps the preset —
-    // a screensaver must never die on a fetch.
-    fetchTodaysOcean()
-      .catch(() => cachedOcean() || Promise.reject(new Error('offline, no cache')))
-      .then((o) => {
-        if (liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
-        // applyOcean() nulls state.preset, so the spot has to be captured
-        // first or the peel floor would have nothing to look itself up by.
-        const spot = liveSpotKey;
-        if (!Number.isFinite(o.hs) || o.hs < 0 || !Number.isFinite(o.tp) || o.tp <= 0)
-          throw new Error('invalid live observation');
-        applyOcean(state, o);
-        activeDayLabel = `live · ${describeOcean(o)}`;
-        clearActiveMonth();
-        // The nowcast is a derived ocean like any other. A 0.6 m summer
-        // morning at Sewers collapses the peel exactly the way August does.
-        const forcing = derivedOceanForcing(o.hs, state.T, { enabled: deshoalEnabled });
-        if (!forcing) throw new Error('invalid live forcing');
-        if (Number.isFinite(typedH0)) {
-          // The async fetch must respect the same explicit override as months.
-          state.H0 = Math.min(Math.max(typedH0, H0_DEF.min), H0_DEF.max);
-          activeClamp = null;
-          explicitHeight = true;
-        } else {
-          setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
-          activeForcing = forcing;
-        }
-        refreshHUD();
-      })
-      .catch(() => {
-        if (liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
-        activeDayLabel = 'live unavailable'; refreshHUD();
-      });
+    startLiveOcean(liveRevision, typedH0);
   } else if (dayKey) {
     setConditionDay(dayKey);
   } else {
