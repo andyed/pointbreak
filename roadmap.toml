@@ -770,6 +770,18 @@ kind = "feature"
 asked = "backlog the rest"
 notes = "Donor: research/steamer-lane/kelp_canopy.py and KELP.md. Would meet the flora criterion of bp-seabed-under. The same folder's essay_swell.py reads the Monterey tide station this repo uses."
 
+[item.live-indicator]
+area = "platform"
+title = "A viewer can tell the ocean on screen is today's live reading, and how old it is"
+kind = "feature"
+asked = "does the UI indicate clearly it's using live data today? ... Yes, do both"
+done_when = [
+  { id = "badge", text = "With live conditions on, the top bar shows a Live badge with the reading's height, period and time, and says how old the reading is past two hours, cached, or unavailable" },
+  { id = "spot", text = "The top bar names the break under live conditions instead of Custom" },
+  { id = "cycle", text = "Live is reachable from the Condition day control, not only from #day=live" },
+]
+notes = "Found 2026-12-13 on staging: #day=live loaded the SC116 nowcast but the only labels were in the closed drawer and the HUD, and the top bar read Custom because applyOcean() nulls state.preset. Phone width shows the short form (height, plus age once old). Not done: the daily snapshot that would feed live wind and archive readings (bp-swell-archive, wind-as-data#live)."
+
 [item.bp-swell-archive]
 area = "science"
 title = "Dated swell events are archived in the repo for held-out validation days"
