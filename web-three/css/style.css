@@ -367,6 +367,7 @@ body.essay-controlled .section-panel {
     padding: 8px 7px;
   }
   .top-paused { font-size: 10px; letter-spacing: 0.02em; }
+  .top-live { font-size: 11px; flex-shrink: 0; }
   .control-drawer { width: min(390px, 100vw); }
   .drawer-scroll { padding-left: 18px; padding-right: 18px; }
   .section-panel { left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: calc(100vw - 16px); height: min(190px, 32vh); }
@@ -429,6 +430,28 @@ body.essay-controlled .section-panel {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+/* Live conditions badge: says, in the bar a viewer always sees, that the ocean
+   on screen is today's SC116 reading and how old that reading is. Ink, not
+   accent: the badge is read for meaning, and ink on the panel clears 8:1. */
+.top-live {
+  flex-shrink: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.top-live::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #3ddc84;
+  vertical-align: 1px;
+}
+.top-live.is-stale::before { background: #f0b429; }
+.top-live.is-down::before { background: #8a979e; }
 .spot-menu .fisheye-menubar { gap: 4px; }
 
 /* ---- Screensaver (2026-12-10) ----
