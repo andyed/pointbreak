@@ -588,7 +588,7 @@
     <figcaption>
       <strong>Live model.</strong> First Peak from the cliff top at mean sea level. The swell is set by hand:
       1.8&nbsp;m in deep water at 14&nbsp;s.
-      <a href="sim/web-three/#preset=firstpeak&amp;cam=cliff" target="_blank" rel="noopener">Open the full simulator &#8599;</a>
+      <a href="sim/web-three/#preset=firstpeak&amp;cam=cliff&amp;day=live&amp;date=now" target="_blank" rel="noopener">Open the full simulator &#8599;</a>
     </figcaption>
   </figure>
   <p class="source-line">
@@ -1239,7 +1239,10 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
         predictions for four days it is within 0.013&ndash;0.023&nbsp;m RMS.
         That tests the arithmetic, not the 40&nbsp;km from Monterey to here.</li>
       <li><strong>Swell.</strong> The 75th-percentile height for the month,
-        from 25 years of the CDIP hindcast at the break (SC116).</li>
+        from 25 years of the CDIP hindcast at the break (SC116).
+        Live mode uses the latest SC116 estimate of wave height and
+        period instead. The tide is still predicted and wind is typical
+        for the month and hour.</li>
       <li><strong>Sun.</strong> The solar position at the point, turned
         through each break&rsquo;s compass bearing.</li>
       <li><strong>Wind.</strong> Median wind for the month and hour at NDBC
@@ -1268,7 +1271,7 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
     </div>
 
     <p class="prose link-row">
-      <a href="sim/web-three/#preset=secondpeak&amp;cam=cliff&amp;date=now" target="_blank" rel="noopener">Open the point as it is right now &#8599;</a>
+      <a href="sim/web-three/#preset=secondpeak&amp;cam=cliff&amp;day=live&amp;date=now" target="_blank" rel="noopener">Open the point as it is right now &#8599;</a>
       <a href="sim/web-three/#screensaver=1" target="_blank" rel="noopener">Run it as a screensaver &#8599;</a>
       <a href="sim/web-three/#preset=secondpeak&amp;cam=dive" target="_blank" rel="noopener">Look from under water &#8599;</a>
     </p>

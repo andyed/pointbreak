@@ -51,7 +51,7 @@ import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { coverScale, clearStation } from './camera-framing.js';
 import { createGestureTracker } from './saver-gestures.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
-import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
+import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
@@ -252,7 +252,7 @@ let activeDayKey = null;     // conditions.js key currently applied (drift curso
 let activeDayLabel = null;   // HUD suffix; also set by day=live from the nowcast
 let activeMonthKey = null;   // climatological month currently applied (#month=)
 // The tide and season clock (#date=): one Pacific instant that sets the tide
-// and the month together. null = off, which is the shipped bare-URL state.
+// and, unless a day owns the swell, the month. null = clock off.
 // A hand-moved tide or a hand-picked month turns it off: the date would
 // otherwise name a tide or a month the screen no longer shows.
 let activeClockMs = null;
@@ -1679,7 +1679,7 @@ function syncControlUI() {
   if (topPaused) topPaused.hidden = !state.paused;
 
   siteControls?.querySelectorAll('[data-preset]').forEach((button) => {
-    button.setAttribute('aria-pressed', String(button.dataset.preset === state.preset));
+    button.setAttribute('aria-pressed', String(button.dataset.preset === (state.preset || liveSpotKey)));
   });
   cameraControls?.querySelectorAll('[data-camera]').forEach((button) => {
     button.setAttribute('aria-pressed', String(Number(button.dataset.camera) === camIdx));
@@ -1706,7 +1706,7 @@ function syncControlUI() {
     getVis() === DEFAULT_VIS ? 'Off' : `${getVis()}× display`;
 
   breakKeys?.querySelectorAll('[data-shortcut]').forEach((button, index) => {
-    button.setAttribute('aria-pressed', String(presetKeys[index] === state.preset));
+    button.setAttribute('aria-pressed', String(presetKeys[index] === (state.preset || liveSpotKey)));
   });
   const shortcutStates = {
     s: Boolean(state.surfer),
@@ -2095,7 +2095,7 @@ function setMonth(key) {
       const card = PRESETS[state.preset || liveSpotKey] || null;
       if (card) {
         // The card's own authored H0, NOT routed through setDerivedH0 — this
-        // is the bare-URL state and it must stay bit-identical.
+        // is the explicit card state and it must stay bit-identical.
         state.H0 = card.H0;
         if (uniforms?.u_H0) uniforms.u_H0.value = card.H0;
       }
@@ -2240,8 +2240,10 @@ function stepClock(hours) {
 // Follow the wall clock. Tide, month, sun and wind all move slowly, so twice
 // a minute is plenty, and an interval keeps ticking in a background tab where
 // animation frames do not.
+// A manual height clears the day and month. Keep that ocean too, or
+// the next tide update will silently replace it with the seasonal swell.
 setInterval(() => {
-  if (clockLive && activeClock) setClock(Date.now(), { keepOcean: !!activeDayKey });
+  if (clockLive && activeClock) setClock(Date.now(), { keepOcean: !!activeDayKey || !activeMonthKey || explicitHeight });
 }, CLOCK_LIVE_MS);
 
 // One line for the drawer and the HUD. Says so when the predicted tide is
@@ -2317,9 +2319,18 @@ function cycleConditionDay() {
   // state.preset) and drops the reading, before the next day is applied.
   if (activeDayKey === 'live') clearActiveDay();
   if (next === 'live') {
+    // Never show the last authored day's storm while Live is offline.
+    if (state.preset) applyPreset(state, state.preset);
+    clearActiveMonth();
+    activeClamp = null;
+    explicitHeight = false;
     startLiveOcean(++liveOceanRevision);
+    setClock(Date.now(), { keepOcean: true });
+    clockLive = true;
     refreshHUD(); // 'Live · loading' now, the reading when it lands
   } else if (setConditionDay(next)) {
+    // A named day owns its tide, even after the next wall-clock tick.
+    clearClock();
     refreshHUD();
   }
 }
@@ -2338,13 +2349,15 @@ function setSectionX(value) {
 
 function selectPreset(key) {
   if (!PRESETS[key]) return;
+  const keepLive = activeDayKey === 'live';
   applyPreset(state, key);
-  // A site choice owns the reef only. Clear a named condition so the readout
-  // cannot imply that the old ocean still describes the new selection.
   clearActiveDay();
   explicitHeight = false;
   activeClamp = null;   // applyPreset restored the card ocean; nothing is clamped
   clearActiveMonth();
+  // A break change keeps Live. Recompute the peel floor for the new reef
+  // and invalidate any in-flight reading for the previous selection.
+  if (keepLive) startLiveOcean(liveOceanRevision);
   refreshHUD();
 }
 
@@ -2364,7 +2377,7 @@ let toastTimer = 0;
 const breakToast = document.getElementById('breakToast');
 function showBreakToast() {
   if (!breakToast) return;
-  const card = PRESETS[state.preset];
+  const card = PRESETS[state.preset || liveSpotKey];
   document.getElementById('breakToastName').textContent = card ? card.label : 'Pleasure Point';
   // The hour, the tide and the wind this break is being shown at.
   const c = activeClock;
@@ -2417,8 +2430,10 @@ function exitScreensaver() {
   if (breakToast) { breakToast.classList.remove('on'); breakToast.hidden = true; }
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   // Give the reader back the clock they had: none, a written date, or live.
-  if (Number.isFinite(prior.clockMs)) { setClock(prior.clockLive ? Date.now() : prior.clockMs); clockLive = !!prior.clockLive; }
-  else {
+  if (Number.isFinite(prior.clockMs)) {
+    setClock(prior.clockLive ? Date.now() : prior.clockMs, { keepOcean: !!activeDayKey });
+    clockLive = !!prior.clockLive;
+  } else {
     clearClock();
     setMonth(null);
     // Only if the reader is still on the break they entered from: stepping
@@ -2434,10 +2449,10 @@ function exitScreensaver() {
 }
 function stepScreensaverBreak(dir) {
   const keys = Object.keys(PRESETS);
-  const i = Math.max(0, keys.indexOf(state.preset));
+  const i = Math.max(0, keys.indexOf(state.preset || liveSpotKey));
   selectPreset(keys[(i + dir + keys.length) % keys.length]);
   screensaverStepped = true;
-  setClock(Date.now(), { keepOcean: false });
+  setClock(Date.now(), { keepOcean: !!activeDayKey });
   clockLive = true;
   tourLeg = -1;                       // cut at once, so the new break is on screen
   showBreakToast();
@@ -2664,7 +2679,7 @@ function syncTopMenus() {
   // Panels are rebuilt from these arrays on every open; mutating swatches here
   // is all it takes to move the active markers.
   spotMenuData.children.forEach((child) => {
-    child.swatch = child.key === state.preset ? SPOT_MARK_RGB : SPOT_BLANK_RGB;
+    child.swatch = child.key === spotKey ? SPOT_MARK_RGB : SPOT_BLANK_RGB;
   });
   const camName = CAM_PRESETS[camIdx].name;
   if (topBarItems[1] && topBarItems[1].textContent !== camName) topBarItems[1].textContent = camName;
@@ -2801,7 +2816,12 @@ function initControlUI() {
   tideControl.addEventListener('input', () => { clearClock(); setTide(tideControl.value); });
   // datetime-local speaks wall time with no zone, which is exactly the
   // #date= form: both mean Pacific time at the site, wherever the reader is.
-  clockControl?.addEventListener('change', () => setClock(parseClock(clockControl.value)));
+  clockControl?.addEventListener('change', () => {
+    const instant = parseClock(clockControl.value);
+    if (!Number.isFinite(instant)) return;
+    clockLive = false;
+    setClock(instant);
+  });
   clockBack?.addEventListener('click', () => stepClock(-1));
   clockFwd?.addEventListener('click', () => stepClock(1));
   clockOff?.addEventListener('click', () => { clearClock(); refreshHUD(); });
@@ -3266,6 +3286,7 @@ function startLiveOcean(revision, typedH0 = NaN) {
   liveSpotKey = state.preset || liveSpotKey;
   liveObs = null;
   liveStatus = 'loading';
+  activeDayLabel = 'live · loading';
   // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
   // Async by nature; applies when it lands. Offline it falls back to the
   // localStorage cache, and with no cache it quietly keeps the preset —
@@ -3308,6 +3329,13 @@ function startLiveOcean(revision, typedH0 = NaN) {
 
 function applyLiveParams(h, { shapeChanged = false } = {}) {
   setVisualGain(h.get('vis'), { refresh: false });
+  // A same-page permalink can replace a live reading without naming a
+  // preset. Restore the reef's own period and height before applying it.
+  if (activeDayKey === 'live') {
+    clearActiveDay();
+    if (state.preset) applyPreset(state, state.preset);
+    activeClamp = null;
+  }
   const liveRevision = ++liveOceanRevision;
   const typedH0 = parseFloat(h.get('h0'));
   explicitHeight = Number.isFinite(typedH0);
@@ -3353,7 +3381,7 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // #h0= below for the same reason #day= loses to #tide=: the specific value
   // in the permalink is the one the author meant.
   //
-  // THE DEFAULT OCEAN IS THE SITE CARD, and a month is opt-in. A global
+  // The site card is the fallback under Live. A month is opt-in. A global
   // DEFAULT_MONTH_KEY shipped briefly on 2026-08-16 and is reverted here: its
   // stated motive was that booting into August shows an empty stage, but the
   // default was never a month — it is each spot's authored card day. The cost
@@ -3447,8 +3475,7 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
 }
 
 function applyHashParams() {
-  const h = readHashParams();
-  if (!h.toString()) return 0;   // bare URL: the site card's own ocean
+  const h = readSceneParams();
   // Track 1c'-c.3 reef-shape sweep (`#reefamp=`, `#reefflank=`). FIRST, before
   // the preset: applyPreset -> applyBed builds the reefed composite, so a shape
   // set afterwards would fit and bake against one bed while the GPU drew
@@ -3751,8 +3778,7 @@ function currentHashSnapshot() {
     screensaver: screensaverOn ? '1' : '0',
     day: activeDayKey,
     // No month under a day (the day claims the ocean); 'card' is written
-    // explicitly when no month is on, because with January as the shipped
-    // default a bare URL now MEANS January — silence no longer spells "card".
+    // explicitly so reopening a card never opts into live conditions.
     month: activeDayKey ? null
       : (activeClock && activeMonthKey === activeClock.monthKey) ? null
       : (activeMonthKey || 'card'),
@@ -3820,7 +3846,7 @@ addEventListener('hashchange', (e) => {
   // needsReloadForHash. Removing a boot-only flag must reload too.
   const prev = new URL(e.oldURL, location.href).hash;
   if (needsReloadForHash(location.hash, prev)) { location.reload(); return; }
-  applyLiveParams(readHashParams());
+  applyLiveParams(readSceneParams());
   refreshHUD();
 });
 

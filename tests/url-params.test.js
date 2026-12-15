@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { readHashParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
+import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, bootOnlyParams,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from '../web-three/js/url-params.js';
 
@@ -57,7 +57,36 @@ test('a default view serialises to a bare URL', () => {
   assert.equal(writeHashParams({}), '');
 });
 
-test('the site card is the default ocean; any month is a written choice', () => {
+test('ordinary visits combine live swell with the current predicted tide', () => {
+  for (const hash of ['', '#preset=firstpeak&cam=cliff', '#controls=0&q=medium',
+                      '#screensaver=1', '#date=now&cam=dive']) {
+    const scene = readSceneParams(hash);
+    assert.equal(scene.get('day'), 'live', hash);
+    assert.equal(scene.get('date'), 'now', hash);
+    for (const [key, value] of readHashParams(hash)) assert.equal(scene.get(key), value);
+  }
+});
+
+test('authored oceans, dates, experiments and captures stay reproducible', () => {
+  for (const hash of ['#month=card', '#month=august', '#day=stormy', '#day=live',
+                      '#date=2026-01-15T08:00', '#date=now&h0=1.5', '#tide=0',
+                      '#essay=1', '#sim=42&cam=drone', '#drift=1', '#speed=0', '#m4=0']) {
+    assert.equal(readSceneParams(hash).toString(), readHashParams(hash).toString(), hash);
+  }
+});
+
+test('the full simulator and right-now links explicitly request live swell and tide', () => {
+  const essay = readFileSync(new URL('../docs/figures/index.html', import.meta.url), 'utf8');
+  const links = [...essay.matchAll(/href="sim\/web-three\/(#[^"]+)"[^>]*>Open (?:the full simulator|the point as it is right now)/g)];
+  assert.equal(links.length, 2);
+  for (const [, hash] of links) {
+    const params = readHashParams(hash.replaceAll('&amp;', '&'));
+    assert.equal(params.get('day'), 'live');
+    assert.equal(params.get('date'), 'now');
+  }
+});
+
+test('any month is a written choice', () => {
   // REPLACES 'January is the default month' (2026-08-16). While a global
   // DEFAULT_MONTH_KEY shipped, january was omitted from links as the default
   // and `month=card` was the explicit escape. That default was reverted — it
@@ -115,7 +144,7 @@ test('CONTROLS.md documents exactly the hash params main.js reads', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The default ocean is the site card's (regression, 2026-08-16)
+// The fallback ocean is the site card's (regression, 2026-08-16)
 // ---------------------------------------------------------------------------
 // A global DEFAULT_MONTH_KEY shipped briefly and replaced all seven per-spot
 // card H0s with one climatological value. That is not a size tweak: model-glsl
@@ -137,7 +166,7 @@ test('no module-level default month overrides the per-spot card oceans', () => {
   const code = MAIN_JS.split('\n')
     .filter((l) => !l.trim().startsWith('//')).join('\n');
   assert.ok(!/DEFAULT_MONTH|MONTH_DEFAULT/.test(code),
-    'a default-month constant is back. The default ocean must be each spot\'s '
+    'a default-month constant is back. The fallback ocean must be each spot\'s '
     + 'card H0 — see shared/model-glsl.js SHELTER_*, whose calibration input IS '
     + 'the card H0 gradient. A seasonal default has to SCALE the card values by '
     + "the month's ratio, never replace them.");

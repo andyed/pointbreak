@@ -454,6 +454,25 @@ body.essay-controlled .section-panel {
 .top-live.is-down::before { background: #8a979e; }
 .spot-menu .fisheye-menubar { gap: 4px; }
 
+/* Keep the spot and camera readable even when an old reading adds its age.
+   The menu stays in the same row while the Live reading loads or changes. */
+@media (max-width: 560px) {
+  .appbar:has(.top-live:not([hidden])) { column-gap: 4px; }
+  .top-status:has(.top-live:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    gap: 0 4px;
+    justify-content: center;
+    justify-items: center;
+  }
+  .top-status .spot-menu { grid-column: 1 / -1; max-width: 100%; }
+  .spot-menu .fisheye-menubar { font-size: 12px; }
+  .spot-menu .fisheye-menubar-item { padding: 0 4px; line-height: 40px; min-width: 40px; }
+  .top-status .top-live { font-size: 11px; grid-column: 1 / -1; }
+  .top-status:has(.top-paused:not([hidden])) .top-live { grid-column: 1; }
+  .top-status .top-paused { font-size: 10px; }
+}
+
 /* ---- Screensaver (2026-12-10) ----
    The break toast sits in the top-left corner, clear of the wave. Ink #f4f7f8
    and secondary #c8d2d7 on the panel colour at 88%: over the brightest sky
