@@ -735,13 +735,13 @@ area = "science"
 title = "Every number the essay quotes is rebuilt from the data or pinned to a research note"
 kind = "feature"
 asked = "lets knock out 1. Essay number checker. El Niño's essays have scripts that test every number in the prose against data"
-docs = ["tests/essay-numbers.test.js"]
+docs = ["tests/essay-numbers.test.js", "docs/figures/index.html", "docs/figures/js/current-conditions.js"]
 done_when = [
   { id = "data", text = "Numbers the simulation's own files hold (presets, reef fit, tide check, climatology, Sentinel-2 score) are computed in the test and must appear in the essay as written" },
   { id = "notes", text = "Numbers taken from a research note fail the test when the note stops saying them" },
   { id = "ungated", text = "A number in the prose with no entry fails npm test, so the staging gate refuses it" },
 ]
-notes = "Donor: research/steamer-lane/check_essay_numbers.py and research/ocean/check_numbers.py. Here it is a node test so the existing staging gate runs it. Built on branch docs/essay-short."
+notes = "Donor: research/steamer-lane/check_essay_numbers.py and research/ocean/check_numbers.py. Here it is a node test so the existing staging gate runs it. Built on branch docs/essay-short. On 2026-12-14, 883c6f2 replaced the fixed First Peak example in the opening with the embedded simulator’s reading. Tests check the live link, Pacific timestamp, predicted tide and cached, unavailable and manual states. The static prose checks still apply to the rest of the essay."
 
 [item.fidelity-scorecard]
 area = "science"
@@ -775,12 +775,50 @@ area = "platform"
 title = "A viewer can tell the ocean on screen is today's live reading, and how old it is"
 kind = "feature"
 asked = "does the UI indicate clearly it's using live data today? ... Yes, do both"
+docs = ["docs/CONTROLS.md", "docs/figures/index.html"]
 done_when = [
   { id = "badge", text = "With live conditions on, the top bar shows a Live badge with the reading's height, period and time, and says how old the reading is past two hours, cached, or unavailable" },
   { id = "spot", text = "The top bar names the break under live conditions instead of Custom" },
   { id = "cycle", text = "Live is reachable from the Condition day control, not only from #day=live" },
+  { id = "default", text = "Ordinary visits and both essay links request live SC116 swell and the current predicted tide. Fixed scenes keep their own conditions." },
+  { id = "essay", text = "The opening explains where waves break and how fast they peel, then reports the embedded model’s swell estimate and predicted tide." },
 ]
-notes = "Found 2026-12-13 on staging: #day=live loaded the SC116 nowcast but the only labels were in the closed drawer and the HUD, and the top bar read Custom because applyOcean() nulls state.preset. Phone width shows the short form (height, plus age once old). Not done: the daily snapshot that would feed live wind and archive readings (bp-swell-archive, wind-as-data#live)."
+notes = "The Live badge and day cycle landed in 3d8e847. Phone width shows height and age. Andy requested Live by default on 2026-12-14. The simulator shipped in mindbendingpixels-www 17e02eb. The essay followed in 883c6f2 and 2916be5. Validation covered 382 tests on BIGFU and three Python-dependent checks on Mac. GitHub Pages ef8584f staged 2916be5. Production 5747983 (Cloudflare 4992b246) served the matching essay and simulator readings. Wind uses monthly and hourly medians. Observed wind and dated swell records remain separate work under bp-wind-data#live and bp-swell-archive."
+
+[[item.live-indicator.receipt]]
+criterion = "badge"
+kind = "commit"
+ref = "3d8e847"
+at = 2026-12-13
+by = "agent"
+
+[[item.live-indicator.receipt]]
+criterion = "spot"
+kind = "commit"
+ref = "3d8e847"
+at = 2026-12-13
+by = "agent"
+
+[[item.live-indicator.receipt]]
+criterion = "cycle"
+kind = "commit"
+ref = "3d8e847"
+at = 2026-12-13
+by = "agent"
+
+[[item.live-indicator.receipt]]
+criterion = "default"
+kind = "commit"
+ref = "ffdbd51"
+at = 2026-12-14
+by = "agent"
+
+[[item.live-indicator.receipt]]
+criterion = "essay"
+kind = "commit"
+ref = "2916be5"
+at = 2026-12-14
+by = "agent"
 
 [item.bp-swell-archive]
 area = "science"
