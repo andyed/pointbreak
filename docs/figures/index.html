@@ -6,11 +6,11 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Modelling the waves at Pleasure Point — a first pass</title>
-<meta name="description" content="Seven surf breaks at Pleasure Point, Santa Cruz, modelled in the browser from the OpenStreetMap coastline and the NOAA NCEI seabed grid: how the seabed, the tide and the season set where the wave breaks.">
+<title>Pleasure Point right now</title>
+<meta name="description" content="See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://mindbendingpixels.com/pleasurepoint/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Modelling the waves at Pleasure Point — a first pass","description":"Seven surf breaks at Pleasure Point, Santa Cruz, modelled in the browser from the OpenStreetMap coastline and the NOAA NCEI seabed grid: how the seabed, the tide and the season set where the wave breaks.","url":"https://mindbendingpixels.com/pleasurepoint/","image":"https://mindbendingpixels.com/pleasurepoint/og-card.png","datePublished":"2026-10-01","dateModified":"2026-12-12","author":{"@type":"Person","name":"Andy Edmonds","url":"https://mindbendingpixels.com/"},"publisher":{"@type":"Organization","name":"Mind Bending Pixels","url":"https://mindbendingpixels.com/","logo":{"@type":"ImageObject","url":"https://mindbendingpixels.com/android-chrome-512x512.png"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Pleasure Point right now","description":"See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.","url":"https://mindbendingpixels.com/pleasurepoint/","image":"https://mindbendingpixels.com/pleasurepoint/og-card.png","datePublished":"2026-10-01","dateModified":"2026-12-14","author":{"@type":"Person","name":"Andy Edmonds","url":"https://mindbendingpixels.com/"},"publisher":{"@type":"Organization","name":"Mind Bending Pixels","url":"https://mindbendingpixels.com/","logo":{"@type":"ImageObject","url":"https://mindbendingpixels.com/android-chrome-512x512.png"}}}</script>
 
 <!-- Social preview. og-card.png is generated, not drawn: gen_og.py redraws the
      coastline from the same committed OSM/NCEI files the figures and the
@@ -23,21 +23,20 @@
        node docs/figures/render_check.mjs docs/figures/og-card.svg \
              docs/figures/og-card.png 2
      NOTE: og:title/og:description below track this page's <title> and
-     description. If the headline changes, change them and the card's own
-     headline in gen_og.py to match. -->
+     description. The artwork carries only the place name (gen_og.py). -->
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mind Bending Pixels">
 <meta property="og:url" content="https://mindbendingpixels.com/pleasurepoint/">
-<meta property="og:title" content="Modelling the waves at Pleasure Point &mdash; a first pass">
-<meta property="og:description" content="A browser model of the waves along Pleasure Point, a long point break in Santa Cruz, through tides and seasons. Built on the OpenStreetMap coastline and the NOAA NCEI seabed grid. The reef shapes are set by hand; the model is unvalidated.">
+<meta property="og:title" content="Pleasure Point right now">
+<meta property="og:description" content="See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.">
 <meta property="og:image" content="https://mindbendingpixels.com/pleasurepoint/og-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="2400">
 <meta property="og:image:height" content="1260">
 <meta property="og:image:alt" content="The measured Pleasure Point coastline with seven named surf breaks labelled by distance along the point, from Sewers at 402 m to Privates at 1977 m, and an inset frame from the wave simulation showing a wave peeling along the point.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Modelling the waves at Pleasure Point &mdash; a first pass">
-<meta name="twitter:description" content="A browser model of the waves along Pleasure Point, a long point break in Santa Cruz, through tides and seasons. Built on the OpenStreetMap coastline and the NOAA NCEI seabed grid. The reef shapes are set by hand; the model is unvalidated.">
+<meta name="twitter:title" content="Pleasure Point right now">
+<meta name="twitter:description" content="See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.">
 <meta name="twitter:image" content="https://mindbendingpixels.com/pleasurepoint/og-card.png">
 <meta name="twitter:image:alt" content="The measured Pleasure Point coastline with seven named surf breaks labelled by distance along the point, and an inset frame from the wave simulation.">
 
@@ -102,6 +101,7 @@
     padding: 4.5rem 1.5rem 3rem;
   }
 
+  .essay-header .kicker { letter-spacing: 0.12em; text-wrap: balance; }
   .kicker {
     font-size: 0.9rem;
     letter-spacing: 0.22em;
@@ -112,6 +112,7 @@
   }
 
   h1 {
+    text-wrap: balance;
     font-family: Georgia, "Times New Roman", Times, serif;
     font-weight: 400;
     font-size: clamp(2rem, 5vw, 2.85rem);
@@ -127,7 +128,7 @@
     color: var(--mg-fg);
     font-style: italic;
     max-width: 62ch;
-    margin: 0 0 2.6rem;
+    margin: 0 0 1.35rem;
     border-left: 3px solid var(--mg-teal);
     padding-left: 1.1rem;
   }
@@ -414,8 +415,9 @@
     min-width: min(100%, 720px);
     margin: 0 auto;
   }
+  .hero-sim figcaption a { display: inline-block; padding-block: 0.5rem; }
   .hero-sim figcaption {
-    width: min(100%, 1440px);
+    width: min(100%, 712px);
     margin: 0.65rem auto 0;
   }
   .sim-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 2rem 0; }
@@ -496,8 +498,7 @@
   .qa-note p { margin: 0 0 0.6rem 0; }
   .qa-note p:last-child { margin-bottom: 0; }
 
-  /* Source + licence, directly under the deck: people ask 'is this open?'
-     before they ask anything else about a model. */
+  /* Source and revision date. Licence details are in the footer. */
   .source-line {
     max-width: 70ch; margin: 0.9rem 0 0 0;
     font-family: -apple-system, BlinkMacSystemFont, sans-serif;
@@ -575,27 +576,44 @@
 <div class="page">
 
   <header class="essay-header">
-  <p class="kicker">Work in progress &middot; <time datetime="2026-12-12">Last updated 12 December 2026</time></p>
-  <h1>Modelling the waves at Pleasure Point</h1>
-  <p class="deck">Seven surf breaks along 1.6&nbsp;km of Santa Cruz coast, running in a browser. Change the tide, the season or the seabed and watch where the waves break. The coastline and seabed come from public maps. The reef shapes are set by hand, and the essay says which is which.</p>
+  <p class="kicker">Current conditions &middot; Santa Cruz, California</p>
+  <h1>Pleasure Point right now</h1>
+  <p class="deck" id="conditions-lead">The simulation starts with the latest swell estimate for Pleasure Point and the predicted tide at Monterey.</p>
   <figure class="sim-figure hero-sim">
     <div class="sim-frame">
-      <iframe class="sim-embed" loading="eager"
-        src="sim/web-three/#preset=firstpeak&amp;cam=cliff&amp;controls=1&amp;sim=42"
-        data-src="sim/web-three/#preset=firstpeak&amp;cam=cliff&amp;controls=1&amp;sim=42"
-        title="Live simulated view from the measured cliff at First Peak"></iframe>
+      <iframe class="sim-embed" loading="eager" data-current-conditions
+        src="sim/web-three/#preset=firstpeak&amp;cam=cliff&amp;day=live&amp;date=now&amp;controls=1"
+        data-src="sim/web-three/#preset=firstpeak&amp;cam=cliff&amp;day=live&amp;date=now&amp;controls=1"
+        title="Simulation of current conditions at First Peak from the cliff"></iframe>
     </div>
     <figcaption>
-      <strong>Live model.</strong> First Peak from the cliff top at mean sea level. The swell is set by hand:
-      1.8&nbsp;m in deep water at 14&nbsp;s.
+      <strong>First Peak from the cliff.</strong> Follow a crest toward shore in the simulation.
+      Where does it first turn white? On a small day it may stay green all the way in.
       <a href="sim/web-three/#preset=firstpeak&amp;cam=cliff&amp;day=live&amp;date=now" target="_blank" rel="noopener">Open the full simulator &#8599;</a>
     </figcaption>
   </figure>
+  <p class="prose">
+    Seven surf breaks lie along 1.6&nbsp;km of Santa Cruz coast. A swell
+    can be breaking at First Peak while the water looks almost flat down
+    the point at Privates. How much of that difference can you explain
+    with a map of the bottom?
+  </p>
+  <p class="prose">
+    Try it with today&rsquo;s swell. Choose <strong>Explore controls</strong>,
+    then switch from First Peak to Privates. The same swell meets a
+    different stretch of reef. The coastline and depths come from public
+    maps. The reef shapes are drawn by hand where the maps lack detail.
+  </p>
+  <p class="prose">
+    The waves you see are simulated. The <strong>Live</strong> label refers
+    to the swell estimate from the Coastal Data Information Program
+    (CDIP) at site SC116. The tide comes from a prediction for Monterey.
+    Wind follows the usual pattern for this month and hour.
+    <a href="#tides-and-seasons">How the model uses these inputs</a>
+  </p>
   <p class="source-line">
-    Source, data and build scripts:
-    <a href="https://github.com/andyed/pointbreak" target="_blank" rel="noopener">github.com/andyed/pointbreak</a>
-    &middot; code, writing and figures <strong>MIT</strong>; OpenStreetMap-derived data ODbL 1.0;
-    NOAA bathymetry public domain.
+    <a href="https://github.com/andyed/pointbreak" target="_blank" rel="noopener">Source code, data and build scripts &#8599;</a>
+    &middot; <time datetime="2026-12-14">Last updated 14 December 2026</time>
   </p>
   </header>
 
@@ -1021,9 +1039,11 @@ with shared vertical gridlines.</desc>
   <section class="essay-part">
     <h2><span class="num">03</span> Seven breaks</h2>
     <p class="prose">
-      Each break runs on its own depth profile from the NOAA grid and a short
-      card of settings chosen by hand: swell height, period, breaker type
-      &xi; and peel angle &alpha;. The peel angle is the angle at which the
+      Each break has its own depth profile from the NOAA grid. The pictures
+      below use a fixed swell height and period for each break. In the
+      opening simulation, CDIP supplies those two numbers. Both views
+      use hand-set values for breaker type &xi; and target peel angle &alpha;.
+      The peel angle is the angle at which the
       breaking part of the wave runs along the crest. Here it runs from
       31&deg; to 50&deg;. These are hypotheses, since no measured peel angle
       has been published for this point (section&nbsp;08).
@@ -1056,8 +1076,8 @@ with shared vertical gridlines.</desc>
       <dt>Public data</dt>
       <dd>Coastline and break positions (OpenStreetMap). Seabed elevation
         (NOAA NCEI grid, interpolated across the surf zone). Tide
-        constituents (NOAA station 9413450). Swell by month (CDIP hindcast,
-        itself a model). Wind by month and hour (NDBC buoy 46092).</dd>
+        constituents (NOAA station 9413450). CDIP estimates of current
+        swell and past monthly conditions at SC116. Wind by month and hour (NDBC buoy 46092).</dd>
       <dt>Modelled</dt>
       <dd>Wave speed from depth, shoaling, refraction, the depth at which a
         wave breaks, and where along the reef that depth falls.</dd>
@@ -1228,21 +1248,24 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
     </p>
   </section>
 
-  <section class="essay-part">
+  <section class="essay-part" id="tides-and-seasons">
     <h2><span class="num">06</span> Tides and seasons</h2>
     <p class="prose">
-      A date and an hour drive the simulation. One instant sets four things.
+      The opening view follows the clock at Pleasure Point. Choose a date
+      in the simulator and the swell changes too. For a past date, the model
+      uses a typical swell for that month. It cannot replay the waves that
+      broke on that particular day.
     </p>
     <ul class="limits">
       <li><strong>Tide.</strong> A harmonic prediction for NOAA station
         9413450 at Monterey. Against NOAA&rsquo;s published hourly
         predictions for four days it is within 0.013&ndash;0.023&nbsp;m RMS.
         That tests the arithmetic, not the 40&nbsp;km from Monterey to here.</li>
-      <li><strong>Swell.</strong> The 75th-percentile height for the month,
-        from 25 years of the CDIP hindcast at the break (SC116).
-        Live mode uses the latest SC116 estimate of wave height and
-        period instead. The tide is still predicted and wind is typical
-        for the month and hour.</li>
+      <li><strong>Swell.</strong> Live mode starts with CDIP&rsquo;s latest
+        estimate of significant wave height and peak period at SC116.
+        The height describes the incoming swell. Individual waves can
+        break higher or lower. For the seasonal views below, the model
+        uses the 75th-percentile height for the month from 25 years of the CDIP hindcast.</li>
       <li><strong>Sun.</strong> The solar position at the point, turned
         through each break&rsquo;s compass bearing.</li>
       <li><strong>Wind.</strong> Median wind for the month and hour at NDBC
@@ -1536,6 +1559,10 @@ QA_LINK_END -->
 </script>
 <script src="vendor/reading-doppler.js"></script>
 <script src="js/analytics.js"></script>
+<script type="module">
+  import { connectConditions } from './js/current-conditions.js';
+  connectConditions(document.querySelector('[data-current-conditions]'), document.getElementById('conditions-lead'));
+</script>
 <script type="module" src="js/wave-experiments.js"></script>
 </body>
 </html>

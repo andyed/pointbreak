@@ -19,6 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { conditionsLead } from '../docs/figures/js/current-conditions.js';
 import { PRESETS } from '../shared/params.js';
 import { GAMMA } from '../web-three/js/dispersion.js';
 import { tideAt } from '../web-three/js/clock.js';
@@ -53,6 +54,31 @@ function proseOf(html) {
 const essay = read('docs/figures/index.html');
 const prose = proseOf(essay);
 
+
+test('the opening frame loads and reloads the same live scene as the full simulator', () => {
+  const hero = essay.match(/<figure class="sim-figure hero-sim">([\s\S]*?)<\/figure>/)[1];
+  assert.match(hero, /data-current-conditions/);
+  const links = [...hero.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
+  assert.equal(links.length, 3);
+  assert.equal(links[0], links[1]);
+  for (const link of links) {
+    const params = new URLSearchParams(link.split('#')[1]);
+    params.delete('controls');
+    assert.deepEqual(Object.fromEntries(params), { preset: 'firstpeak', cam: 'cliff', day: 'live', date: 'now' });
+  }
+});
+
+test('the lead reports the swell time in Pacific time and distinguishes cached and manual views', () => {
+  const swell = { time: Date.parse('2026-12-15T00:00:00Z') / 1000, hs: 0.57, tp: 15.38 };
+  const report = conditionsLead({ status: 'ok', swell, tide: -0.552 }).replace(/\s/g, ' ');
+  assert.match(report, /Dec 14.*4:00 PM PST.*0.6 m.*15-second.*0.55 m below/);
+  const cached = conditionsLead({ status: 'ok', swell: { ...swell, stale: true }, tide: 0.35 });
+  assert.match(cached, /cached.*0.35.m above/);
+  assert.match(conditionsLead({ status: 'down', swell }), /unavailable.*preset/);
+  assert.match(conditionsLead({ status: 'manual', swell }), /custom scene/);
+  assert.equal(conditionsLead({ status: 'loading' }), '');
+});
+
 // ---- DATA ----------------------------------------------------------------
 const presets = Object.values(PRESETS);
 const byAlpha = [...presets].sort((a, b) => a.alpha - b.alpha);
@@ -83,7 +109,6 @@ const s2spots = new Set(s2main.map((c) => c.spot)).size;
 const data = {
   breaks_deck: `${cap(count[presets.length])} surf breaks`,
   breaks_body: `${count[presets.length]} named breaks`,
-  hero: `${PRESETS.firstpeak.H0} m in deep water at ${PRESETS.firstpeak.T} s`,
   peel_range: `from ${byAlpha[0].alpha}° to ${byAlpha.at(-1).alpha}°`,
   xi_range: `from ${byXi[0].xi} at ${byXi[0].label} to ${byXi.at(-1).xi} at ${byXi.at(-1).label}`,
   gamma: `about ${GAMMA} of the depth`,

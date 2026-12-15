@@ -1634,7 +1634,18 @@ function liveBadge(now = Date.now()) {
   return { text, cls: old || liveObs.stale ? 'is-stale' : '' };
 }
 
+// Only the same-origin opening frame shares its reading with the essay.
+// Store it on the frame so a slow parent load cannot miss the first update.
+const conditionsFrame = window.frameElement?.hasAttribute('data-current-conditions')
+  ? window.frameElement : null;
 function syncLiveBadge() {
+  if (conditionsFrame) {
+    const reading = JSON.stringify({
+      status: activeDayKey === 'live' && clockLive ? liveStatus : 'manual',
+      swell: liveObs, tide: activeClock?.tide.predicted,
+    });
+    if (conditionsFrame.dataset.reading !== reading) conditionsFrame.dataset.reading = reading;
+  }
   if (!topLive) return;
   const b = liveBadge();
   topLive.hidden = !b;
