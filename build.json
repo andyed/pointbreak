@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-25-g3d8e847",
-  "commit": "3d8e847b0172648360f8afc538e7cdc705544fce",
-  "short": "3d8e847",
-  "subject": "feat(live): show a Live badge in the top bar and add Live to the day cycle",
-  "builtAt": "2026-12-13T19:26:35Z"
+  "version": "v0.1.0-28-g2916be5",
+  "commit": "2916be59ae77a7b8a8de4308dbc4fc8caaf41cf6",
+  "short": "2916be5",
+  "subject": "docs(essay): explain what the wave model shows before the live readings",
+  "builtAt": "2026-12-15T05:47:14Z"
 }

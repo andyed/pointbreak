@@ -6,6 +6,24 @@ export function readHashParams(hash = globalThis.location?.hash || '') {
   return new URLSearchParams(String(hash).replace(/^#/, ''));
 }
 
+// A spot, camera or display choice still opens today's ocean. Keep the raw
+// parser separate for hash comparisons and writing. Treat unknown flags as
+// authored experiments so old captures never acquire a network dependency.
+const VIEW_KEYS = new Set([
+  'preset', 'cam', 'controls', 'hud', 'q', 'surfer', 'board', 'look',
+  'section', 'audio', 'vis', 'screensaver', 'nightlight',
+]);
+export function readSceneParams(hash) {
+  const params = readHashParams(hash);
+  for (const [key, value] of params) {
+    if (key === 'date' && value.trim().toLowerCase() === 'now') continue;
+    if (!VIEW_KEYS.has(key)) return params;
+  }
+  params.set('day', 'live');
+  params.set('date', 'now');
+  return params;
+}
+
 // `controls` is the product-facing name. `hud` remains a compatibility alias
 // for older captures and embeds. An explicit modern value wins over legacy
 // state, and either explicit surface overrides Tour's clean-screen default.
@@ -89,7 +107,7 @@ const OMIT_WHEN = {
   // fog=1 IS the shipped image (a pure multiplier on the aerial-perspective
   // density), bank=0 the uniform layer, burnoff=0 no morning envelope.
   fog: '1', bank: '0', burnoff: '0',
-  // NO month entry, deliberately. The default ocean is the site card, so ANY
+  // NO month entry, deliberately. Live has no month and ANY
   // month is a reader's choice and must survive a copied link. A january
   // entry sat here while a global default month shipped (2026-08-16,
   // reverted) and would now silently drop January from every permalink
