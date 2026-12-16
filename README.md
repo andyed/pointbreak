@@ -175,6 +175,12 @@ compose rather than compete:
   a coastal ocean rendering and simulation reference, with spectral seas,
   shallow-water swash, foam and underwater optics. It complements this
   project's focus on how a surveyed reef shapes a surfable break.
+- [Nazaré Waves Simulator](https://github.com/pwittchen/nazarewav.es) (GPL-3.0, Three.js) —
+  an interactive example of how swell direction and period change the pattern
+  of peaks and shadows over measured bathymetry. See the
+  [Nazaré canyon study](https://egusphere.copernicus.org/preprints/2026/egusphere-2026-2778/)
+  behind its refraction and reflection model. A comparison for visualization,
+  not evidence that Pleasure Point has the same mechanism.
 - [Surfline's Pleasure Point cam](https://www.surfline.com/surf-report/pleasure-point/5842041f4e65fad6a7708807)
   — the visual ground truth renders are graded against.
 

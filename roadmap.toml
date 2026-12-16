@@ -209,9 +209,11 @@ depends_on = ["bp-ray-trace"]
 relates = ["second-peak-validation"]
 origin = "TODO.md:2292"
 done_when = [
+  { id = "locked-camera", text = "A fixed-camera comparison varies only incoming direction on the same bed, at fixed offshore height, period, tide and physical display scale, and marks where breaking starts." },
+  { id = "field-band", text = "For a confirmed camera view of the modeled peak, compare the simulated breaking band with the USGS average and variance panels. If camera calibration or matching nearshore spectra are unavailable, label the comparison qualitative; do not infer peel speed or a sea-level effect." },
   { id = "table", text = "A table of first-break position and break-line speed by direction for each of the seven breaks, built by one command" },
 ]
-notes = "Donor: research/ocean/sweep_directions.py and crest_by_direction.py. TODO.md has direction-as-a-condition blocked on B_spot since August; a traced sweep is another route to the same question and may or may not unblock it."
+notes = "Donor: research/ocean/sweep_directions.py and crest_by_direction.py. TODO.md has direction-as-a-condition blocked on B_spot since August; a traced sweep is another route to the same question and may or may not unblock it. Reference: https://github.com/pwittchen/nazarewav.es (visual comparison only; do not port the canyon reflection model). USGS OFR 2007-1270 Figures 14–15: https://pubs.usgs.gov/of/2007/1270/of2007-1270.pdf#page=19. Confirm the camera peak and observation window before matching inputs; the two dates are not a controlled direction or water-level pair."
 
 # ---- Mission ----
 
