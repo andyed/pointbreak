@@ -53,10 +53,12 @@ import { coverScale, clearStation } from './camera-framing.js';
 import { createGestureTracker } from './saver-gestures.js';
 import {
   FLY_SPRINT_MULT, GLIDE_DURATION_S, FOLLOW_ZOOM_MIN, FOLLOW_ZOOM_MAX,
-  ORBIT_MIN_DISTANCE, ORBIT_MAX_DISTANCE,
+  ORBIT_MIN_DISTANCE, ORBIT_MAX_DISTANCE, REGION_BOUNDS,
   quinticSmootherstep, flyBaseSpeed, classifyFlyKey, shouldYieldToSurferTrim,
   computeFlyAxes, stepFlyVelocity, clearOrbitMomentum, applySphericalOrbitOffset,
   stepZoomMultiplier, intersectWaterOrBed, resolveMaxPolarAngle,
+  resolveRegionBounds, clampTargetToRegion, clampEyeToRegion,
+  stepBoundedFlyMotion, enforceOrbitRegionBounds,
 } from './camera-controls.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
@@ -1532,6 +1534,8 @@ const povState = {
 // Aim tracking stops the moment the user grabs the orbit and stays off until
 // the next explicit camera choice: the reader's framing outranks the rig's.
 let userOrbited = false;
+let customSetViewActive = false;
+let activeLookoutBounds = null;
 const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 let activeGlide = null;
 let camBeforeWaterToggle = null;
@@ -1546,6 +1550,7 @@ let tourYawOffset = 0;
 let tourPitchOffset = 0;
 const tourBasePos = new THREE.Vector3();
 const tourBaseTarget = new THREE.Vector3();
+const _prevOrbitTarget = new THREE.Vector3();
 const flyKeysHeld = new Set();
 let shiftHeld = false;
 const flyVel = new THREE.Vector3();
@@ -1572,6 +1577,10 @@ function syncPolarLimit(camUnderOverride = null) {
   controls.maxPolarAngle = resolveMaxPolarAngle({ camName, camUnder });
 }
 
+function activeRegionBounds() {
+  return activeLookoutBounds || REGION_BOUNDS;
+}
+
 function presetStagePose(p) {
   if (p.name === 'Free' && spotFreePose) return { pos: spotFreePose.pos, target: spotFreePose.target };
   if (p.name === 'Point' && spotPointPose) return { pos: spotPointPose.pos, target: spotPointPose.target };
@@ -1580,6 +1589,7 @@ function presetStagePose(p) {
 
 controls.addEventListener('start', () => {
   userOrbited = true;
+  customSetViewActive = false;
   if (activeGlide) {
     activeGlide = null;
     clearOrbitMomentum(controls);
@@ -1612,6 +1622,7 @@ function applyCam(i, { instant = false, fromQuickToggle = false, forceReset = fa
   if (!fromQuickToggle) camBeforeWaterToggle = null;
   camIdx = i;
   userOrbited = false;
+  customSetViewActive = false;
   coverSubmergedByUser = false;
   resetFlyMotion();
   followYawOffset = 0;
@@ -1625,6 +1636,9 @@ function applyCam(i, { instant = false, fromQuickToggle = false, forceReset = fa
   }
   camera.up.set(0, 1, 0);
   const p = CAM_PRESETS[i];
+  activeLookoutBounds = p.name === 'Lookout'
+    ? resolveRegionBounds({ camName: 'Lookout', posStage: p.pos(), targetStage: p.target() })
+    : null;
   // Follow, POV and Tour own the camera every frame; OrbitControls would fight the
   // track. Leaving them restores free orbiting and the wide field of view.
   const scripted = p.name === 'Follow' || p.name === 'POV' || p.name === 'Tour';
@@ -1688,6 +1702,7 @@ function applyCam(i, { instant = false, fromQuickToggle = false, forceReset = fa
 // hard cut to a named shot (Tour legs reuse the presets' own framing)
 function cutToShot(name) {
   userOrbited = false;
+  customSetViewActive = false;
   coverSubmergedByUser = false;
   tourYawOffset = 0;
   tourPitchOffset = 0;
@@ -1695,6 +1710,9 @@ function cutToShot(name) {
   followPitchOffset = 0;
   camera.up.set(0, 1, 0);
   const p = CAM_PRESETS.find((c) => c.name === name);
+  activeLookoutBounds = p?.name === 'Lookout'
+    ? resolveRegionBounds({ camName: 'Lookout', posStage: p.pos(), targetStage: p.target() })
+    : null;
   camera.position.set(...toWorld(p.pos()));
   controls.target.set(...toWorld(p.target()));
   tourBasePos.copy(camera.position);
@@ -2803,21 +2821,33 @@ canvas.addEventListener('dblclick', (e) => {
   _dblRaycaster.setFromCamera(_dblNdc, camera);
   const hit = intersectWaterOrBed(_dblRaycaster.ray.origin, _dblRaycaster.ray.direction, {
     zSign: Z_SIGN,
+    maxReachX: 640,
+    maxReachZ: 520,
     groundAtStageY: state.geoSpot
       ? (sx, sz) => cameraFloorY(state.geoSpot, sx, sz, state.bedShape || 0, uniforms.u_waterLevel.value)
       : null,
   });
   if (!hit) return;
   userOrbited = true;
+  customSetViewActive = false;
   resetFlyMotion();
+  const bounds = activeRegionBounds();
   const toTarget = new THREE.Vector3(hit.x, hit.y, hit.z);
+  if (!noclipEnabled) clampTargetToRegion(toTarget, { zSign: Z_SIGN, bounds });
   const toPos = camera.position.clone();
   const dist = toPos.distanceTo(toTarget);
   if (dist > 80) {
-    const newDist = Math.max(40, dist * 0.65);
+    const newDist = Math.min(ORBIT_MAX_DISTANCE, Math.max(40, dist * 0.65));
     toPos.sub(toTarget).normalize().multiplyScalar(newDist).add(toTarget);
     const floor = cameraFloorY(state.geoSpot, toPos.x, toPos.z * Z_SIGN, state.bedShape || 0, uniforms.u_waterLevel.value);
     toPos.y = Math.max(toPos.y, (floor ?? -UNMAPPED_DIP_M) + 1.0);
+  }
+  if (!noclipEnabled) {
+    clampEyeToRegion(toPos, { zSign: Z_SIGN, bounds });
+    if (toPos.distanceTo(toTarget) > ORBIT_MAX_DISTANCE) {
+      toPos.sub(toTarget).setLength(ORBIT_MAX_DISTANCE).add(toTarget);
+      clampEyeToRegion(toPos, { zSign: Z_SIGN, bounds });
+    }
   }
   if (!canSmoothGlide()) {
     activeGlide = null;
@@ -2961,6 +2991,7 @@ function flyKey(e, down) {
   if (camName === 'Follow' || camName === 'POV' || camName === 'Tour') return false;
   const dir = classifyFlyKey(e.key);
   if (!dir) return false;
+  customSetViewActive = false;
   flyKeysHeld.add(dir);
   return true;
 }
@@ -3640,8 +3671,15 @@ function frame(now) {
     }
     stepFlyVelocity(flyVel, _flyDesired, dt);
     if (flyVel.lengthSq() > 0) {
-      camera.position.addScaledVector(flyVel, dt);
-      controls.target.addScaledVector(flyVel, dt);
+      if (!noclipEnabled) {
+        stepBoundedFlyMotion(camera.position, controls.target, flyVel, dt, {
+          zSign: Z_SIGN,
+          bounds: activeRegionBounds(),
+        });
+      } else {
+        camera.position.addScaledVector(flyVel, dt);
+        controls.target.addScaledVector(flyVel, dt);
+      }
       if (CAM_PRESETS[camIdx]?.name === 'Cover' && (axes.lift < 0 || flyVel.y < -0.5)) {
         const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
         if (Number.isFinite(s) && camera.position.y < s) coverSubmergedByUser = true;
@@ -3711,25 +3749,35 @@ function frame(now) {
   // would undo the follow/tour track (enabled=false only blocks input, not
   // update)
   if (!following && !pov && !touring && !activeGlide) {
-    const curSurf = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
-    const underNow = uniforms.u_camUnder.value > 0.5
-      || (Number.isFinite(curSurf) && camera.position.y < curSurf);
-    syncPolarLimit(underNow);
-    controls.update();
+    if (customSetViewActive) {
+      camera.lookAt(controls.target);
+    } else {
+      const curSurf = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+      const underNow = uniforms.u_camUnder.value > 0.5
+        || (Number.isFinite(curSurf) && camera.position.y < curSurf);
+      syncPolarLimit(underNow);
+      _prevOrbitTarget.copy(controls.target);
+      const prevOrbitDist = camera.position.distanceTo(controls.target);
+      controls.update();
+      if (!noclipEnabled) {
+        const regRes = enforceOrbitRegionBounds(
+          camera.position,
+          controls.target,
+          _prevOrbitTarget,
+          prevOrbitDist,
+          { zSign: Z_SIGN, bounds: activeRegionBounds() },
+        );
+        if (regRes.adjusted) camera.lookAt(controls.target);
+      }
+    }
   }
   // ---------- world-collision clamp (#noclip=1 disables) ----------
   // Going under WATER is a feature (Snell's window pass); going under the BED
-  // or out into the skirt void is not. Eased, not snapped, so a clamped drag
-  // never jolts; runs after controls/tour/follow so it is the last word on
-  // the eye each frame. Target is clamped too — a target buried under the
-  // terrain is what makes orbits go feral.
+  // is not. Hard floor clamp runs after controls/tour/follow so it is the last
+  // word on bed clearance each frame; horizontal/ceiling region bounds for
+  // interactive views are enforced above so __pointbreak.setView() stays exact.
   if (!noclipEnabled) {
     const clampEye = (v, isTarget) => {
-      // stay inside the neighborhood the model claims (stage + margin);
-      // beyond it there is only skirt and, past 4 km, the void under it
-      v.x = Math.min(Math.max(v.x, -1200), 1200);
-      v.z = Math.min(Math.max(v.z, -1000), 1000);
-      if (!isTarget) v.y = Math.min(v.y, 900);
       // The floor is in WORLD units and comes back null where there is no bed
       // to stand on. bedElevBlended used to be read here directly, which was
       // wrong twice over: it is NAVD88 rather than water-relative, and with no
@@ -3757,8 +3805,14 @@ function frame(now) {
       // was wanted, without leaving the violation standing.
       if (v.y < floorY) v.y = floorY;
     };
+    const prevPosY = camera.position.y;
+    const prevTgtY = controls.target.y;
     clampEye(camera.position, false);
     if (!following && !pov && !touring) clampEye(controls.target, true);
+    if (!following && !pov && !touring && !activeGlide && !customSetViewActive
+        && (camera.position.y !== prevPosY || controls.target.y !== prevTgtY)) {
+      camera.lookAt(controls.target);
+    }
   }
   // The close-up floats. At physical scale its eye is well under a metre off
   // still water and every crest that passes would put the lens under (six of
@@ -4457,7 +4511,7 @@ window.__pointbreak = {
   foamField,
   setFoamField: (on) => { uniforms.u_foamFieldMix.value = on ? 1 : 0; },
   // setView takes STAGE coordinates, like every pos()/target() closure.
-  setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); activeGlide = null; resetFlyMotion(); userOrbited = true; camera.up.set(0, 1, 0); syncPolarLimit(); clearOrbitMomentum(controls); },
+  setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); activeGlide = null; resetFlyMotion(); userOrbited = true; customSetViewActive = true; camera.up.set(0, 1, 0); syncPolarLimit(); clearOrbitMomentum(controls, { preserveDistance: true }); },
   // The stage -> world sign (see MIRROR above). `camera` below is WORLD space;
   // instruments that want the eye in stage coordinates use toStage.
   mirror: MIRROR, zSign: Z_SIGN, toWorld, toStage,
