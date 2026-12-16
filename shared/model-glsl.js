@@ -381,7 +381,10 @@ float coastCurve(float x){
   float xx = mix(x, abs(x), u_aframe);
   float synthetic = xx*xx/5000.0;
   float gx = clamp(x, u_stageBounds.x, u_stageBounds.y);
-  float measured = u_contourFit.x*gx*gx + u_contourFit.y*gx*gx*gx;
+  float dx = x - gx;
+  float c0 = u_contourFit.x*gx*gx + u_contourFit.y*gx*gx*gx;
+  float s0 = 2.0*u_contourFit.x*gx + 3.0*u_contourFit.y*gx*gx;
+  float measured = c0 + s0 * dx / (1.0 + abs(dx) / 150.0);
   return mix(synthetic, measured, geoWeight());
 }
 
@@ -389,8 +392,11 @@ float coastCurveSlope(float x){
   float xx = mix(x, abs(x), u_aframe);
   float foldSign = mix(1.0, sign(x), u_aframe);
   float synthetic = 2.0*xx/5000.0 * foldSign;
-  float inside = step(u_stageBounds.x, x) * step(x, u_stageBounds.y);
-  float measured = inside * (2.0*u_contourFit.x*x + 3.0*u_contourFit.y*x*x);
+  float gx = clamp(x, u_stageBounds.x, u_stageBounds.y);
+  float dx = x - gx;
+  float s0 = 2.0*u_contourFit.x*gx + 3.0*u_contourFit.y*gx*gx;
+  float denom = 1.0 + abs(dx) / 150.0;
+  float measured = s0 / (denom * denom);
   return mix(synthetic, measured, geoWeight());
 }
 
@@ -1055,7 +1061,8 @@ vec4 breakerLifecycleAtX(float x, float t){
   // 0.55*T bore e-fold covered ~297 m: the head moved mathematically but the
   // whole line stayed white, so no crash ran down the wave. A narrow head plus
   // a terminal wake restores foreground/background in time without touching Vp.
-  float impactAge = exp(-0.5*pow((age - CRASH_PEAK_S)/CRASH_SIGMA_S, 2.0));
+  float impactAge = smoothstep(0.0, 0.16, age)
+                  * exp(-0.5*pow((age - CRASH_PEAK_S)/CRASH_SIGMA_S, 2.0));
   float boreWindow = smoothstep(0.18, 0.55, age)
                    * (1.0 - smoothstep(BORE_FADE_START_S, BORE_END_S, age));
   float boreAge = boreWindow*exp(-age/3.20);
@@ -1349,7 +1356,10 @@ float breakerCausalGate(float ageS){
 float breakerLeadGate(float ageS, float phaseGrad){
   float w = 2.0*PI/u_T;
   float aheadM = max(u_T - ageS, 0.0) * w / max(phaseGrad, 1e-3);
-  return 1.0 - smoothstep(0.0, 0.12*LAM, aheadM);
+  float metricLead = 1.0 - smoothstep(0.0, 0.12*LAM, aheadM);
+  // Temporal safety lead prevents dSdx -> 0 closeout/inflection zeros from slicing narrow black slits
+  float timeLead = 1.0 - smoothstep(0.0, min(0.35, 0.04*u_T), max(u_T - ageS, 0.0));
+  return max(metricLead, timeLead);
 }
 
 // ---------- the crest clock, made continuous (2026-08-18) ----------
@@ -1419,7 +1429,7 @@ float crestClockS(float ageS){
 // cliff measurement can price that). u_birthRag jitters the ramp position
 // with a static world-space noise so the edge is not a level set of x.
 float birthWeight(float behindM, float lamLine, vec2 xz){
-  float W = max(u_birthW*LAM, 1e-3);
+  float W = min(max(u_birthW*LAM, 1e-3), 0.35*max(lamLine, 1e-3));
   float snapM = behindM - lamLine*step(0.5*lamLine, behindM);
   float jit = u_birthRag*W*(2.0*vnoise2(xz*0.13 + vec2(3.7, 1.3)) - 1.0);
   float wgt = smoothstep(-u_birthLead*W, (1.0 - u_birthLead)*W, snapM + jit);
@@ -1950,21 +1960,15 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   // GAP_FIX is a BUILD define (see SECTION_CURL above for why): the default
   // boot compiles the two shipped lines verbatim; u_gapFix is the live gate
   // inside a #gapfix boot.
-#ifdef GAP_FIX
+  // u_gapFix: pocket and crest honour breakMask inside section gaps (default 1; #gapfix=0 reverts)
   float gapKeep = mix(1.0, mask, u_gapFix);
   pocket = crestNear * mix(pocketLegacy, pocketCompact, clamp(u_breakShape, 0.0, 1.0))
          * env2 * reef * gapKeep;
   // unbroken crest lines (approaching swell stays legible from above). With
   // brk = 1 inside every gap (depth's permission) the gap drew neither a broken
-  // nor an unbroken crest; under #gapfix the crest passes through the gap
+  // nor an unbroken crest; with gapKeep the crest passes through the gap
   // unbroken, which is what MODEL.md 4.5 says happens there.
   crest = crestNear * (1.0 - brk*gapKeep) * env2;
-#else
-  pocket = crestNear * mix(pocketLegacy, pocketCompact, clamp(u_breakShape, 0.0, 1.0))
-         * env2 * reef;
-  // unbroken crest lines (approaching swell stays legible from above)
-  crest = crestNear * (1.0 - brk) * env2;
-#endif
 
   // Legacy keeps a static symmetric mound on the break line. Structural mode
   // transfers that mass into the shared lifecycle: a compact impact at the

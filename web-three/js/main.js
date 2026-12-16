@@ -167,7 +167,7 @@ const TUBE_BUILD = readHashParams().get('tube') === '1';
 // independently addressable. The fragment is boot-only and survives UI edits.
 const BREAKING_BUILD = readHashParams().get('breaking') === '1';
 const SECTION_CURL_BUILD = BREAKING_BUILD || readHashParams().get('sectioncurl') === '1';
-const GAP_FIX_BUILD = BREAKING_BUILD || readHashParams().get('gapfix') === '1';
+const GAP_FIX_BUILD = BREAKING_BUILD || readHashParams().get('gapfix') !== '0';
 // Every material that compiles the model text takes the same pair, so the
 // grid, the spray, the curtain, the ribbon, the thrown sheet, the plume and
 // the instrument all read one surface. Standalone section/tube experiments
@@ -370,7 +370,7 @@ const uniforms = {
   u_rideOffset: { value: 0 },
   u_breakTex:   { value: EMPTY_BED },
   u_gapMask:    { value: 1 },   // section-gap masking ON; #gap=0 is the A/B revert
-  u_gapFix:     { value: 0 },   // #gapfix=1: the pocket/crest honour the gap mask too (SECTION_CURL_2026-09-24); default byte-identical
+  u_gapFix:     { value: 1 },   // pocket/crest honour the gap mask; #gapfix=0 reverts
   u_sectionCurl:{ value: 0 },   // #sectioncurl=1: xi is local — spilling head, plunging where a section shuts
   u_sectionXi:  { value: 0.95 },// #sectionxi=: the xi a shutting section rises to (plunge 0.68; see model-glsl xiAt)
   u_headRead:   { value: 1 },   // comet-head aging ON — the first "#head=0 way better" verdict was
@@ -378,7 +378,7 @@ const uniforms = {
                                 // (2026-08-14 night) went to #head=1. #head=0 stays the A/B revert.
   u_pockSize:   { value: 1 },
   u_hump:       { value: 0 },   // head hump gain (EXPERIMENT 2026-09-10); #hump=<0..3> arms it
-  u_moundH:     { value: 0.5 }, // structural mound height; 0.5 shipped 2026-09-10 (cliff verdict), #moundh=1 is the pre-fix A/B
+  u_moundH:     { value: 0 },   // retired backward-walking crest mound by default; #moundh=0.5|1 restores
   u_frontW:     { value: 1 },   // structural front band width multiplier, #frontw= (EXPERIMENT 2026-09-10)   // pocket footprint ~ H_eff ON; #pock=0 is the A/B revert
   u_lipSize:    { value: 1 },   // pocket->whitewater path carries the foam field's own size
                                 // factor (model-glsl foamSizeAt): lipFoam and GRID_FRAG's
@@ -432,13 +432,11 @@ const uniforms = {
   u_vis:          { value: DEFAULT_VIS },
   u_brow:         { value: 0 },
   u_browPlateauM: { value: 11.0 },
-  // Birth ramp (EXPERIMENT 2026-09-01, #birth=): whitewater deposit develops
-  // over a fraction of LAM behind the zipper head, so the lifecycle clock's
-  // x = x_head snap stops printing a shore-normal straight edge in plan view.
-  // All three 0 = the shipped frame, bit-identical (see model-glsl birthWeight).
-  u_birthW:     { value: 0 },
-  u_birthLead:  { value: 0 },
-  u_birthRag:   { value: 0 },
+  // Birth ramp: whitewater develops smoothly behind the zipper head so the
+  // lifecycle x = x_head wrap stops slicing drone plan views vertically; #birth=0 reverts.
+  u_birthW:     { value: 0.32 },
+  u_birthLead:  { value: 0.14 },
+  u_birthRag:   { value: 0.55 },
   // Marine-layer fog dial (shaders.js FOG_GLSL/SKY_GLSL): u_fogAmt scales the
   // shipped density (1 = the pre-knob image, exactly — x1.0 is exact in IEEE),
   // u_fogBank arms drifting density banks (0 = uniform layer). state.fog /
@@ -575,7 +573,7 @@ const uniforms = {
   // invalidates the thresholds tuned to it, and accuracy drops. Re-tune S
   // against the honest 'a', THEN flip this. The plumbing and the number stay
   // available in the meantime.
-  u_carrierAmp: { value: 0 },
+  u_carrierAmp: { value: 1 },
   // Instrument for the S re-derivation sweep (shaders.js choppyPos). Scales
   // the cusp parameter as one number so the mis-scaling introduced by the
   // honest carrier amplitude can be READ OFF the fold statistics rather than
@@ -3616,7 +3614,8 @@ function applyHashParams() {
   // #gapfix=1 gates the pocket and the crest on the same mask; #sectioncurl=1
   // makes xi a station quantity — the steady head spills, a shutting section
   // plunges to #sectionxi (0.45..3, default 0.95)
-  if (GAP_FIX_BUILD) uniforms.u_gapFix.value = 1;
+  if (h.get('gapfix') === '0') uniforms.u_gapFix.value = 0;
+  else if (GAP_FIX_BUILD) uniforms.u_gapFix.value = 1;
   if (SECTION_CURL_BUILD) uniforms.u_sectionCurl.value = 1;
   if (h.has('sectionxi')) { const g = Number.parseFloat(h.get('sectionxi')); if (Number.isFinite(g) && g >= 0.45 && g <= 3) uniforms.u_sectionXi.value = g; }
   // comet-head whitewater aging defaults ON (clean-load verdict 2026-08-14);
@@ -3669,7 +3668,7 @@ function applyHashParams() {
     uniforms.u_browPlateauM.value = browTopV;
   }
   const birthV = parseFloat(h.get('birth'));
-  if (h.has('birth') && Number.isFinite(birthV) && birthV > 0) {
+  if (h.has('birth') && Number.isFinite(birthV) && birthV >= 0) {
     uniforms.u_birthW.value = Math.min(birthV, 1);
   }
   const birthLeadV = parseFloat(h.get('birthlead'));
@@ -3748,9 +3747,9 @@ function applyHashParams() {
   // #lamcap=0 puts the flat 20 m ceiling back, for the A/B against the
   // wave-derived S/k one. Revert arm, not a feature flag.
   if (h.get('lamcap') === '0') uniforms.u_lamCap.value = 0;
-  // #amp=1 arms the carrier amplitude. Default OFF pending an S re-tune — see
-  // the uniform's note; the flag is a feature flag, not a revert arm.
-  if (h.get('amp') === '1') uniforms.u_carrierAmp.value = 1;
+  // #amp=0 reverts to the legacy abs(h) estimate; default 1 uses carrier amplitude & smooth phase convergence.
+  if (h.get('amp') === '0') uniforms.u_carrierAmp.value = 0;
+  else if (h.get('amp') === '1') uniforms.u_carrierAmp.value = 1;
   // #throwlen=1 arms the cusp-length throw. Default OFF pending calibration.
   if (h.get('throwlen') === '1') uniforms.u_throwLen.value = 1;
   // #sgrow=1 lets the size signal past the sizeGate/S clamps. Default OFF.

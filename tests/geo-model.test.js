@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { PP_GEO_DATA } from '../data/model/pp_geo_profiles.js';
 import { PRESETS, applyGeoProfile, applyPreset, makeState } from '../shared/params.js';
-import { coastCurve, reefWindow, surferState } from '../web-three/js/model-js.js';
+import { coastCurve, coastCurveSlope, reefWindow, surferState } from '../web-three/js/model-js.js';
 
 
 function modelP(state) {
@@ -83,7 +83,17 @@ test('mapped profiles use measured curvature and OSM validity bounds', () => {
     assert.equal(state.stageStart, profile.stageBoundsM[0]);
     assert.equal(state.stageEnd, profile.stageBoundsM[1]);
     assert.ok(reefWindow(0, P) > 0.95);
-    assert.ok(Math.abs(coastCurve(state.stageEnd + 100, P) - coastCurve(state.stageEnd, P)) < 1e-12);
+    // C1 damped tangent continuity across both stageBounds edges, bounded in far skirt
+    const eps = 1e-4;
+    for (const edge of [state.stageStart, state.stageEnd]) {
+      assert.ok(Math.abs(coastCurveSlope(edge - eps, P) - coastCurveSlope(edge + eps, P)) < 1e-4,
+        `${key} coastCurveSlope discontinuous across edge ${edge}`);
+      const numSlope = (coastCurve(edge + eps, P) - coastCurve(edge - eps, P)) / (2 * eps);
+      assert.ok(Math.abs(numSlope - coastCurveSlope(edge, P)) < 1e-3,
+        `${key} numeric slope ${numSlope} vs coastCurveSlope ${coastCurveSlope(edge, P)}`);
+    }
+    assert.ok(Math.abs(coastCurve(state.stageEnd + 2000, P)) < 400,
+      `${key} far-skirt coastCurve should stay bounded`);
   }
 });
 

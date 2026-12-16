@@ -80,8 +80,12 @@ export function coastCurve(x, P) {
   const synthetic = xx * xx / 5000;
   const stageStart = P.stageStart ?? -110, stageEnd = P.stageEnd ?? 290;
   const gx = clamp(x, stageStart, stageEnd);
-  const measured = (P.contourX2 ?? 1 / 5000) * gx * gx
-                 + (P.contourX3 ?? 0) * gx * gx * gx;
+  const dx = x - gx;
+  const c0 = (P.contourX2 ?? 1 / 5000) * gx * gx
+           + (P.contourX3 ?? 0) * gx * gx * gx;
+  const s0 = 2 * (P.contourX2 ?? 1 / 5000) * gx
+           + 3 * (P.contourX3 ?? 0) * gx * gx;
+  const measured = c0 + s0 * dx / (1 + Math.abs(dx) / 150);
   return mix(synthetic, measured, geoWeight(P));
 }
 
@@ -90,9 +94,12 @@ export function coastCurveSlope(x, P) {
   const xx = mix(x, Math.abs(x), aframe);
   const synthetic = 2 * xx / 5000 * (aframe >= 0.5 ? Math.sign(x) : 1);
   const stageStart = P.stageStart ?? -110, stageEnd = P.stageEnd ?? 290;
-  const measured = x >= stageStart && x <= stageEnd
-    ? 2 * (P.contourX2 ?? 1 / 5000) * x + 3 * (P.contourX3 ?? 0) * x * x
-    : 0;
+  const gx = clamp(x, stageStart, stageEnd);
+  const dx = x - gx;
+  const s0 = 2 * (P.contourX2 ?? 1 / 5000) * gx
+           + 3 * (P.contourX3 ?? 0) * gx * gx;
+  const denom = 1 + Math.abs(dx) / 150;
+  const measured = s0 / (denom * denom);
   return mix(synthetic, measured, geoWeight(P));
 }
 

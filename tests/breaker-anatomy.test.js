@@ -174,7 +174,7 @@ test('the visible crash is concentrated ballistic spray, never raised water geom
   assert.match(main, /new THREE\.InstancedBufferAttribute\(seeds, 3\)/);
   assert.match(shaders, /vec3 velocityWorld = vec3\([\s\S]{0,180}?vec2 along = velocityView\/max\(length\(velocityView\), 1e-4\);/);
   assert.match(shaders, /float filamentLength = breakScale\*\(0\.035 \+ 0\.085\*seedY\)[\s\S]{0,180}?float filamentWidth = breakScale\*\(0\.004 \+ 0\.006\*seedZ\)/);
-  assert.match(shaders, /mv\.xy \+= along\*\(0\.5\*filamentLength\*position\.x\)[\s\S]{0,100}?across\*\(0\.5\*filamentWidth\*position\.y\);/);
+  assert.match(shaders, /gl_VertexID[\s\S]{0,160}?mv\.xy \+= along\*\(0\.5\*filamentLength\*corner0\.x\)[\s\S]{0,100}?across\*\(0\.5\*filamentWidth\*corner0\.y\);/);
   assert.doesNotMatch(shaders, /gl_PointSize|gl_PointCoord|float r = length\(q\)/);
 
   const liftGain = /sprayLift \*= mix\(1\.0, ([\d.]+), crashMode\);/.exec(shaders);
