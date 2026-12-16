@@ -51,6 +51,13 @@ import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { coverScale, clearStation } from './camera-framing.js';
 import { createGestureTracker } from './saver-gestures.js';
+import {
+  FLY_SPRINT_MULT, GLIDE_DURATION_S, FOLLOW_ZOOM_MIN, FOLLOW_ZOOM_MAX,
+  ORBIT_MIN_DISTANCE, ORBIT_MAX_DISTANCE,
+  quinticSmootherstep, flyBaseSpeed, classifyFlyKey, shouldYieldToSurferTrim,
+  computeFlyAxes, stepFlyVelocity, clearOrbitMomentum, applySphericalOrbitOffset,
+  stepZoomMultiplier, intersectWaterOrBed, resolveMaxPolarAngle,
+} from './camera-controls.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
@@ -1164,7 +1171,12 @@ function breakLineJS(x) {
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
-controls.maxDistance = 2000;
+controls.dampingFactor = 0.08;
+controls.zoomToCursor = true;
+controls.screenSpacePanning = false;
+controls.minDistance = ORBIT_MIN_DISTANCE;
+controls.maxDistance = ORBIT_MAX_DISTANCE;
+controls.maxPolarAngle = resolveMaxPolarAngle({ camName: 'Free', camUnder: false });
 
 // ---------- camera aim: the BAKED line owns "where to look" ----------
 // TODO Track 2 cheap partial. The rigs aimed via authored breakLineJS while
@@ -1520,7 +1532,59 @@ const povState = {
 // Aim tracking stops the moment the user grabs the orbit and stays off until
 // the next explicit camera choice: the reader's framing outranks the rig's.
 let userOrbited = false;
-controls.addEventListener('start', () => { userOrbited = true; });
+const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
+let activeGlide = null;
+let camBeforeWaterToggle = null;
+let coverSubmergedByUser = false;
+let pendingSpotReframe = null;
+let spotFreePose = null;
+let spotPointPose = null;
+let followYawOffset = 0;
+let followPitchOffset = 0;
+let followZoomMul = 1;
+let tourYawOffset = 0;
+let tourPitchOffset = 0;
+const tourBasePos = new THREE.Vector3();
+const tourBaseTarget = new THREE.Vector3();
+const flyKeysHeld = new Set();
+let shiftHeld = false;
+const flyVel = new THREE.Vector3();
+const _flyFwd = new THREE.Vector3();
+const _flyRight = new THREE.Vector3();
+const _flyMove = new THREE.Vector3();
+const _flyDesired = new THREE.Vector3();
+const _glidePos = new THREE.Vector3();
+const _glideTarget = new THREE.Vector3();
+const _dblRaycaster = new THREE.Raycaster();
+const _dblNdc = new THREE.Vector2();
+
+function canSmoothGlide() {
+  return hashSyncReady && !screensaverOn && state.speed > 0 && !REDUCED_MOTION.matches;
+}
+
+function resetFlyMotion() {
+  flyVel.set(0, 0, 0);
+}
+
+function syncPolarLimit(camUnderOverride = null) {
+  const camName = CAM_PRESETS[camIdx]?.name;
+  const camUnder = camUnderOverride !== null ? camUnderOverride : (uniforms?.u_camUnder?.value > 0.5);
+  controls.maxPolarAngle = resolveMaxPolarAngle({ camName, camUnder });
+}
+
+function presetStagePose(p) {
+  if (p.name === 'Free' && spotFreePose) return { pos: spotFreePose.pos, target: spotFreePose.target };
+  if (p.name === 'Point' && spotPointPose) return { pos: spotPointPose.pos, target: spotPointPose.target };
+  return { pos: p.pos(), target: p.target() };
+}
+
+controls.addEventListener('start', () => {
+  userOrbited = true;
+  if (activeGlide) {
+    activeGlide = null;
+    clearOrbitMomentum(controls);
+  }
+});
 // The shots that follow the aim point per frame while the user has not taken
 // over. Follow is deliberately absent — it tracks the rider, who already rides
 // the baked line (m4RideSolve), so it aims off the bake by construction.
@@ -1544,33 +1608,98 @@ function diveEyeY(x, z) {
 function coverK() { return coverScale(state.H0, getVis()); }
 function coverEyeM() { return Math.max(0.55, coverK()*COVER_EYE_M); }
 
-function applyCam(i) {
+function applyCam(i, { instant = false, fromQuickToggle = false, forceReset = false } = {}) {
+  if (!fromQuickToggle) camBeforeWaterToggle = null;
   camIdx = i;
   userOrbited = false;
+  coverSubmergedByUser = false;
+  resetFlyMotion();
+  followYawOffset = 0;
+  followPitchOffset = 0;
+  followZoomMul = 1;
+  tourYawOffset = 0;
+  tourPitchOffset = 0;
+  if (forceReset) {
+    spotFreePose = null;
+    spotPointPose = null;
+  }
+  camera.up.set(0, 1, 0);
   const p = CAM_PRESETS[i];
-  camera.position.set(...toWorld(p.pos()));
-  controls.target.set(...toWorld(p.target()));
   // Follow, POV and Tour own the camera every frame; OrbitControls would fight the
   // track. Leaving them restores free orbiting and the wide field of view.
   const scripted = p.name === 'Follow' || p.name === 'POV' || p.name === 'Tour';
   controls.enabled = !scripted;
-  camera.near = p.near || 0.5;
-  if (!scripted || p.name === 'POV') {
-    camera.fov = p.fov || BASE_FOV;
-    camera.updateProjectionMatrix();
-  }
   if (p.name === 'POV') povState.ready = false;
   if (p.name === 'Tour') tourLeg = -1;   // re-entering always cuts immediately
-  controls.update();
+  syncPolarLimit(p.name === 'Dive' ? true : false);
+
+  const shouldGlide = !instant && canSmoothGlide() && p.name !== 'POV' && p.name !== 'Tour';
+  if (!shouldGlide) {
+    activeGlide = null;
+    if (p.name === 'Free' && spotFreePose) {
+      camera.position.set(...toWorld(spotFreePose.pos));
+      controls.target.set(...toWorld(spotFreePose.target));
+    } else if (p.name === 'Point' && spotPointPose) {
+      camera.position.set(...toWorld(spotPointPose.pos));
+      controls.target.set(...toWorld(spotPointPose.target));
+    } else {
+      camera.position.set(...toWorld(p.pos()));
+      controls.target.set(...toWorld(p.target()));
+    }
+    camera.near = p.near || 0.5;
+    if (!scripted || p.name === 'POV') {
+      camera.fov = p.fov || BASE_FOV;
+      camera.updateProjectionMatrix();
+    }
+    if (!scripted) clearOrbitMomentum(controls);
+    else camera.lookAt(controls.target);
+  } else {
+    if (!scripted) clearOrbitMomentum(controls);
+    const toNear = p.near || 0.5;
+    const initialPose = presetStagePose(p);
+    camera.near = Math.min(camera.near, toNear);
+    camera.updateProjectionMatrix();
+    activeGlide = {
+      elapsed: 0,
+      duration: GLIDE_DURATION_S,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      fromFov: camera.fov,
+      toPos: new THREE.Vector3(...toWorld(initialPose.pos)),
+      toTarget: new THREE.Vector3(...toWorld(initialPose.target)),
+      toFov: p.fov || BASE_FOV,
+      toNear,
+      follow: p.name === 'Follow',
+      getPose: p.name === 'Follow'
+        ? null
+        : () => {
+            const pose = presetStagePose(p);
+            return {
+              pos: _glidePos.set(...toWorld(pose.pos)),
+              target: _glideTarget.set(...toWorld(pose.target)),
+              fov: p.fov || BASE_FOV,
+            };
+          },
+    };
+  }
   refreshHUD();
 }
 
 // hard cut to a named shot (Tour legs reuse the presets' own framing)
 function cutToShot(name) {
   userOrbited = false;
+  coverSubmergedByUser = false;
+  tourYawOffset = 0;
+  tourPitchOffset = 0;
+  followYawOffset = 0;
+  followPitchOffset = 0;
+  camera.up.set(0, 1, 0);
   const p = CAM_PRESETS.find((c) => c.name === name);
   camera.position.set(...toWorld(p.pos()));
   controls.target.set(...toWorld(p.target()));
+  tourBasePos.copy(camera.position);
+  tourBaseTarget.copy(controls.target);
+  camera.near = p.near || 0.5;
   camera.fov = p.fov || BASE_FOV;
   camera.updateProjectionMatrix();
   camera.lookAt(controls.target);
@@ -1579,19 +1708,36 @@ function cutToShot(name) {
 // per-frame Follow update: telephoto tracking, zoom ∝ 1/distance (web/ parity:
 // zoom factor clamp(1500/dist, 2, 6.5); fov = 2*atan(1/zoom) is the same
 // mapping web/'s ray basis rd = fw*zoom + ... encodes)
-function updateFollowCam(sWorld) {
+const _followPos = new THREE.Vector3();
+const _followTarget = new THREE.Vector3();
+function computeFollowPose(sWorld) {
   // Stand where the Cliff preset stands — the comment above CAM_PRESETS always
   // said Follow was on the real cliff, but this hardcoded an offset off the old
   // tilted break line instead, which put it out to sea once the line moved.
   const [cx, cy, cz] = cliffStation(cliffStationX());
-  camera.position.set(cx, cy, cz * Z_SIGN);
+  _followPos.set(cx, cy, cz * Z_SIGN);
+  _followTarget.set(sWorld.x, 2.0, sWorld.z * Z_SIGN);   // web/ aims at (x, 2, z)
+  const touring = CAM_PRESETS[camIdx]?.name === 'Tour';
+  const yawOff = touring ? tourYawOffset : followYawOffset;
+  const pitchOff = touring ? tourPitchOffset : followPitchOffset;
+  const zoomMul = touring ? tourZoom : followZoomMul;
+  applySphericalOrbitOffset(_followPos, _followTarget, yawOff, pitchOff);
   // sWorld is the rider group's position, i.e. STAGE coordinates (the group
   // lives under `world`); the camera alone is in world space.
   const dist = Math.hypot(sWorld.x - cx, sWorld.z - cz);
-  const zoom = Math.min(Math.max(1500 / Math.max(dist, 40), 2.0), 6.5);
-  camera.fov = 2 * Math.atan(1 / zoom) * 180 / Math.PI;
-  camera.updateProjectionMatrix();
-  controls.target.set(sWorld.x, 2.0, sWorld.z * Z_SIGN);   // web/ aims at (x, 2, z)
+  const baseZoom = Math.min(Math.max(1500 / Math.max(dist, 40), 2.0), 6.5);
+  const zoom = Math.min(Math.max(baseZoom * zoomMul, 0.7), 16.0);
+  const fov = Math.min(Math.max(2 * Math.atan(1 / zoom) * 180 / Math.PI, 6), 88);
+  return { pos: _followPos, target: _followTarget, fov };
+}
+function updateFollowCam(sWorld) {
+  const { pos, target, fov } = computeFollowPose(sWorld);
+  camera.position.copy(pos);
+  controls.target.copy(target);
+  if (Math.abs(camera.fov - fov) > 1e-4) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
   camera.lookAt(controls.target);
 }
 
@@ -2424,6 +2570,18 @@ function selectPreset(key) {
   explicitHeight = false;
   activeClamp = null;   // applyPreset restored the card ocean; nothing is clamped
   clearActiveMonth();
+  // Clear user orbit and queue re-framing once the frame loop bakes the new break.
+  userOrbited = false;
+  coverSubmergedByUser = false;
+  resetFlyMotion();
+  followYawOffset = 0;
+  followPitchOffset = 0;
+  followZoomMul = 1;
+  tourYawOffset = 0;
+  tourPitchOffset = 0;
+  if (!screensaverOn && CAM_PRESETS[camIdx]?.name !== 'Tour') {
+    pendingSpotReframe = { glide: canSmoothGlide() };
+  }
   // A break change keeps Live. Recompute the peel floor for the new reef
   // and invalidate any in-flight reading for the previous selection.
   if (keepLive) startLiveOcean(liveOceanRevision);
@@ -2561,9 +2719,129 @@ document.addEventListener('fullscreenchange', () => {
 // The wheel zooms the tour's lens (the donor's tour zoom); each entry starts at 1.
 window.addEventListener('wheel', (e) => {
   if (!screensaverOn) return;
-  tourZoom = Math.min(2.5, Math.max(0.5, tourZoom * Math.exp(-e.deltaY * 0.0015)));
+  tourZoom = stepZoomMultiplier(tourZoom, e.deltaY, { ctrlKey: e.ctrlKey });
   e.preventDefault();
 }, { passive: false });
+
+// Interactive Follow & Tour orbit/zoom and canvas double-click focus.
+const scriptedPointers = new Map();
+canvas.addEventListener('pointerdown', (e) => {
+  if (screensaverOn) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName !== 'Follow' && camName !== 'Tour') return;
+  if (e.button !== 0 && e.pointerType !== 'touch') return;
+  if (activeGlide) activeGlide = null;
+  scriptedPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore unsupported */ }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (screensaverOn || !scriptedPointers.has(e.pointerId)) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName !== 'Follow' && camName !== 'Tour') return;
+  const prev = scriptedPointers.get(e.pointerId);
+  if (scriptedPointers.size === 1) {
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
+    const h = Math.max(canvas.clientHeight, 1);
+    const dYaw = -(2 * Math.PI * dx) / h;
+    const dPitch = (2 * Math.PI * dy) / h;
+    if (camName === 'Follow') {
+      followYawOffset += dYaw;
+      followPitchOffset = Math.min(1.15, Math.max(-0.55, followPitchOffset + dPitch));
+    } else {
+      tourYawOffset += dYaw;
+      tourPitchOffset = Math.min(1.15, Math.max(-0.55, tourPitchOffset + dPitch));
+    }
+  } else if (scriptedPointers.size >= 2) {
+    const pts = [...scriptedPointers.entries()];
+    const other = pts.find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const oldDist = Math.hypot(prev.x - other.x, prev.y - other.y);
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+      const newDist = Math.hypot(prev.x - other.x, prev.y - other.y);
+      if (oldDist > 2 && newDist > 2) {
+        const factor = newDist / oldDist;
+        if (camName === 'Follow') {
+          followZoomMul = Math.min(FOLLOW_ZOOM_MAX, Math.max(FOLLOW_ZOOM_MIN, followZoomMul * factor));
+        } else {
+          tourZoom = Math.min(FOLLOW_ZOOM_MAX, Math.max(FOLLOW_ZOOM_MIN, tourZoom * factor));
+        }
+      }
+    }
+  }
+});
+function endScriptedPointer(e) {
+  scriptedPointers.delete(e.pointerId);
+}
+canvas.addEventListener('pointerup', endScriptedPointer);
+canvas.addEventListener('pointercancel', endScriptedPointer);
+canvas.addEventListener('wheel', (e) => {
+  if (screensaverOn) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName === 'Follow') {
+    followZoomMul = stepZoomMultiplier(followZoomMul, e.deltaY, { ctrlKey: e.ctrlKey });
+    e.preventDefault();
+  } else if (camName === 'Tour') {
+    tourZoom = stepZoomMultiplier(tourZoom, e.deltaY, { ctrlKey: e.ctrlKey });
+    e.preventDefault();
+  }
+}, { passive: false });
+
+canvas.addEventListener('dblclick', (e) => {
+  if (screensaverOn || e.button !== 0) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName === 'Follow' || camName === 'POV' || camName === 'Tour') return;
+  const rect = canvas.getBoundingClientRect();
+  if (!(rect.width > 0 && rect.height > 0)) return;
+  _dblNdc.set(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  _dblRaycaster.setFromCamera(_dblNdc, camera);
+  const hit = intersectWaterOrBed(_dblRaycaster.ray.origin, _dblRaycaster.ray.direction, {
+    zSign: Z_SIGN,
+    groundAtStageY: state.geoSpot
+      ? (sx, sz) => cameraFloorY(state.geoSpot, sx, sz, state.bedShape || 0, uniforms.u_waterLevel.value)
+      : null,
+  });
+  if (!hit) return;
+  userOrbited = true;
+  resetFlyMotion();
+  const toTarget = new THREE.Vector3(hit.x, hit.y, hit.z);
+  const toPos = camera.position.clone();
+  const dist = toPos.distanceTo(toTarget);
+  if (dist > 80) {
+    const newDist = Math.max(40, dist * 0.65);
+    toPos.sub(toTarget).normalize().multiplyScalar(newDist).add(toTarget);
+    const floor = cameraFloorY(state.geoSpot, toPos.x, toPos.z * Z_SIGN, state.bedShape || 0, uniforms.u_waterLevel.value);
+    toPos.y = Math.max(toPos.y, (floor ?? -UNMAPPED_DIP_M) + 1.0);
+  }
+  if (!canSmoothGlide()) {
+    activeGlide = null;
+    camera.position.copy(toPos);
+    controls.target.copy(toTarget);
+    syncPolarLimit();
+    clearOrbitMomentum(controls);
+  } else {
+    clearOrbitMomentum(controls);
+    activeGlide = {
+      elapsed: 0,
+      duration: GLIDE_DURATION_S,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      fromFov: camera.fov,
+      toPos,
+      toTarget,
+      toFov: camera.fov,
+      toNear: camera.near,
+      follow: false,
+      getPose: null,
+    };
+  }
+});
 
 function setSectionVisible(visible) {
   showSection = Boolean(visible);
@@ -2583,14 +2861,37 @@ function setMenuOpen(open) {
   }
 }
 
-function runShortcut(key) {
+function toggleQuickWaterView() {
+  const povIdx = CAM_PRESETS.findIndex((c) => c.name === 'POV');
+  const coverIdx = CAM_PRESETS.findIndex((c) => c.name === 'Cover');
+  const waterIdx = state.surfer === 1 && povIdx >= 0 ? povIdx : coverIdx;
+  const inWaterView = camIdx === povIdx || camIdx === coverIdx;
+  if (inWaterView) {
+    const restore = Number.isInteger(camBeforeWaterToggle) && camBeforeWaterToggle !== camIdx
+      ? camBeforeWaterToggle : 0;
+    camBeforeWaterToggle = null;
+    applyCam(restore, { fromQuickToggle: true });
+  } else if (waterIdx >= 0) {
+    camBeforeWaterToggle = camIdx;
+    applyCam(waterIdx, { fromQuickToggle: true });
+  }
+}
+
+function runShortcut(key, { shiftKey = false } = {}) {
   const normalized = key.length === 1 ? key.toLowerCase() : key;
   const n = parseInt(normalized, 10);
   if (n >= 1 && n <= presetKeys.length) {
     selectPreset(presetKeys[n - 1]);
     return true;
   }
-  if (normalized === 'v') applyCam((camIdx + 1) % CAM_PRESETS.length);
+  if (normalized === 'v') {
+    const step = shiftKey ? -1 : 1;
+    applyCam((camIdx + step + CAM_PRESETS.length) % CAM_PRESETS.length);
+  }
+  else if (normalized === 'prev-cam') applyCam((camIdx - 1 + CAM_PRESETS.length) % CAM_PRESETS.length);
+  else if (normalized === 'x') toggleQuickWaterView();
+  else if (normalized === '0' || normalized === 'f') applyCam(0, { forceReset: true });
+  else if (normalized === 'r') applyCam(camIdx, { forceReset: true });
   else if (normalized === 's') { state.surfer = 1 - state.surfer; refreshHUD(); }
   else if (normalized === ' ') { state.paused = !state.paused; refreshHUD(); }
   else if (normalized === 'h') {
@@ -2619,20 +2920,64 @@ function runShortcut(key) {
 
 // ---------- keyboard (parity with web/) ----------
 const presetKeys = Object.keys(PRESETS);
-// A4 steering. Only while a board speed is declared, so #board=0 leaves the
-// arrow keys to whatever else wants them.
+function isTypingTarget(target) {
+  return Boolean(target?.closest?.('input, select, textarea, [contenteditable]'));
+}
+function isMenuNavTarget(target) {
+  return Boolean(target?.closest?.('.fisheye-menubar, .fisheye-panel'));
+}
+// A4 steering. Yields W/S/ArrowUp/ArrowDown to surfer trim ONLY when surfer is
+// enabled and actively riding in Follow or POV with #board > 0.
 function trimKey(e, down) {
-  if (!(riderBoardMps > 0)) return false;
-  if (e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (!down) {
+    if (!trimKeyUp && !trimKeyDown) return false;
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { trimKeyUp = false; return true; }
+    if (k === 'ArrowDown' || k === 's' || k === 'S') { trimKeyDown = false; return true; }
+    return false;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return false;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  const tourLegName = camName === 'Tour' ? TOUR_SHOTS[tourLeg] : null;
+  if (!shouldYieldToSurferTrim({
+    boardMps: riderBoardMps,
+    surferOn: state.surfer === 1,
+    camName,
+    tourLegName,
+  })) return false;
   const k = e.key;
-  if (k === 'ArrowUp' || k === 'w' || k === 'W') { trimKeyUp = down; return true; }
-  if (k === 'ArrowDown' || k === 's' || k === 'S') { trimKeyDown = down; return true; }
+  if (k === 'ArrowUp' || k === 'w' || k === 'W') { trimKeyUp = true; return true; }
+  if (k === 'ArrowDown' || k === 's' || k === 'S') { trimKeyDown = true; return true; }
   return false;
 }
-window.addEventListener('keyup', (e) => { if (trimKey(e, false)) e.preventDefault(); });
-window.addEventListener('blur', () => { trimKeyUp = false; trimKeyDown = false; });
+function flyKey(e, down) {
+  if (!down) {
+    const dir = classifyFlyKey(e.key);
+    return Boolean(dir && flyKeysHeld.delete(dir));
+  }
+  if (screensaverOn || e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (e.defaultPrevented || isTypingTarget(e.target) || isMenuNavTarget(e.target)) return false;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName === 'Follow' || camName === 'POV' || camName === 'Tour') return false;
+  const dir = classifyFlyKey(e.key);
+  if (!dir) return false;
+  flyKeysHeld.add(dir);
+  return true;
+}
+window.addEventListener('keyup', (e) => {
+  shiftHeld = Boolean(e.shiftKey);
+  if (trimKey(e, false)) e.preventDefault();
+  if (flyKey(e, false)) e.preventDefault();
+});
+window.addEventListener('blur', () => {
+  trimKeyUp = false;
+  trimKeyDown = false;
+  flyKeysHeld.clear();
+  shiftHeld = false;
+});
 
 window.addEventListener('keydown', (e) => {
+  shiftHeld = Boolean(e.shiftKey);
   // The screensaver owns the keyboard: left and right step the break, any
   // other key leaves. Modifier-only presses are not a decision to leave.
   if (screensaverOn) {
@@ -2643,6 +2988,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (trimKey(e, true)) { e.preventDefault(); return; }
+  if (flyKey(e, true)) { e.preventDefault(); return; }
   if (e.key === 'Escape' && document.body.classList.contains('menu-open')) {
     setMenuOpen(false);
     return;
@@ -2662,10 +3008,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  // Buttons own Space/letter input while the drawer is open. Without this,
-  // activating a visible control could also trigger its keyboard shortcut.
-  if (e.target.closest('button, summary, input, select, textarea')) return;
-  if (runShortcut(e.key) && e.key === ' ') e.preventDefault();
+  if (isTypingTarget(e.target)) return;
+  // Buttons/summaries own Space/Enter activation; letter/number camera shortcuts still work
+  // after closing the drawer (when menuToggle holds focus).
+  if (e.target.closest('button, summary') && (e.key === ' ' || e.key === 'Enter')) return;
+  if (runShortcut(e.key, { shiftKey: e.shiftKey }) && e.key === ' ') e.preventDefault();
 });
 
 // ---------- cross-section overlay ----------
@@ -3160,6 +3507,17 @@ function frame(now) {
   // of twelve baked cells (measure_cover_aim.mjs, 2026-09-01). The centroid is
   // insensitive to the order; the Cover point is not.
   updateAim((!state.paused && Number.isFinite(dt)) ? dt * state.speed : 0);
+  if (pendingSpotReframe) {
+    const reframeGlide = pendingSpotReframe.glide;
+    pendingSpotReframe = null;
+    if (!screensaverOn && CAM_PRESETS[camIdx]?.name !== 'Tour') {
+      const tx = aimOn() ? aimState.x : 0;
+      const tz = aimOn() ? aimState.z : breakLineJS(0);
+      spotFreePose = { pos: [tx - 180, 55, tz - 270], target: [tx, 0, tz] };
+      spotPointPose = { pos: [tx, 560, tz + 100], target: [tx, 0, tz + 40] };
+      applyCam(camIdx, { instant: !reframeGlide });
+    }
+  }
   // Underwater is a camera state, not a fragment test: sample the JS twin's
   // surface height under the eye. gl_FrontFacing would conflate "below the
   // water" with "under M2's folded lip", which is a different thing entirely.
@@ -3229,7 +3587,16 @@ function frame(now) {
       const poseTime = authoritative?.meta?.time ?? simTime;
       const sWorld = updateSurfer(surferGroup, poseTime, riderP,
         { ride: poseRide, surface: authoritative });
-      if (following) updateFollowCam(sWorld);
+      if (following) {
+        if (activeGlide && activeGlide.follow) {
+          const fp = computeFollowPose(sWorld);
+          activeGlide.toPos.copy(fp.pos);
+          activeGlide.toTarget.copy(fp.target);
+          activeGlide.toFov = fp.fov;
+        } else {
+          updateFollowCam(sWorld);
+        }
+      }
       if (pov && authoritative) {
         updatePovCam(sWorld, poseRide, authoritative,
           (!state.paused && Number.isFinite(dt)) ? dt * state.speed : 0);
@@ -3246,6 +3613,72 @@ function frame(now) {
     lastRiderSurface = null;
   }
 
+  // ---------- 6-DoF free-fly navigation (WASD / Arrows + E/Q/Z + Shift) ----------
+  if (!following && !pov && !touring) {
+    const axes = computeFlyAxes(flyKeysHeld);
+    if (axes.active) {
+      if (activeGlide) activeGlide = null;
+      if (!userOrbited) {
+        userOrbited = true;
+        clearOrbitMomentum(controls);
+      }
+      camera.getWorldDirection(_flyFwd).normalize();
+      _flyRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      _flyRight.y = 0;
+      if (_flyRight.lengthSq() > 1e-6) _flyRight.normalize();
+      else _flyRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      _flyMove.set(0, 0, 0)
+        .addScaledVector(_flyFwd, axes.f)
+        .addScaledVector(_flyRight, axes.r)
+        .addScaledVector(_worldUp, axes.lift);
+      if (_flyMove.lengthSq() > 1) _flyMove.normalize();
+      const flyDist = camera.position.distanceTo(controls.target);
+      const speed = flyBaseSpeed(flyDist) * (shiftHeld ? FLY_SPRINT_MULT : 1);
+      _flyDesired.copy(_flyMove).multiplyScalar(speed);
+    } else {
+      _flyDesired.set(0, 0, 0);
+    }
+    stepFlyVelocity(flyVel, _flyDesired, dt);
+    if (flyVel.lengthSq() > 0) {
+      camera.position.addScaledVector(flyVel, dt);
+      controls.target.addScaledVector(flyVel, dt);
+      if (CAM_PRESETS[camIdx]?.name === 'Cover' && (axes.lift < 0 || flyVel.y < -0.5)) {
+        const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+        if (Number.isFinite(s) && camera.position.y < s) coverSubmergedByUser = true;
+      }
+    }
+  } else {
+    resetFlyMotion();
+  }
+
+  // ---------- smooth quintic camera glide ----------
+  if (activeGlide) {
+    activeGlide.elapsed += dt;
+    const u = Math.min(1, activeGlide.elapsed / Math.max(activeGlide.duration, 1e-4));
+    const k = quinticSmootherstep(u);
+    const dest = activeGlide.getPose ? activeGlide.getPose() : null;
+    const toPos = dest ? dest.pos : activeGlide.toPos;
+    const toTarget = dest ? dest.target : activeGlide.toTarget;
+    const toFov = dest ? dest.fov : activeGlide.toFov;
+    camera.position.lerpVectors(activeGlide.fromPos, toPos, k);
+    controls.target.lerpVectors(activeGlide.fromTarget, toTarget, k);
+    const nextFov = THREE.MathUtils.lerp(activeGlide.fromFov, toFov, k);
+    if (Math.abs(camera.fov - nextFov) > 1e-4) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(controls.target);
+    if (u >= 1) {
+      camera.near = activeGlide.toNear;
+      camera.updateProjectionMatrix();
+      activeGlide = null;
+      if (!following && !pov && !touring) {
+        syncPolarLimit();
+        clearOrbitMomentum(controls);
+      }
+    }
+  }
+
   // ---------- aim tracking (see "camera aim" above) ----------
   // The active aim-driven shot re-poses from its own closures every frame, so
   // a tide-moved bake GLIDES the frame (the closures read the smoothed aim
@@ -3253,21 +3686,37 @@ function frame(now) {
   // Stops for good once the user grabs the orbit; Follow frames are excluded
   // (the rider track owns them); with #aim=0 or no bake, aimOn() is false and
   // the rigs keep their set-once authored framing exactly as before.
-  if (!following && !pov && aimOn() && !userOrbited) {
+  if (!following && !pov && !activeGlide && aimOn() && !userOrbited) {
     const shot = touring ? TOUR_SHOTS[tourLeg] : CAM_PRESETS[camIdx].name;
     if (AIM_SHOTS.has(shot)) {
       const p = CAM_PRESETS.find((c) => c.name === shot);
       camera.position.set(...toWorld(p.pos()));
       controls.target.set(...toWorld(p.target()));
-      // Tour skips controls.update() below, so orient explicitly there.
-      if (touring) camera.lookAt(controls.target);
+      if (touring) {
+        tourBasePos.copy(camera.position);
+        tourBaseTarget.copy(controls.target);
+      }
     }
+  }
+  if (touring && !following) {
+    if (tourYawOffset || tourPitchOffset) {
+      camera.position.copy(tourBasePos);
+      controls.target.copy(tourBaseTarget);
+      applySphericalOrbitOffset(camera.position, controls.target, tourYawOffset, tourPitchOffset);
+    }
+    camera.lookAt(controls.target);
   }
 
   // OrbitControls.update() re-derives position from its spherical state and
   // would undo the follow/tour track (enabled=false only blocks input, not
   // update)
-  if (!following && !pov && !touring) controls.update();
+  if (!following && !pov && !touring && !activeGlide) {
+    const curSurf = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    const underNow = uniforms.u_camUnder.value > 0.5
+      || (Number.isFinite(curSurf) && camera.position.y < curSurf);
+    syncPolarLimit(underNow);
+    controls.update();
+  }
   // ---------- world-collision clamp (#noclip=1 disables) ----------
   // Going under WATER is a feature (Snell's window pass); going under the BED
   // or out into the skirt void is not. Eased, not snapped, so a clamped drag
@@ -3321,9 +3770,16 @@ function frame(now) {
     const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
     if (Number.isFinite(s)) camera.position.y = Math.min(camera.position.y, s - DIVE_UNDER_M);
   }
-  if (!userOrbited && CAM_PRESETS[camIdx].name === 'Cover') {
+  if (CAM_PRESETS[camIdx].name === 'Cover') {
     const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
-    if (Number.isFinite(s)) camera.position.y = Math.max(camera.position.y, s + COVER_FLOAT_M);
+    if (Number.isFinite(s)) {
+      if (coverSubmergedByUser && camera.position.y >= s + COVER_FLOAT_M + 0.25) {
+        coverSubmergedByUser = false;
+      }
+      if (!coverSubmergedByUser) {
+        camera.position.y = Math.max(camera.position.y, s + COVER_FLOAT_M);
+      }
+    }
   }
   // Read submersion AFTER scripted cameras have moved. POV already owns an
   // authoritative surface sample at its source; other cameras retain the
@@ -3332,6 +3788,7 @@ function frame(now) {
     ? lastRiderSurface.position.y
     : oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
   uniforms.u_camUnder.value = camera.position.y < camSurfaceY ? 1 : 0;
+  syncPolarLimit();
   kelpForest.visible = uniforms.u_camUnder.value > 0.5 && uniforms.u_depthMix.value > 0.5;
   // The dome sits under `world`, so its position is the eye in STAGE
   // coordinates; the same vector is the fragment shaders' eye (u_camStage).
@@ -3424,7 +3881,7 @@ function startLiveOcean(revision, typedH0 = NaN) {
     });
 }
 
-function applyLiveParams(h, { shapeChanged = false } = {}) {
+function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } = {}) {
   setVisualGain(h.get('vis'), { refresh: false });
   // A same-page permalink can replace a live reading without naming a
   // preset. Restore the reef's own period and height before applying it.
@@ -3563,7 +4020,9 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // URL-owned clean mode is intentionally not recoverable from inside the
   // frame. The H shortcut still uses hidepanel alone and keeps Show controls.
   document.body.classList.toggle('controls-disabled', !controlsVisible);
-  applyCam(ci >= 0 ? ci : 0);
+  spotFreePose = null;
+  spotPointPose = null;
+  applyCam(ci >= 0 ? ci : 0, { instant: true });
   // The screensaver last: it takes over the camera, the clock and the controls
   // just set, and gives them back when it ends.
   const wantSaver = h.get('screensaver') === '1';
@@ -3947,7 +4406,7 @@ addEventListener('hashchange', (e) => {
   // needsReloadForHash. Removing a boot-only flag must reload too.
   const prev = new URL(e.oldURL, location.href).hash;
   if (needsReloadForHash(location.hash, prev)) { location.reload(); return; }
-  applyLiveParams(readSceneParams());
+  applyLiveParams(readSceneParams(), { instant: true });
   refreshHUD();
 });
 
@@ -3998,7 +4457,7 @@ window.__pointbreak = {
   foamField,
   setFoamField: (on) => { uniforms.u_foamFieldMix.value = on ? 1 : 0; },
   // setView takes STAGE coordinates, like every pos()/target() closure.
-  setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); controls.update(); },
+  setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); activeGlide = null; resetFlyMotion(); userOrbited = true; camera.up.set(0, 1, 0); syncPolarLimit(); clearOrbitMomentum(controls); },
   // The stage -> world sign (see MIRROR above). `camera` below is WORLD space;
   // instruments that want the eye in stage coordinates use toStage.
   mirror: MIRROR, zSign: Z_SIGN, toWorld, toStage,

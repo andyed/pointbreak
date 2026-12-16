@@ -207,9 +207,22 @@ read, so the knob looked wired and was not. `#direction=` is not a rename: it
 implements the MODEL.md §2.6 ownership split, carries the CDIP **from** bearing
 through measured spot geometry, and uses the stated 15 m reference depth.
 
+## Camera & Free-Fly Controls
+
+* **6-DoF Free-Fly (`WASD` / `Arrows` + `E` / `Q` / `Z` + `Shift`):**
+  In `Free` and any static vantage (`Cliff`, `Lookout`, `Lineup`, `Drone`, `Cover`, `Dive`, `Point`), `W`/`S` or `ArrowUp`/`ArrowDown` flies along the camera's 3D view-forward direction, `A`/`D` or `ArrowLeft`/`ArrowRight` strafes horizontally along view-right, and `E` climbs while `Q` or `Z` descends. Flight speed scales smoothly with target distance (`clamp(dist * 0.45, 18, 120)` m/s) with rate-independent exponential damping (`14 / s`) and `3×` sprint while holding `Shift`. Pressing fly keys from a static preset hands off seamlessly from the current camera pose. Keys are ignored when typing in an input, select, textarea, or menu, or while holding `Cmd`/`Ctrl`/`Alt`. `W`/`S`/`ArrowUp`/`ArrowDown` yield to surfer trim only when `surfer=1` and riding with `#board=` in `Follow` or `POV`.
+* **Mouse & Trackpad Orbit / Pan / Zoom:**
+  `OrbitControls` uses cursor-centric zoom (`zoomToCursor`), horizontal ocean-plane panning (`screenSpacePanning = false`, right-drag / Shift-drag / 2-finger horizontal swipe `deltaX`), softened trackpad pinch (`2.4×` instead of `10×`), and distance/polar guards (`minDistance = 2.5 m`, `maxDistance = 2200 m`, `maxPolarAngle = 0.495π` above water, relaxed in `Cover`, `Dive`, and underwater).
+* **Double-Click Wave / Reef Focus:**
+  Double-clicking the ocean or coastal bluff raycasts against the above-water DEM bed and sea level `y = 0` and smoothly glides `controls.target` (dollying `35%` closer when > 80 m away) onto that section.
+* **Preset Cycling, Quick Water Toggle & Reset:**
+  `V` / `Shift+V` cycles forward/backward through camera presets (`~0.50 s` quintic `smootherstep` glide, interruptible on drag/fly; boot, URL `hashchange`, `#speed=0`, `prefers-reduced-motion: reduce`, `POV`, `Tour`, and `__pointbreak.setView` snap cleanly with zero damping bleed). `X` quick-toggles water-level `POV` (when surfer is on) or `Cover` (when surfer is off) and restores the previous camera on second press. `0` / `F` jumps to `Free` orbit; `R` re-centers the active camera preset. Switching surf breaks (`1`–`7` or break menu) clears user orbit and re-frames onto the newly chosen break.
+* **`Follow` & `Tour` Interactive Orbit / Zoom + `Cover` Wave Float:**
+  Dragging adds a spherical yaw/pitch offset around the surfer or tour target (`Follow` and all `Tour` legs), and scroll/pinch adjusts the zoom multiplier (`0.45×`–`2.8×`); re-selecting a preset or pressing `R` resets offsets. Gently orbiting/panning in `Cover` keeps the `0.5 m` (`COVER_FLOAT_M`) crest clearance active unless you explicitly fly underwater with `Q`/`Z`.
+
 ## Riding it: W / S (2026-09-20)
 
-With `#board=` set, **W** and **S** steer the rider up and down the wave face.
+With `#board=` set and `surfer=1` in `Follow` or `POV`, **W** / **ArrowUp** and **S** / **ArrowDown** steer the rider up and down the wave face (outside `Follow`/`POV`, or with the surfer off, `WASD`/`Arrows` fly the camera).
 That is the whole input, and it is not a throttle — on a wave your speed *is*
 your position. Tight in the pocket the water is steep and you are fast; out on
 the shoulder it is gentle and you are slow. The 6–16 m band the line sweeps is
