@@ -14,7 +14,8 @@ const RESERVED = new Set(['flat', 'smooth', 'noperspective', 'sample', 'patch',
 // build (CLAUDE.md 2026-08-11) — unmaintained, so its lint state must not
 // gate npm test.
 const files = ['shared/model-glsl.js', 'shared/breaker-profile-glsl.js',
-               'web-three/js/shaders.js', 'web-three/js/whitewater-material.js',
+               'web-three/js/shaders.js', 'web-three/js/foam-field.js',
+               'web-three/js/whitewater-material.js',
                'web-three/js/tube.js', 'web-three/js/breaking-foam-volume.js',
                'web-three/js/breaking-foam-material.js', 'web-three/js/buildings.js',
                'web-three/js/paths.js', 'web-three/js/trees.js'];

@@ -43,6 +43,7 @@ import { derivedOceanForcing, describeForcing } from './forcing.js';
 import { applyConditionDay, nextGoodDay, CONDITION_DAYS } from './conditions.js';
 import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
+import { createFoamField } from './foam-field.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
          nightLightAmount, litDirection } from './clock.js';
@@ -341,6 +342,9 @@ const uniforms = {
   u_fftGain:    { value: 2.0 }, // FFT slope gain, #fftg= (look knob; 2.0 matched the noise's slope energy by eye)
   u_fftSlope0:  { value: fftSea.slope[0] },   // 211 m tile: (slope.x, slope.z, h)
   u_fftSlope1:  { value: fftSea.slope[1] },   // 27.3 m tile
+  u_foamFieldTex:    { value: null },         // populated right after foamField creation below
+  u_foamFieldBounds: { value: new THREE.Vector4(-420, -340, 840, 680) },
+  u_foamFieldMix:    { value: 1 },            // persistent OceanFoamField carpet; #foamfield=0 reverts
   // FD normal step = one CORE cell (the stretch leaves 80% of segments on the stage)
   u_cell:     { value: new THREE.Vector2(STAGE_W / (SEG_X * CORE), STAGE_D / (SEG_Z * CORE)) },
   u_T:        { value: state.T },
@@ -598,6 +602,10 @@ const uniforms = {
   u_landSkipM:  { value: 6.0 },
 };
 applyBed(uniforms, state.geoSpot, state.tide || 0, state.bedShape || 0);
+// Persistent GPU OceanFoamField ping-pong FBO (256x256, seek-safe 48-step pre-warm).
+const foamField = createFoamField(renderer, uniforms, SECTION_DEFINES);
+uniforms.u_foamFieldTex.value = foamField.texture;
+uniforms.u_foamFieldBounds.value.copy(foamField.bounds);
 
 // Wrap-ramp width spec from the hash (#wrapw / #wrapl); null = shipped width.
 let wrapWidthSpec = null;
@@ -3268,6 +3276,10 @@ function frame(now) {
   // the FFT sea is a pure function of sim time, so it advances only when the
   // clock does and costs nothing on a paused frame
   if (uniforms.u_fft.value > 0 && simTime !== fftLastT) { fftSea.update(simTime); fftLastT = simTime; }
+  if (uniforms.u_foamFieldMix.value > 0) {
+    foamField.update(simTime);
+    uniforms.u_foamFieldTex.value = foamField.texture;
+  }
   if (breakingFoamVolume?.mesh.visible) breakingFoamVolume.update(renderer);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -3587,6 +3599,7 @@ function applyHashParams() {
   if (h.get('sheen') === '0') uniforms.u_sheen.value = 0;
   if (h.get('cliff') === '0') uniforms.u_cliff.value = 0;
   if (h.get('froth') === '0') uniforms.u_froth.value = 0;
+  if (h.get('foamfield') === '0') uniforms.u_foamFieldMix.value = 0;
   if (h.get('sea') === '0')   uniforms.u_sea.value = 0;
   if (h.get('buildings') === '0') buildingsLayer.setEnabled(false);
   else if (h.get('buildings') === '1') buildingsLayer.setEnabled(true);
@@ -3904,6 +3917,8 @@ window.__pointbreak = {
   // instruments: the FFT wind sea (fft-sea.js) and a free-camera setter so a
   // headless capture can stand anywhere without a CAM_PRESETS entry
   fftSea,
+  foamField,
+  setFoamField: (on) => { uniforms.u_foamFieldMix.value = on ? 1 : 0; },
   // setView takes STAGE coordinates, like every pos()/target() closure.
   setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); controls.update(); },
   // The stage -> world sign (see MIRROR above). `camera` below is WORLD space;
@@ -3912,7 +3927,11 @@ window.__pointbreak = {
   camera, controls, state, surferGroup, sprayPoints, uniforms,
   sim: () => simTime,
   setSim: (t) => {
-    if (Number.isFinite(t)) { simTime = t; povState.ready = false; }
+    if (Number.isFinite(t)) {
+      if (t !== simTime) foamField.reset();
+      simTime = t;
+      povState.ready = false;
+    }
   },
   riderSurfaceMode: () => riderSurfaceAuthoritative ? 'gpu' : 'legacy',
   setRiderSurfaceMode: (mode) => {
