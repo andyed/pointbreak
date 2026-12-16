@@ -56,11 +56,11 @@ void main() {
     return;
   }
 
-  // Local propagation direction from the single phase authority (rayPhase).
+  // Local propagation direction from the warped wave phase (wavePhaseAt).
   float e = 2.0;
   vec2 pg = vec2(
-    rayPhase(xz + vec2(e, 0.0)) - rayPhase(xz - vec2(e, 0.0)),
-    rayPhase(xz + vec2(0.0, e)) - rayPhase(xz - vec2(0.0, e))
+    wavePhaseAt(xz + vec2(e, 0.0), t) - wavePhaseAt(xz - vec2(e, 0.0), t),
+    wavePhaseAt(xz + vec2(0.0, e), t) - wavePhaseAt(xz - vec2(0.0, e), t)
   ) / (2.0 * e);
   vec2 waveDir = length(pg) > 1e-4 ? normalize(pg) : vec2(0.0, 1.0);
   vec2 alongDir = vec2(waveDir.y, -waveDir.x);
@@ -73,7 +73,7 @@ void main() {
   vec4 curSample = texture2D(u_ffPrev, vUv);
   float prevE = curSample.b;
   float w = 2.0 * PI / max(u_T, 1.0);
-  float theta = w * t - rayPhase(xz);
+  float theta = w * t - wavePhaseAt(xz, t);
   float borePush = smoothstep(-0.30, 0.80, cos(theta));
   float shoreBrake = smoothstep(0.15, 1.25, rawDep);
   float undertow = -0.28 * (1.0 - borePush) * smoothstep(0.9, 3.6, rawDep);
@@ -114,7 +114,7 @@ void main() {
   float brkW = mix(reef * mask, max(reef * mask, gate), u_depthMix);
   float brk = inside * brkW;
 
-  float env = setEnv(rayS(xz), t);
+  float env = setEnvAt(xz, t);
   float env2 = env * env;
   vec4 life = breakerLifecycleAtX(x, t);
   float frontWidth = (2.8 + 0.90 * life.x) * max(u_frontW, 0.05);
@@ -165,6 +165,7 @@ export function buildFoamFieldConfigKey(uniforms) {
     g('u_psiMix', 1),
     g('u_shelterMix', 1),
     g('u_aframe', 0),
+    g('u_crestWarp', 1).toFixed(3),
     g('u_vis', 1).toFixed(3),
     (cf?.x ?? 0).toFixed(7),
     (cf?.y ?? 0).toFixed(9),

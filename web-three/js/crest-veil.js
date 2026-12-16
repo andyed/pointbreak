@@ -81,7 +81,7 @@ void main(){
   float w  = 2.0*PI/u_T;
   float kk = kLocalAt(vec2(x0, zb));
   float kz = max(kk*cos(swellPhi()), 0.25*kk);
-  float thetaW = mod(w*tE - rayPhase(vec2(x0, zb)) + PI, 2.0*PI) - PI;
+  float thetaW = mod(w*tE - wavePhaseAt(vec2(x0, zb), tE) + PI, 2.0*PI) - PI;
   float tb = thetaW/w;                                    // s past the break line; negative = still standing up
   float zc = zb + thetaW/kz;
 
@@ -95,6 +95,7 @@ void main(){
   // When: in as the wave stands up, through the throw, off the white water after.
   float when = smoothstep(-3.0, -1.2, tb)*(1.0 - smoothstep(2.0, 4.0, tb));
   float env = setEnv(rayS(vec2(x0, zb)), tE);
+  env = setEnvAt(vec2(x0, zb), tE);
   float activity = env*env*reefWindow(x0)*breakMask(x0);
   float amount = u_veil*when*activity*smoothstep(VEIL_MIN_H, VEIL_FULL_H, hP);
   if (amount <= 0.002) return;

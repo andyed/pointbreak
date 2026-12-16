@@ -106,6 +106,8 @@ uniform float u_lipSize;    // 1 = the pocket->whitewater path carries foamSizeA
 uniform float u_stripeLife; // 1 = per-stripe along-crest lifecycle clock (#slife=1), default 0
 uniform float u_pitchOdd;   // 1 = #pitch=0 A/B revert: the pre-2026-08-18 ODD skew map
                             // (and its q schedule), which cannot pitch at all. 0 = shipped.
+uniform float u_crestWarp;  // 1 = directional swell spread crest bowls + 2D reef bend (#warp=0 reverts)
+uniform float u_setRefPhase;// stage-median rayPhase along the shipped break line (for finite-depth cg)
 uniform vec2 u_breakX;      // x range the texture spans
 uniform vec2 u_breakZ;      // decode window for z
 // Rider solved CPU-side against the same baked line and passed in: with an
@@ -650,6 +652,25 @@ float bedTexel(ivec2 p){
   return mix(u_bedElev.x, u_bedElev.y, unit);
 }
 
+// Smoothed 2D contour-relative elevation anomaly (m) packed into u_bed.b
+// (0,1 sentinel = 0 m, [2..254] = [-6, +6] m, 128 = 0 m).
+float bedAnomTexel(ivec2 p){
+  ivec2 q = clamp(p, ivec2(0), ivec2(u_bedSize) - ivec2(1));
+  float b = texelFetch(u_bed, q, 0).b * 255.0;
+  if (b < 1.5) return 0.0;
+  return clamp((b - 128.0) / 126.0 * 6.0, -6.0, 6.0);
+}
+float bedAnomM(vec2 xz){
+  if (u_depthMix < 0.5 || u_bedShape > 0.5) return 0.0;
+  vec2 uv = (xz - u_bedRect.xy) / max(u_bedRect.zw - u_bedRect.xy, vec2(1e-3));
+  vec2 tc = clamp(uv, 0.0, 1.0) * (u_bedSize - 1.0);
+  ivec2 i0 = ivec2(floor(tc));
+  vec2 f = tc - vec2(i0);
+  float a00 = bedAnomTexel(i0),                a10 = bedAnomTexel(i0 + ivec2(1, 0));
+  float a01 = bedAnomTexel(i0 + ivec2(0, 1)),  a11 = bedAnomTexel(i0 + ivec2(1, 1));
+  return mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+}
+
 // Brow sharpening (#brow=). Monotone remap of height-above-water inside the
 // band [BROW_LO, u_browPlateauM], identity outside it in BOTH directions: at or
 // below BROW_LO nothing moves (the beach, the talus, the swash and every
@@ -899,11 +920,65 @@ float psiLookup(float zc){
 // close. At 1 it is kappa*x + Psi(zc) — the same separation of variables, with
 // the shore-normal part integrated over the real depth instead of assumed
 // constant. A-frame folds x here exactly as rayS does.
+// 2D reef-finger bathymetric phase bend (relative to the 1D x=0 Psi transect).
+// Shallower 2D reef fingers slow phase speed (k_2D > k_1D -> crest lags slightly
+// seaward and flanks wrap into deeper channels); soft-bounded so rayPhase remains
+// strictly monotone in z.
+float reefPhaseBend(vec2 xz){
+  if (u_crestWarp <= 0.0 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_bedShape > 0.5 || u_aframe > 0.5) return 0.0;
+  float anom = bedAnomM(xz);
+  float dep = max(modelDepthM(xz), 0.8);
+  float kk = kLocalAt(xz);
+  float shoalW = smoothstep(26.0, 4.5, dep) * smoothstep(0.35, 1.4, dep);
+  float rel = clamp(anom / max(dep, 1.8), -0.50, 0.55);
+  float raw = 0.5 * kk * rel * 36.0 * shoalW * clamp(u_crestWarp, 0.0, 1.5);
+  float outPhi = 0.90 * raw / (0.90 + abs(raw));
+  if (!(outPhi == outPhi)) outPhi = 0.0;
+  return outPhi;
+}
+
 float rayPhase(vec2 xz){
   float legacy = (2.0*PI/LAM)*rayS(xz);
   float xx = mix(xz.x, abs(xz.x), u_aframe);
   float baked = u_refrKappa*xx + psiLookup(contourZ(xz));
-  return mix(legacy, baked, u_psiMix*u_depthMix);
+  return mix(legacy, baked, u_psiMix*u_depthMix) + reefPhaseBend(xz);
+}
+
+// Narrow-band directional swell spread (sigma_theta ~ 9-14 deg, delta_f ~ 8-13%):
+// three companion wave trains around the primary carrier produce 180-340 m crest
+// peak-and-saddle bowls (ampScale ~ 0.64..1.30, RMS-conserved) and smooth, non-
+// inverting meandering phase warble (|deltaPhi| <= ~0.52 rad). Reverted cleanly
+// when u_crestWarp == 0 (#warp=0).
+void crestWarpState(vec2 xz, float t, out float phaseDelta, out float ampScale){
+  float warp = clamp(u_crestWarp, 0.0, 1.5);
+  if (warp <= 0.001) { phaseDelta = 0.0; ampScale = 1.0; return; }
+  float w = 2.0*PI/max(u_T, 1.0);
+  float phi = swellPhi();
+  float cp = cos(phi), sp = sin(phi);
+  float xx = mix(xz.x, abs(xz.x), u_aframe);
+  float xc = xx*cp - xz.y*sp;
+  float zc = xx*sp + xz.y*cp;
+  float a1 = 0.25 * warp;
+  float a2 = 0.18 * warp;
+  float a3 = 0.13 * warp;
+  float p1 =  0.085*w*t - 0.0195*xc - 0.0045*zc + 0.70;
+  float p2 = -0.075*w*t + 0.0255*xc + 0.0038*zc + 2.40;
+  float p3 =  0.130*w*t - 0.0410*xc - 0.0068*zc + 4.90;
+  float C = 1.0 + a1*cos(p1) + a2*cos(p2) + a3*cos(p3);
+  float S =       a1*sin(p1) + a2*sin(p2) + a3*sin(p3);
+  float rmsNorm = inversesqrt(1.0 + a1*a1 + a2*a2 + a3*a3);
+  phaseDelta = atan(S, max(C, 0.30));
+  ampScale   = sqrt(C*C + S*S) * rmsNorm;
+  if (!(phaseDelta == phaseDelta)) phaseDelta = 0.0;
+  if (!(ampScale == ampScale)) ampScale = 1.0;
+}
+float crestPhaseWarp(vec2 xz, float t){
+  float dp, amp;
+  crestWarpState(xz, t, dp, amp);
+  return dp;
+}
+float wavePhaseAt(vec2 xz, float t){
+  return rayPhase(xz) - crestPhaseWarp(xz, t);
 }
 
 // Carrier crest with group envelope. Groups travel at cg = c/2 (deep-water).
@@ -925,6 +1000,15 @@ float groupSpeedM(){
   return mix(G*u_T/(4.0*PI), 0.5*LAM/u_T, u_cgLegacy);
 }
 
+// Finite-depth group-to-phase speed ratio n(kh) = 0.5*(1 + 2kh/sinh(2kh)) in [0.5, 1.0].
+float groupRatioAt(vec2 xz){
+  float dep = max(modelDepthM(xz), 0.25);
+  float kh  = clamp(kLocalAt(xz)*dep, 0.01, 8.0);
+  float e2  = 2.0*kh;
+  float sh  = 0.5*(exp(e2) - exp(-e2));
+  return clamp(0.5*(1.0 + e2/max(sh, 1e-4)), 0.5, 1.0);
+}
+
 // The one set-cycle phase, radians — setEnv and setupLiftM must share it or
 // the whitewater and the shoreline breathe disagree about when the set is in.
 // tRef re-references the pattern so a set peaks AT THE LIVE LINE (s = u_setRef)
@@ -939,10 +1023,34 @@ float setPhase(float s, float t){
   return 2.0*PI*u_dF*(t - tRef - s/cg);
 }
 
+// Finite-depth spatial set phase using integrated phase travel time tauP = rayPhase/w
+// converted through n(kh) relative to the break-line phase anchor u_setRefPhase:
+// deep water approaches 2*tauP, while surf-zone envelopes slow to stay locked
+// behind refracted crests instead of rushing ahead at deep-water 11 m/s.
+float setPhaseAt(vec2 xz, float t){
+  if (u_cgLegacy > 0.5 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_setAnchor < 0.5) {
+    return setPhase(rayS(xz), t);
+  }
+  float w = 2.0*PI/max(u_T, 1e-3);
+  float tauP = rayPhase(xz)/w;
+  float tauPRef = u_setRefPhase/w;
+  float dTauP = tauP - tauPRef;
+  float nLoc = groupRatioAt(xz);
+  float nRef = 0.88;
+  float invN = dTauP >= 0.0
+    ? 0.5*(1.0/nRef + 1.0/nLoc)
+    : mix(1.0/nRef, 1.0/nLoc, 0.65);
+  float tauG = SET_ANCHOR_S + dTauP*clamp(invN, 1.0, 2.0);
+  return 2.0*PI*u_dF*(t - tauG);
+}
+
 // Modulation depth u_setDepth (see its header): peak is (1-m)+m = 1 for every
 // m, trough is 1-2m. m = 0.425 -> floor 0.15; #env=0 -> m = 0.5, floor 0.
 float setEnv(float s, float t){
   return (1.0 - u_setDepth) + u_setDepth*cos(setPhase(s, t));
+}
+float setEnvAt(vec2 xz, float t){
+  return (1.0 - u_setDepth) + u_setDepth*cos(setPhaseAt(xz, t));
 }
 
 // ---------- wave setup / setdown: the minute-scale shoreline breath ----------
@@ -981,7 +1089,7 @@ float setEnv(float s, float t){
 float setupPeakM(){ return 0.3*u_H0*u_depthMix; }
 
 float setupLiftM(vec2 xz, float t){
-  float ph = setPhase(rayS(xz), t);                // set-envelope phase at this station
+  float ph = setPhaseAt(xz, t);                    // set-envelope phase at this station
                                                    // (shared anchor — see setPhase)
   // Lag in set-cycle radians: base ~0.9 rad (~24 s of a 167 s cycle) keeps the
   // water level trailing the set that raised it; the +0.8*sin(ph) swing holds
@@ -1044,7 +1152,7 @@ vec4 breakerLifecycleAtX(float x, float t){
   vec2 atBreak = vec2(x, zb);
   // Same phase field as ocean()'s crests, or the crash detaches from the wave
   // that causes it the moment u_psiMix comes on.
-  float thetaBreak = w*t - rayPhase(atBreak);
+  float thetaBreak = w*t - wavePhaseAt(atBreak, t);
   float age = mod(thetaBreak, 2.0*PI)/w;
 
   // A compact plunging impact gives way to a lower, longer-lived bore. The
@@ -1053,7 +1161,7 @@ vec4 breakerLifecycleAtX(float x, float t){
   float plunge = plungeAt(x);
   float frontSpeed = mix(2.4, 4.1, plunge);
   float frontZ = zb + frontSpeed*age;
-  float env = setEnv(rayS(atBreak), t);
+  float env = setEnvAt(atBreak, t);
   // breakMask: no crash fires inside a section gap — the line there is a
   // limiter artifact, and a crash anchored to it paints the V.
   float activity = env*env*reefWindow(x)*breakMask(x);
@@ -1136,6 +1244,7 @@ vec4 breakerLandingFrameAt(float x, float t){
 #endif
   if (classic > 0.0) zL += (1.6 - CURT_REACH)*hC*classic;
   float ageHere = mod(w*t - rayPhase(vec2(x, breakLine(x))), 2.0*PI)/w;
+  ageHere = mod(w*t - wavePhaseAt(vec2(x, zb), t), 2.0*PI)/w;
   float tauD = ageHere - CRASH_PEAK_S;
   return vec4(zL, hC, tauD, zc);
 }
@@ -1150,7 +1259,7 @@ vec4 breakerLandingFrameAt(float x, float t){
 float breakerImpactPeakAtX(float x, float tEmit){
   float zb = breakLine(x);
   vec2 atBreak = vec2(x, zb);
-  float env = setEnv(rayS(atBreak), tEmit);
+  float env = setEnvAt(atBreak, tEmit);
   float activity = env*env*reefWindow(x)*breakMask(x);
   float plunge = plungeAt(x);
   return activity*(0.18 + 0.82*plunge)*foamSizeAt(x);
@@ -1549,6 +1658,8 @@ float boreWedgeAt(vec2 xz, float t, float permission, out float ageB, out float 
   float zb = breakLine(xz.x);
   float thetaHere  = w*t - rayPhase(xz);
   float thetaBreak = w*t - rayPhase(vec2(xz.x, zb));
+  thetaHere  += crestPhaseWarp(xz, t);
+  thetaBreak += crestPhaseWarp(vec2(xz.x, zb), t);
   // Crests sit at theta = 2 pi m; theta falls shoreward, so the crest just
   // SEAWARD of this water is m = ceil(theta/2pi) and ph in [0, 2pi) measures
   // the phase run down its front face: 0 at that crest, pi at the trough,
@@ -1578,7 +1689,7 @@ float boreWedgeAt(vec2 xz, float t, float permission, out float ageB, out float 
   thB        -= skewB*mix(1.0 - cos(thB), sin(thB), u_pitchOdd);
   float c01B  = max(0.5 + 0.5*cos(thB), 0.0);
   fracB = (front ? 1.0 : -1.0) * (1.0 - pow(c01B, qB));
-  float env    = setEnv(rayS(vec2(xz.x, zb)), t);
+  float env    = setEnvAt(vec2(xz.x, zb), t);
   float birth  = smoothstep(0.18, BORE_BIRTH_S, ageB);
   float attach = smoothstep(-4.0, 2.0, xz.y - zb);
   float g = birth * attach * permission * env*env * exp(-max(ageB, 0.0)/BORE_TAU_S);
@@ -1763,7 +1874,9 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   // the height field tell different stories. swellPhi()/setup stay on u_H0:
   // the crest field is a plane wave by construction and the setup is a
   // stage-mean term.
-  float Heff    = u_H0 * shelterAt(x);
+  float warpPhi, warpAmp;
+  crestWarpState(xz, t, warpPhi, warpAmp);
+  float Heff    = u_H0 * shelterAt(x) * warpAmp;
   float Hsh     = Heff * Ks;               // shoaled height if it never broke
   float Hlim    = GAMMA * dep;             // most height this depth can carry
   // Depth-limited breaking: past the limit a wave is a bore whose height is
@@ -1836,7 +1949,7 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   // rotated by the REFRACTED swell incidence (swellPhi). Under u_psiMix the
   // spacing between those lines compresses with the depth (M6 part 3) instead
   // of staying frozen at LAM.
-  float theta  = w*t - rayPhase(xz);
+  float theta  = w*t - (rayPhase(xz) - warpPhi);
   // ---- forward pitch (corrected 2026-08-18; the shipped term pitched nothing) ----
   // Real shoaling waves are asymmetric: steep front face, gentle back. The
   // mechanism is a phase map theta -> theta', and it has ONE structural
@@ -1891,7 +2004,7 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   float skew   = mix(0.0, clamp(excess*skewGain, 0.0, 0.8), u_depthMix);
   theta       -= skew*mix(1.0 - cos(theta), sin(theta), u_pitchOdd);
   float thetaL = mix(thetaC, theta, u_pitchOdd);   // locus phase
-  float env    = setEnv(rayS(xz), t);
+  float env    = setEnvAt(xz, t);
   float env2   = env*env;                  // lulls really disappear
   float qBase  = mix(2.2, 1.6, u_pitchOdd);
   float qGain  = mix(1.5, 3.2, u_pitchOdd);

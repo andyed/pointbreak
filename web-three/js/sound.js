@@ -18,7 +18,7 @@
 //      A limiter now sits before output.
 //   5. the underwater test was `camera.y < 1.0`. main.js already computes the
 //      real thing against the JS twin of the surface; it is passed in.
-import { breakLine, reefWindow, coastCurve, rayS, rayPhase, swellPhi, setEnv, LAM } from './model-js.js';
+import { breakLine, reefWindow, coastCurve, rayS, rayPhase, wavePhaseAt, swellPhi, setEnv, setEnvAt, LAM } from './model-js.js';
 
 const VOICE_COUNT = 4;
 const BUFFER_SECONDS = 6;      // long enough that the loop is not audible
@@ -256,25 +256,25 @@ export function updateAudio(camera, t, P, camUnder = false, rightStage = null) {
   // numerically. Both inversions are monotone: phase increases shoreward in z
   // (Psi is monotone non-decreasing, tests/dispersion.test.js) and the crest
   // label increases down-point along the authored line.
-  const nCam = Math.floor((w * t - rayPhase(camX, camZ, P)) / (2 * Math.PI));
+  const nCam = Math.floor((w * t - wavePhaseAt(camX, camZ, t, P)) / (2 * Math.PI));
 
-  // Bisect rayPhase(camX, z) = target for z (crest's world z at the camera's
+  // Bisect wavePhaseAt(camX, z, t) = target for z (crest's world z at the camera's
   // station). Returns null when the crest is off the modeled span.
   const solveZ = (target) => {
     let lo = camZ - 600, hi = camZ + 400;
-    let flo = rayPhase(camX, lo, P) - target, fhi = rayPhase(camX, hi, P) - target;
+    let flo = wavePhaseAt(camX, lo, t, P) - target, fhi = wavePhaseAt(camX, hi, t, P) - target;
     if (!Number.isFinite(flo) || !Number.isFinite(fhi) || flo * fhi > 0) return null;
     for (let i = 0; i < 40; i++) {
-      const mid = 0.5 * (lo + hi), f = rayPhase(camX, mid, P) - target;
+      const mid = 0.5 * (lo + hi), f = wavePhaseAt(camX, mid, t, P) - target;
       if (flo * f <= 0) { hi = mid; fhi = f; } else { lo = mid; flo = f; }
     }
     return 0.5 * (lo + hi);
   };
   // Where the crest meets the authored break line: scan for a bracket of
-  // rayPhase(x, zb(x)) = target, then bisect. The zipper position.
+  // wavePhaseAt(x, zb(x), t) = target, then bisect. The zipper position.
   const solveXZip = (target) => {
     const xLo = (P.stageStart ?? -110), xHi = (P.stageEnd ?? 290);
-    const g = (x) => rayPhase(x, breakLine(x, P), P) - target;
+    const g = (x) => wavePhaseAt(x, breakLine(x, P), t, P) - target;
     let prevX = xLo, prevF = g(xLo);
     for (let x = xLo + 8; x <= xHi + 8; x += 8) {
       const xc = Math.min(x, xHi);
@@ -330,7 +330,7 @@ export function updateAudio(camera, t, P, camUnder = false, rightStage = null) {
     // identically in the plane-wave branch, and stays the envelope's metric
     // label under Psi.
     const sMetric = rayS(camX, zCrest, P);
-    const env = setEnv(sMetric, t, P);
+    const env = setEnvAt(camX, zCrest, t, P);
 
     // full 3-D distance: the along-shore term was missing, which made a crest
     // hundreds of metres up the point as loud as one directly in front

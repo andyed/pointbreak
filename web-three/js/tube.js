@@ -42,7 +42,7 @@
 // construction (no history). Track D owns facet quality. The material is
 // TUBE_FRAG below (Track H, #tubelook; docs/research/TUBE_LOOK_2026-09-24.md).
 
-import { SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
+import { SURFACE_PRELUDE, SURFACE_GLSL, SKY_GLSL, FOG_GLSL } from './shaders.js';
 
 // Alongshore columns of the strip. The curtain's 240 (2.4 m) was tried first
 // and drew the ~4 m tube (V_p x 0.72 s at Sewers' ~6 m/s peel) as TWO
@@ -56,14 +56,17 @@ export const TUBE_SPAN_M = 570;
 export const TUBE_VERT = `
 ${SURFACE_PRELUDE}
 ${SURFACE_GLSL}
+${SKY_GLSL}
+${FOG_GLSL}
 varying float vTubeA;     // alpha: profile weight x breakMask x farFade x (1-land)
 varying vec2  vTubeUV;    // (alongshore metres, u) for the streak texture
-varying vec3  vTubeN;     // normal oriented AWAY from the cavity
-varying vec3  vTubeW;     // world position
+varying vec3  vTubeN;     // normal oriented AWAY from the cavity (stage)
+varying vec3  vTubeW;     // world position (stage)
 varying vec3  vTubeK;     // (age s, jet fraction 0..1, displayed ceiling m)
-varying vec4  vTubeM;     // material inputs (TUBE_FRAG, #tubelook): (sheet thinness 0 root .. ~0.45 tip,
-                          //  grid white at the back seam, grid white at the crest anchor,
-                          //  cavity closure 0 open .. 1 face risen onto the roof)
+varying vec4  vTubeM;     // material inputs (TUBE_FRAG): (sheet thinness, back seam foam, crest foam, cavity closure)
+varying vec3  vTubeTan;   // local crest tangent vector (for open-barrel tubeEscape)
+varying float vTubeThick; // physical water thickness in metres (Beer-Lambert refraction)
+varying vec4  vTubeFog;   // aerial perspective haze matching GRID_FRAG (rgb, factor)
 
 // The grid's own whiteness at a surfacePos evaluation, on the grid's own
 // mapping: GRID_FRAG soft-knees the foam mask (1 - exp(-1.55 foam)) and ramps
@@ -87,17 +90,16 @@ void tubeFrame(float x0, out float age, out float zc, out float hCd, out float c
   float zb = breakLine(x0);
   float w  = 2.0*PI/u_T;
   float kk = kLocalAt(vec2(x0, zb));
-  float thetaB = w*u_time - rayPhase(vec2(x0, zb));
+  float thetaB = w*u_time - wavePhaseAt(vec2(x0, zb), u_time);
   float thetaW = mod(thetaB + PI, 2.0*PI) - PI;
-  float kz = max(kk*cos(swellPhi()), 0.25*kk);
+  float kz     = max(kk*cos(swellPhi()), 0.25*kk);
   zc  = zb + thetaW/kz;
   hCd = crestCeilM(vec2(x0, zc));
   c   = w/max(kk, 1e-4);                              // phase speed, m/s
-  // Sweep axis: the local propagation direction from the carrier phase. Guarded
-  // to point shoreward — the profile's s is "shoreward metres".
+  // Sweep axis: the local propagation direction from the warped carrier phase.
   float e = 2.0;
-  vec2 pg = vec2(rayPhase(vec2(x0 + e, zc)) - rayPhase(vec2(x0 - e, zc)),
-                 rayPhase(vec2(x0, zc + e)) - rayPhase(vec2(x0, zc - e)))/(2.0*e);
+  vec2 pg = vec2(wavePhaseAt(vec2(x0 + e, zc), u_time) - wavePhaseAt(vec2(x0 - e, zc), u_time),
+                 wavePhaseAt(vec2(x0, zc + e), u_time) - wavePhaseAt(vec2(x0, zc - e), u_time))/(2.0*e);
   dir = pg/max(length(pg), 1e-4);
   if (!(dir.y > 0.3)) dir = vec2(0.0, 1.0);
 }
@@ -109,59 +111,37 @@ void main(){
   tubeFrame(x0, age, zc, hCd, c, dir, zL);
   float hC = hCd/VIS;                                 // PHYSICAL crest height, m
   float tubeOn = clamp(u_tube, 0.0, 1.0);
-  float weight = breakerProfileWeight(age, u_xi) * tubeOn;
+  float xiLoc = xiAt(x0);
+  // Engage explicit tube geometry cleanly where plunging throw exceeds grid scale
+  // (~0.25+ h_C at First Peak / The Hook / Sewers), leaving weak spilling sections
+  // on the grid without sub-grid polygon slivers.
+  float plungeGate = smoothstep(0.18, 0.42, bpPlunge(xiLoc));
+  float weight = breakerProfileWeight(age, xiLoc) * plungeGate * tubeOn;
 
-  // A vertex the profile gives no weight draws nothing (alpha 0, discarded),
-  // so it skips the three surfacePos evaluations below and parks under the
-  // water. That is what pays for TUBE_SEG_X columns.
-  bool live = weight > 0.001;
+  float dx = ${(TUBE_SPAN_M / TUBE_SEG_X).toFixed(4)};   // one column, metres
+  vec4 landPrev = breakerLandingFrameAt(x0 - dx, u_time);
+  vec4 landNext = breakerLandingFrameAt(x0 + dx, u_time);
+  float agePrev = landPrev.z + CRASH_PEAK_S;
+  float ageNext = landNext.z + CRASH_PEAK_S;
+  bool live     = weight > 0.001;
+  float xiPrev  = xiAt(x0 - dx), xiNext = xiAt(x0 + dx);
+  bool livePrev = breakerProfileWeight(agePrev, xiPrev) * smoothstep(0.18, 0.42, bpPlunge(xiPrev)) * tubeOn > 0.001;
+  bool liveNext = breakerProfileWeight(ageNext, xiNext) * smoothstep(0.18, 0.42, bpPlunge(xiNext)) * tubeOn > 0.001;
+  bool nearLive = live || livePrev || liveNext;
+
   float l1 = 0.0, l2 = 0.0;
-  // The grid's foam and aerated-lip outputs at the crest anchor (1) and the
-  // back seam (3) — read for the material (vTubeM), not for placement.
   float f1 = 0.0, a1 = 0.0, f3 = 0.0, a3 = 0.0;
   vec3 Pc = vec3(x0, -2.0, zc), PL = Pc, PB = Pc;
-  // The profile's own landing L = (sL, 0): the ground-frame ballistic reach
-  // (BREAKER_PROFILE_V2_2026-09-24 sec 2; 0.75 hC at Sewers, 0.12 at Second
-  // Peak, 0.895 at any depth-limited full-plunge pair).
-  float sL    = max(bpReach(u_xi, hC, c), 0.05);
-  // Horizontal stretch sigma = VIS (sec 5.1). The world draws vertical metres
-  // at VIS and horizontal metres at 1; the shared receiver already places its
-  // landing CURT_REACH*hC with hC DISPLAYED, i.e. VIS times the physical reach
-  // along the ground, and the ribbon takes the same anisotropy so the section
-  // keeps the aspect the probe measured on it (a 0.69 by 0.63 hC lens at
-  // Sewers, not a sliver). Until 2026-09-24 sigma was D/sL with D the drawn
-  // distance to breakerLandingFrameAt's zL (0.9 hC, 1.6 under classic descent),
-  // which stretched the v2 reach 1.2-2.1x at Sewers and ~7x at Second Peak.
+  float sL    = max(bpReach(xiLoc, hC, c), 0.05);
   float sigma = VIS;
-  // Drawn crest-to-landing-seam distance along the sweep axis: reported to
-  // the probe (reachRatio); the tip is placed at sL*sigma regardless.
   float D     = sL*sigma;
-  if (live) {
-    // Anchor: the shipped surface at the live crest source. Under TUBE the grid
-    // does not bend at plunging stations, so this is the capped crest.
+  if (nearLive) {
     float p1, b1, c1, k1;
     Pc = surfacePos(vec2(x0, zc), u_time, f1, p1, b1, c1, l1, a1, k1);
-    // Landing seam: the drawn water under the tip, sL*VIS along the sweep axis
-    // from the DRAWN crest (dir.y >= 0.3 is guaranteed above). The receiver
-    // seeds the deposit, roller and spray at the SOURCE point zc + CURT_REACH*
-    // hC*plunge, the same distance in source space; but the grid's choppy
-    // offset draws a source point ahead of the crest pulled back toward it
-    // (MEASURED 2026-09-24, probe_tube: 2.4 m at Sewers for a 7 m reach), so
-    // one evaluation there lands 0.6 hC behind the tip. One fixed-point step
-    // inverts the drift: re-evaluate at the source moved by the miss, which
-    // puts the seam within centimetres of the tip's plan position. The
-    // vertical miss that remains (the carved face stands 0.35 hC above the
-    // profile's y = 0) is the sec 6 seam contract, absorbed on the face leg's
-    // flat run into the landing over u 0.85..1.
     vec2 tgt  = Pc.xz + dir*(sL*sigma);
     vec2 srcL = vec2(x0, zc) + dir*(sL*sigma);
     float f2, p2, b2, c2, a2, k2;
     PL = surfacePos(srcL, u_time, f2, p2, b2, c2, l2, a2, k2);
-    // Two steps, each bounded by the reach itself: on the default landing the
-    // residual fold under the ribbon (TUBE_MESH sec "cusp cap") makes the
-    // source->drawn map non-monotone and the first miss reads 4-7 m; an
-    // unbounded step there would chase the overhang. A miss the bound refuses
-    // is left to the seam blend.
     float bound = sL*sL*sigma*sigma;
     vec2 miss = tgt - PL.xz;
     if (dot(miss, miss) > 0.01 && dot(miss, miss) < bound) {
@@ -173,124 +153,105 @@ void main(){
       }
     }
     D  = dot(PL.xz - Pc.xz, dir);
-    // Back seam: the profile's u = 0 end at s = -0.5 hC (fixed for all ages).
-    vec2 pBack = breakerProfile(0.0, 0.0, u_xi, hC, c);
+    vec2 pBack = breakerProfile(0.0, 0.0, xiLoc, hC, c);
     vec2 srcB  = vec2(x0, zc) + dir*(pBack.x*sigma);
     float p3, b3, c3, l3, k3;
     PB = surfacePos(srcB, u_time, f3, p3, b3, c3, l3, a3, k3);
   }
 
-  // Profile -> world about the drawn crest.
-  vec2 pr = breakerProfile(u, age, u_xi, hC, c);
-  vec3 W  = vec3(Pc.x + dir.x*pr.x*sigma, Pc.y + (pr.y - hC)*VIS, Pc.z + dir.y*pr.x*sigma);
+  // Profile -> world about the drawn crest at full physical height x VIS (hCd).
+  vec2 pr = breakerProfile(u, age, xiLoc, hC, c);
+  vec3 W  = vec3(Pc.x + dir.x*pr.x*sigma,
+                 Pc.y + (pr.y - hC)*sigma,
+                 Pc.z + dir.y*pr.x*sigma);
 
-  // Seams. The back seam holds for the WHOLE life (sec 5.2): v2's roof stays
-  // rooted at the crest and thins in place, so there is no cleared trailing
-  // edge to release — v1 let go after impact (1 - smoothstep(0, 0.25, clearP))
-  // because its upper edge slid down the parabola, and with the v2 family
-  // that release only let the u = 0 row drift off surfacePos after 0.42 s.
-  // The landing seam attaches as the jet ARRIVES: a jet in flight has a free
-  // tip — that open edge is the mouth of the tube — and is C0 on the landing
-  // from impact on.
+  float sigM = clamp(pr.x/sL, 0.0, 1.0);
+  float closure = (u >= BP_U_ROOT) ? bpFaceClosure(u, age)
+                : (u > BP_U_APEX)  ? bpFaceClosure(BP_U_ROOT + (1.0 - BP_U_ROOT)*sigM, age)
+                : 0.0;
+  if (!(closure == closure)) closure = 0.0;
+
+  // mavericks enforceLipEnvelope-style underside clearance: keep the throwing lip
+  // strictly above the chord down to PL while open so it never z-fights waterMesh.
+  if (nearLive && u > BP_U_APEX && u < BP_U_ROOT && pr.x > 0.0) {
+    float chordY = mix(Pc.y, PL.y, sigM);
+    float minClear = max(0.035*hCd, 0.06*VIS) * sin(PI*sigM) * (1.0 - 0.85*closure);
+    W.y = max(W.y, chordY + minClear);
+  }
+
+  // Seams: back seam holds for whole life; face landing seam anchors across all ages
+  // so the concave face leg never drops below waterMesh before impact.
   float tip    = clamp(age/CRASH_PEAK_S, 0.0, 1.0);
-  float clearP = bpCollapse(age);   // post-impact collapse 0..1 (read back by the probe; not a seam key)
+  float clearP = bpCollapse(age);
   float wB = 1.0 - smoothstep(0.0, 0.15, u);
-  float wL = smoothstep(0.85, 1.0, u) * smoothstep(0.75, 1.0, tip);
+  float wL = smoothstep(0.84, 1.0, u);
   vec3 P = mix(W, PB, wB);
   P = mix(P, PL, wL);
 
-  // Normal by finite differences on the un-seamed profile. Along u the profile
-  // is analytic; along x the age changes with the station (the sweep), guarded
-  // across the lifecycle wrap at the head where the neighbour reads age ~T.
+  // Normal by finite differences on the un-seamed profile.
   float du = 1.0/${TUBE_SEG_U.toFixed(1)};
-  vec2 prU2 = breakerProfile(min(u + du, 1.0), age, u_xi, hC, c);
-  vec2 prU1 = breakerProfile(max(u - du, 0.0), age, u_xi, hC, c);
-  vec3 dU = vec3(dir.x*(prU2.x - prU1.x)*sigma, (prU2.y - prU1.y)*VIS, dir.y*(prU2.x - prU1.x)*sigma);
-  float dx = ${(TUBE_SPAN_M / TUBE_SEG_X).toFixed(4)};   // one column, metres
-  float age2 = breakerLandingFrameAt(x0 + dx, u_time).z + CRASH_PEAK_S;
+  vec2 prU2 = breakerProfile(min(u + du, 1.0), age, xiLoc, hC, c);
+  vec2 prU1 = breakerProfile(max(u - du, 0.0), age, xiLoc, hC, c);
+  vec3 dU = vec3(dir.x*(prU2.x - prU1.x)*sigma, (prU2.y - prU1.y)*sigma, dir.y*(prU2.x - prU1.x)*sigma);
+  float age2 = ageNext;
   if (abs(age2 - age) > 0.5) age2 = age;
-  vec2 prX = breakerProfile(u, age2, u_xi, hC, c);
-  vec3 dX = vec3(dx + dir.x*(prX.x - pr.x)*sigma, (prX.y - pr.y)*VIS, dir.y*(prX.x - pr.x)*sigma);
+  vec2 prX = breakerProfile(u, age2, xiLoc, hC, c);
+  vec3 dX = vec3(dx + dir.x*(prX.x - pr.x)*sigma, (prX.y - pr.y)*sigma, dir.y*(prX.x - pr.x)*sigma);
   vec3 N = cross(dU, dX);
   if (!(dot(N, N) > 1e-10)) N = vec3(0.0, 1.0, 0.0);
   N = normalize(N);
-  // Orient away from the cavity: its centre is half way to the landing and
-  // half a ceiling below the crest.
   vec3 cav = Pc + vec3(dir.x, 0.0, dir.y)*(0.5*sL*sigma) - vec3(0.0, 0.5*hCd, 0.0);
   if (dot(N, W - cav) < 0.0) N = -N;
 
   float gate = weight * breakMask(x0) * farFadeAt(vec2(x0, zc)) * (1.0 - l1) * (1.0 - l2);
-  // Zero weight: parked under the water with alpha 0, so nothing pokes out.
-  if (!live) { P = Pc; gate = 0.0; }
-  if (!(P.x == P.x && P.y == P.y && P.z == P.z)) { P = Pc; gate = 0.0; }   // NaN guard (house rule)
+  // Zero across head-wrap discontinuities or inactive columns WITHOUT snapping nearLive
+  // boundary columns to Pc, so boundary quads fade over 1 dx column instead of fanning!
+  float zcCur = breakerLandingFrameAt(x0, u_time).w;
+  bool discJump = (abs(age - agePrev) > 0.45) || (abs(age - ageNext) > 0.45)
+               || (abs(zcCur - landPrev.w) > 6.0) || (abs(zcCur - landNext.w) > 6.0);
+  if (!live || discJump) gate = 0.0;
+  if (!nearLive) { P = vec3(x0, -2.0, zc); gate = 0.0; }
+  if (!(P.x == P.x && P.y == P.y && P.z == P.z)) { P = vec3(x0, -2.0, zc); gate = 0.0; }
   if (!(N.x == N.x && N.y == N.y && N.z == N.z)) N = vec3(0.0, 1.0, 0.0);
 
-  // Sheet thinness for the material: bpThickness is the mass-conserving
-  // kinematic stretch of the free-falling sheet, root thickness at sigma 0
-  // thinning toward the tip (Sewers: ~0.58 of root at the tip, so thin ~0.42).
-  // The tip is the oldest, most-stretched water and is what aerates first.
-  // sigma is read as the horizontal fraction of reach, which on the two jet
-  // legs IS the profile's sigma; the back and face legs get 0 and ~1, and the
-  // fragment gates their white by leg, not by thinness.
-  float sigM   = clamp(pr.x/sL, 0.0, 1.0);
-  float thick0 = BP_ROOT_THICK*hC*bpPlunge(u_xi);
-  float thin   = 1.0 - bpThickness(sigM, u_xi, hC, c)/max(thick0, 1e-4);
-  if (!(thin == thin)) thin = 0.0;   // NaN guard (house rule)
-  // Cavity closure for the material (sec 5.3): on the face leg, bpFaceClosure
-  // is 1 where the face has risen onto the roof's underside (that water is
-  // the bore) and 0 where the lens is still open (that water is the cavity's
-  // dark wall). The sheet legs take the closure of the face point at the SAME
-  // sigma — the face rises to the underside at sigma = f — so the roof's
-  // underside and the risen face, coincident there, are shaded alike.
-  float closure = (u >= BP_U_ROOT) ? bpFaceClosure(u, age)
-                : (u > BP_U_APEX)  ? bpFaceClosure(BP_U_ROOT + (1.0 - BP_U_ROOT)*sigM, age)
-                : 0.0;
-  if (!(closure == closure)) closure = 0.0;   // NaN guard (house rule)
+  // Sheet thinness and physical optical thickness (metres) for Beer-Lambert refraction.
+  float thickM = bpThickness(sigM, xiLoc, hC, c);
+  float thick0 = BP_ROOT_THICK*hC*bpPlunge(xiLoc);
+  float thin   = 1.0 - thickM/max(thick0, 1e-4);
+  if (!(thin == thin)) thin = 0.0;
+  // Back/face legs are optically solid wave body (~0.5..1.8 m); jet sheet keeps kinematic thickness.
+  float sheetMask = smoothstep(BP_U_APEX - 0.03, BP_U_APEX + 0.03, u)
+                  * (1.0 - smoothstep(BP_U_ROOT - 0.03, BP_U_ROOT + 0.03, u));
+  float optThickM = mix(max(0.55*hC, 1.2), max(thickM*(1.0 - 0.35*closure), 0.12), sheetMask);
+  if (!(optThickM == optThickM)) optThickM = 1.0;
 
-  vTubeA  = clamp(gate, 0.0, 1.0);
-  vTubeUV = vec2(x0, u);
-  vTubeN  = N;
-  vTubeW  = P;
-  vTubeK  = vec3(age, sigM, hCd);
-  vTubeM  = vec4(clamp(thin, 0.0, 1.0), tubeGridWhite(f3, a3), tubeGridWhite(f1, a1), clamp(closure, 0.0, 1.0));
+  vec3 crestTan = normalize(vec3(1.0, 0.0, -coastCurveSlope(x0)));
+  vec4 fogOut = vec4(0.0);
+  if (nearLive) {
+    vec3 toEye = u_camStage - P;
+    float eDist = length(toEye);
+    fogOut = vec4(skyColor(-toEye/max(eDist, 0.001), u_time),
+                  fogAmount(eDist, max(u_camStage.y - P.y, 0.0), P.xz, u_time));
+  }
+
+  vTubeA     = clamp(gate, 0.0, 1.0);
+  vTubeUV    = vec2(x0, u);
+  vTubeN     = N;
+  vTubeW     = P;
+  vTubeK     = vec3(age, sigM, hCd);
+  vTubeM     = vec4(clamp(thin, 0.0, 1.0), tubeGridWhite(f3, a3), tubeGridWhite(f1, a1), clamp(closure, 0.0, 1.0));
+  vTubeTan   = crestTan;
+  vTubeThick = optThickM;
+  vTubeFog   = fogOut;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.0);
 }
 `;
 
-// The ribbon's material (Track H, 2026-09-24). Two looks behind u_tubeLook:
-//
-//   #tubelook=0  the 2026-09-24 glass ribbon (text kept verbatim below): sky
-//                fresnel over a lit green-blue body, sun spec, green-black
-//                interior, backlit thin lip, aerated streaks building to impact.
-//                The jury's "dry barrel / glass box" — right shape, wrong material.
-//   default      aerated. The footage (CURL_TRUTH §1.2) never shows a glassy
-//                sheet: what it shows is a thin, scalloped, luminous white line
-//                along the crest at the head (hooks 0.3–0.7 s that merge), a
-//                streaked bright fall, a dark face under it, and foam where the
-//                fall meets the face. The Field seat measured this build's
-//                WHITE lip at 0.05–0.10 face heights and ranked it the closest
-//                thing in the matrix to that line; the glassy 1.0–1.5 H_f
-//                ribbon is what it never shows. So the white is the material
-//                and the green is where it has not aerated yet.
-//
-// Where the white comes from, in order:
-//   1. lip line — a Gaussian band about the tip (u = BP_U_TIP) whose width and
-//      presence are modulated by value noise along the ribbon's alongshore
-//      coordinate on the SECONDS clock (features ~1.4 m, ~0.55 s: the hooks);
-//   2. thinness — bpThickness' kinematic stretch (vTubeM.x): the tip is the
-//      oldest, thinnest water and aerates first; rises with age toward impact;
-//   3. streaks — CURTAIN_FRAG's recipe, run along the fall (sigma), entrained
-//      darker toward the landing; the landing jet is white after impact;
-//   4. landing seam — foam where the jet meets the face (u -> 1, post-impact);
-//   5. back seam — continuous in value with the grid's own crest foam, read
-//      through surfacePos at the seam (vTubeM.y) and the crest anchor (.z), so
-//      the ribbon and the head are one bright mass, not two objects.
-// Palette and lighting follow GRID_FRAG's foam: near-white, ambient-heavy
-// (0.86 + 0.14 Lambert), capped at a 0.95 mix so the ribbon is never whiter
-// than the crest foam it grows from. The body where thick is translucent
-// green (alpha 0.80, backlit toward the sun); the cavity face and anything
-// seen from inside is dark green-black. No opaque glass panel. No fog: the
-// ribbon lives within a few hundred metres of every camera that can see it.
+// The ribbon's material (Track H, 2026-09-24 + Phase 3 mavericks thin-lip refraction):
+// Combines single-copy FramebufferTexture screen-space refraction + Monterey Bay
+// olive-emerald Beer-Lambert extinction, coastCurve-aligned tubeEscape barrel
+// interior/mouth reflections, ditherIGN late-curl lip tearing, rolled droplet rim
+// highlights, and aerated crest/streak/bore foam over translucent green liquid.
 export const TUBE_FRAG = `
 varying float vTubeA;
 varying vec2  vTubeUV;
@@ -298,16 +259,20 @@ varying vec3  vTubeN;
 varying vec3  vTubeW;
 varying vec3  vTubeK;
 varying vec4  vTubeM;
+varying vec3  vTubeTan;
+varying float vTubeThick;
+varying vec4  vTubeFog;
 uniform float u_time;
-uniform vec3  u_camStage;   // the eye in STAGE coordinates (main.js frame loop)
-uniform float u_tubeLook;   // 1 aerated (default in a TUBE build), 0 the glass ribbon (#tubelook=0)
-
-// The shared sun (shaders.js SKY_GLSL's u_sunDir), declared here rather than
-// spliced: this pass needs one vector, not the dome.
-uniform vec3 u_sunDir;
+uniform vec3  u_camStage;      // the eye in STAGE coordinates (main.js frame loop)
+uniform float u_tubeLook;      // 1 aerated+refracted (default), 0 glass ribbon (#tubelook=0), 2 instrument
+uniform vec3  u_sunDir;
+uniform float u_sunUp;
+uniform float u_zSign;         // +1 unmirrored, -1 mirrored world group
+uniform sampler2D u_backdrop;
+uniform vec2  u_backdropSize;
+uniform float u_tubeRefract;   // 1 on (#tuberefract=0 reverts)
+uniform vec3  u_refractSigma;  // Monterey Bay Beer-Lambert extinction (per m)
 #define TUBE_SUN u_sunDir
-// Leg boundaries in u, mirroring BP_U_APEX / BP_U_TIP / BP_U_ROOT: the profile
-// GLSL is spliced into the vertex prelude, not into this fragment.
 const float TL_U_APEX = 0.10;
 const float TL_U_TIP  = 0.45;
 const float TL_U_ROOT = 0.80;
@@ -319,167 +284,205 @@ float tnoise2(vec2 p){
   return mix(mix(thash21(i), thash21(i + vec2(1.0, 0.0)), w.x),
              mix(thash21(i + vec2(0.0, 1.0)), thash21(i + vec2(1.0, 1.0)), w.x), w.y);
 }
+// Interleaved Gradient Noise (Jimenez / mavericks water.js): crisp dithered tearing without clumps
+float tubeDitherIGN(vec2 fc){
+  return fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715))));
+}
 
 void main(){
   if (vTubeA < 0.02) discard;
-  vec3 V = normalize(u_camStage - vTubeW);
+  vec3 toEye = u_camStage - vTubeW;
+  float eDist = length(toEye);
+  vec3 V = toEye / max(eDist, 1e-4);
   vec3 N = normalize(vTubeN);
-  float facing = dot(N, V);                       // > 0 seen from outside, < 0 from inside
+  float facing = dot(N, V);
   vec3  Nf = facing < 0.0 ? -N : N;
+  vec3  NvRaw = (viewMatrix * vec4(Nf.x, Nf.y, Nf.z * u_zSign, 0.0)).xyz;
+  vec3  Nv = dot(NvRaw, NvRaw) > 1e-8 ? normalize(NvRaw) : vec3(0.0, 1.0, 0.0);
   float inside = smoothstep(0.05, -0.15, facing);
-  float fres = pow(1.0 - clamp(dot(Nf, V), 0.0, 1.0), 4.0);
   vec3  col;
   float alpha;
 
-  // #tubelook=2: instrument. Paints (u, age/0.72, inside) so a frame says which
-  // leg and which lifecycle phase a pixel belongs to, instead of the shading
-  // having to be read backwards for it.
   if (u_tubeLook > 1.5) {
     gl_FragColor = vec4(vTubeUV.y, clamp(vTubeK.x/0.72, 0.0, 1.0), inside, 1.0);
     return;
   }
 
+  float u       = vTubeUV.y;
+  float x       = vTubeUV.x;
+  float age     = vTubeK.x;
+  float sig     = vTubeK.y;
+  float thin    = vTubeM.x;
+  float closure = vTubeM.w;
+  float dayF    = 0.28 + 0.72*clamp(u_sunUp, 0.0, 1.0);
+  float nearRefr = 1.0 - smoothstep(45.0, 165.0, eDist);
+
+  // Ragged leading lip edge tearing at late plunge / touchdown (mavericks ditherIGN,
+  // feathered into smooth alpha erosion rather than binary holes in bright crest foam).
+  float tearGate = smoothstep(0.34, 0.52, age) * (1.0 - smoothstep(0.60, 0.72, age))
+                 * smoothstep(TL_U_APEX + 0.06, TL_U_TIP - 0.02, u)
+                 * (1.0 - smoothstep(TL_U_TIP + 0.06, TL_U_ROOT - 0.04, u));
+  float tearFade = 1.0;
+  if (tearGate > 0.01 && sig > 0.58) {
+    float ragged = tnoise2(vec2(x*0.95 + sig*2.2, u_time*0.6));
+    float fringe = tnoise2(vec2(x*2.90 - u_time*0.8, sig*26.0));
+    float cut = 0.88 - 0.22*tearGate + (ragged - 0.5)*0.22 + (fringe - 0.5)*0.16;
+    float dither = 0.82 + 0.36*(tubeDitherIGN(gl_FragCoord.xy) - 0.5);
+    tearFade = clamp(1.0 - smoothstep(cut - 0.14, cut + 0.04, sig)*tearGate*dither*(0.35 + 0.65*nearRefr), 0.18, 1.0);
+  }
+
+  // Rolled droplet rim normal highlight near the pitching tip edge (uLipRim)
+  float dTip = abs(u - TL_U_TIP);
+  float rimW = exp(-dTip*dTip/(2.0*0.032*0.032)) * smoothstep(0.04, 0.16, age) * (1.0 - closure);
+  if (rimW > 0.02) {
+    float bead = 0.55 + 0.45*tnoise2(vec2(x*2.4 + u_time*0.65, u_time*0.32));
+    vec3 rimOut = normalize(mix(Nf, normalize(vec3(vTubeTan.z, 0.22, -vTubeTan.x) + V*0.35), 0.72*rimW*bead));
+    Nf = rimOut;
+  }
+
+  float fres = 0.02 + 0.98*pow(1.0 - clamp(dot(Nf, V), 0.0, 1.0), 4.2);
+
   if (u_tubeLook < 0.5) {
-    // ---- the 2026-09-24 glass ribbon, verbatim (#tubelook=0) ----
-    // Exterior: glassy water — sky fresnel over a lit green-blue body, sun spec.
-    vec3  water = vec3(0.05, 0.30, 0.30);
-    vec3  sky   = vec3(0.60, 0.72, 0.82);
-    float lam   = 0.45 + 0.55*clamp(dot(Nf, TUBE_SUN), 0.0, 1.0);
-    vec3  ext   = mix(water*lam, sky, 0.08 + 0.45*fres);
-    float spec  = pow(max(dot(reflect(-TUBE_SUN, Nf), V), 0.0), 120.0);
+    // ---- glass ribbon baseline (#tubelook=0) + refraction when armed ----
+    vec3 water = vec3(0.06, 0.34, 0.31);
+    vec3 sky   = vec3(0.62, 0.74, 0.82);
+    float lam  = 0.45 + 0.55*clamp(dot(Nf, TUBE_SUN), 0.0, 1.0);
+    vec3 bodyG = water*lam;
+    float thickM = max(vTubeThick, 0.10);
+    float refrK = clamp(u_tubeRefract, 0.0, 1.0) * (1.0 - smoothstep(1.3, 2.3, thickM)) * step(0.5, u_backdropSize.x) * (0.25 + 0.75*nearRefr);
+    if (refrK > 0.01) {
+      vec2 suv = gl_FragCoord.xy / u_backdropSize;
+      vec2 uvDisp = Nv.xy * (0.012 + 0.007*min(thickM, 2.5)) * (0.22 + 0.78*nearRefr);
+      vec2 ruv = clamp(suv - uvDisp, vec2(0.002), vec2(0.998));
+      vec2 px = (1.0 + min(thickM, 2.5)) / u_backdropSize;
+      vec3 bg = 0.40*texture2D(u_backdrop, ruv).rgb
+              + 0.15*(texture2D(u_backdrop, ruv + vec2(px.x, 0.0)).rgb
+                    + texture2D(u_backdrop, ruv - vec2(px.x, 0.0)).rgb
+                    + texture2D(u_backdrop, ruv + vec2(0.0, px.y)).rgb
+                    + texture2D(u_backdrop, ruv - vec2(0.0, px.y)).rgb);
+      bg = pow(max(bg, vec3(0.0)), vec3(1.087));
+      vec3 Tr = exp(-u_refractSigma*thickM);
+      bodyG = mix(bodyG, bg*Tr + bodyG*(1.0 - Tr), refrK);
+    }
+    vec3 ext = mix(bodyG, sky, 0.08 + 0.45*fres);
+    float spec = pow(max(dot(reflect(-TUBE_SUN, Nf), V), 0.0), 120.0);
     ext += vec3(1.0, 0.97, 0.90)*spec*0.6;
-
-    // Interior: green-black, opening toward a fresnel-lit rim at the mouth.
-    vec3 inn = vec3(0.015, 0.075, 0.070);
-    inn = mix(inn, vec3(0.10, 0.40, 0.36), 0.5*fres);
+    vec3 inn = mix(vec3(0.045, 0.145, 0.138), vec3(0.12, 0.36, 0.32), 0.5*fres);
     col = mix(ext, inn, inside);
-
-    // Thin lip toward the sun: the jet thins toward its foot, and looking at the
-    // sun through it the sheet transmits green.
-    float jet  = vTubeK.y;
-    float thin = smoothstep(0.30, 0.80, jet);
-    float backlit = pow(max(dot(V, -TUBE_SUN), 0.0), 3.0) * thin;
-    col += vec3(0.20, 0.70, 0.45)*backlit*0.8;
-    col += vec3(0.50, 0.80, 0.70)*fres*0.25*(1.0 - inside);   // lip edge
-
-    // Aerated streaks down the jet on the simulation clock (rate independence);
-    // aeration builds toward impact and the landing jet is white after it.
-    float streak = tnoise2(vec2(vTubeUV.x*0.9, vTubeUV.y*3.0 - u_time*1.4));
-    float ageK   = smoothstep(0.15, 0.45, vTubeK.x);
-    float aerW   = smoothstep(0.55, 0.85, streak) * jet * (0.25 + 0.75*ageK);
-    // 0.42 is CRASH_PEAK_S; MODEL_GLSL is not spliced into this fragment.
-    aerW = max(aerW, 0.55*smoothstep(0.42, 0.62, vTubeK.x)*smoothstep(0.4, 1.0, jet));
+    float backlit = pow(max(dot(V, -TUBE_SUN), 0.0), 3.0) * smoothstep(0.30, 0.80, sig);
+    col += vec3(0.22, 0.68, 0.42)*backlit*0.75;
+    float streak = tnoise2(vec2(x*0.9, u*3.0 - u_time*1.4));
+    float ageK   = smoothstep(0.15, 0.45, age);
+    float aerW   = smoothstep(0.55, 0.85, streak) * sig * (0.25 + 0.75*ageK);
+    aerW = max(aerW, 0.55*smoothstep(0.42, 0.62, age)*smoothstep(0.4, 1.0, sig));
     vec3 foamCol = mix(vec3(0.78, 0.82, 0.81), vec3(0.97), 0.4 + 0.6*streak);
     col = mix(col, foamCol, clamp(aerW, 0.0, 0.95));
-
-    alpha = vTubeA * (0.88 + 0.12*streak);
+    alpha = smoothstep(0.02, 0.16, vTubeA) * mix(0.86, 0.98, max(refrK, aerW)) * mix(tearFade, 1.0, clamp(aerW, 0.0, 1.0));
   } else {
-    // ---- aerated (default) ----
-    float u    = vTubeUV.y;
-    float x    = vTubeUV.x;          // alongshore metres: the crest coordinate
-    float age  = vTubeK.x;           // s since this station's crest crossed the line
-    float sig  = vTubeK.y;           // fraction of the ballistic reach: 0 root, 1 tip/landing
-    float thin = vTubeM.x;           // kinematic sheet thinness, 0 root .. ~0.45 tip
-    float closure = vTubeM.w;        // bpFaceClosure: 1 where the face has risen onto the roof (bore), 0 where the lens is open
-    float lam  = 0.45 + 0.55*clamp(dot(Nf, TUBE_SUN), 0.0, 1.0);
+    // ---- aerated + thin-lip screen-space refraction (default) ----
+    float lam    = 0.45 + 0.55*clamp(dot(Nf, TUBE_SUN), 0.0, 1.0);
+    float onBack = 1.0 - smoothstep(TL_U_APEX - 0.03, TL_U_APEX + 0.03, u);
+    float onFace = smoothstep(TL_U_ROOT - 0.03, TL_U_ROOT + 0.03, u);
+    float onJet  = (1.0 - onBack)*(1.0 - onFace);
 
-    // Legs. Soft 0.03 shoulders so the boundaries do not draw lines.
-    float onBack = 1.0 - smoothstep(TL_U_APEX - 0.03, TL_U_APEX + 0.03, u);   // back face to the apex
-    float onFace = smoothstep(TL_U_ROOT - 0.03, TL_U_ROOT + 0.03, u);         // root down to the landing
-    float onJet  = (1.0 - onBack)*(1.0 - onFace);                               // the sheet, both sides
+    // Monterey Bay / Pleasure Point olive-slate water body + sunlit backlit glow
+    vec3 oliveDeep = vec3(0.072, 0.195, 0.185) * dayF;
+    vec3 oliveBody = vec3(0.112, 0.285, 0.265) * (0.58 + 0.42*lam) * dayF;
+    vec3 lipGlow   = vec3(0.165, 0.440, 0.340) * dayF;
+    float backlit  = pow(max(dot(V, -TUBE_SUN), 0.0), 3.0);
+    vec3 body = oliveBody + lipGlow*backlit*(0.24 + 0.76*clamp(thin*2.2, 0.0, 1.0))*onJet;
 
-    // Body: translucent green water where thick. Lit like the grid's face
-    // (Lambert over a dark base), a faint sky fresnel — a third of the glass
-    // ribbon's — and transmission toward the sun that grows with thinness:
-    // the thin lip is what backlights, not the root.
-    vec3  body = vec3(0.10, 0.40, 0.38)*(0.55 + 0.45*lam);
-    float backlit = pow(max(dot(V, -TUBE_SUN), 0.0), 3.0);
-    body += vec3(0.16, 0.60, 0.40)*backlit*(0.25 + 0.75*clamp(thin*2.2, 0.0, 1.0))*onJet;
-    body  = mix(body, vec3(0.60, 0.72, 0.82), 0.06 + 0.22*fres);
+    // Single-copy screen-space normal-refracted backdrop + Beer-Lambert spectral extinction
+    float thickM = max(vTubeThick, 0.12);
+    float refrK  = clamp(u_tubeRefract, 0.0, 1.0)
+                 * (1.0 - smoothstep(1.10, 2.20, thickM))
+                 * step(0.5, u_backdropSize.x)
+                 * (1.0 - 0.85*onFace)
+                 * (0.28 + 0.72*nearRefr)
+                 * 0.82;
+    if (refrK > 0.01) {
+      vec2 suv = gl_FragCoord.xy / u_backdropSize;
+      vec2 uvDisp = Nv.xy * (0.010 + 0.006*min(thickM, 2.0)) * (0.22 + 0.78*nearRefr);
+      vec2 ruv = clamp(suv - uvDisp, vec2(0.002), vec2(0.998));
+      vec2 px  = (1.0 + min(thickM, 2.0)) / u_backdropSize;
+      vec3 bg  = 0.40*texture2D(u_backdrop, ruv).rgb
+               + 0.15*(texture2D(u_backdrop, ruv + vec2(px.x, 0.0)).rgb
+                     + texture2D(u_backdrop, ruv - vec2(px.x, 0.0)).rgb
+                     + texture2D(u_backdrop, ruv + vec2(0.0, px.y)).rgb
+                     + texture2D(u_backdrop, ruv - vec2(0.0, px.y)).rgb);
+      bg = pow(max(bg, vec3(0.0)), vec3(1.087));   // invert GRID_FRAG 0.92 curve
+      vec3 Tr = exp(-u_refractSigma * thickM);
+      vec3 transm = bg * Tr + body * (1.0 - Tr);
+      body = mix(body, transm, refrK * (1.0 - 0.48*inside));
+    }
 
-    // Cavity: green-black on the concave face leg from any side — the face
-    // under the lip is dark water (CURL_TRUTH §4 criteria 1 and 10) — and on
-    // the sheet's underside seen from inside (0.6: the hollow the Squint seat
-    // ranked tube+classic first for). The white below is laid over it at half
-    // weight on the inside, so the hollow stays dark between streaks.
-    vec3  cav  = vec3(0.012, 0.062, 0.058);
-    cav = mix(cav, vec3(0.06, 0.26, 0.24), 0.35*fres);
-    // Behind the closure front there is no hollow to be inside of: the
-    // underside is the top of the bore there, so the seen-from-inside darkening
-    // fades with closure. The face leg keeps its dark base; the bore white
-    // below is laid over it where the face has risen.
-    float cavW = max(0.60*inside*(1.0 - closure), onFace);
+    // Translucent emerald barrel hollow (luminous roof light + deep slate-jade wall,
+    // fading off smoothly toward the landing face seam so waterMesh joins seamlessly).
+    float lipLit = smoothstep(0.08, 0.75, thin) * (1.0 - onFace);
+    vec3 cavWall = mix(vec3(0.068, 0.195, 0.185), vec3(0.135, 0.325, 0.300), 0.38*fres) * dayF;
+    vec3 cavRoof = mix(lipGlow, oliveBody, 0.25) * (0.65 + 0.55*clamp(u_sunUp, 0.0, 1.0)) + lipGlow*0.25*backlit;
+    vec3 cav = mix(cavWall, cavRoof, 0.52*lipLit);
+    float rootShade = onFace * (1.0 - smoothstep(TL_U_ROOT, 0.90, u)) * 0.38 * (1.0 - closure);
+    float cavW = max(0.52*inside*(1.0 - closure), rootShade);
+
+    // Open-barrel tubeEscape sky/sun reflection projected onto local coastCurve crest tangent
+    vec3 Rv = reflect(-V, Nf);
+    float alignTan   = abs(dot(Rv, normalize(vTubeTan)));
+    float tubeEscape = smoothstep(0.68, 0.94, alignTan);
+    vec3 skyRefl     = vec3(0.68, 0.76, 0.80) * dayF;
+    vec3 tubeInside  = mix(oliveDeep, lipGlow, 0.36 + 0.34*clamp(Rv.y, 0.0, 1.0));
+    vec3 refl = mix(skyRefl, tubeInside, clamp(inside*(1.0 - closure), 0.0, 1.0) * (1.0 - tubeEscape));
+
     col = mix(body, cav, cavW);
+    col = mix(col, refl, clamp(0.08 + 0.36*fres, 0.0, 0.64));
 
-    // ---- the white ----
-    float ageK = smoothstep(0.10, 0.45, age);                  // toward impact (0.42 s)
-    // Hooks: value noise along the crest on the seconds clock. Cells ~1.4 m
-    // along x and ~0.55 s in time, so a hook lives 0.3–0.7 s and merges into
-    // its neighbours (CURL_TRUTH §1.3: 15–20 frames patch-to-merge), never on
-    // a metronome. A finer second octave scallops the edge.
+    // ---- Aerated crest hooks, falling streaks, and closing bore foam ----
+    float ageK = smoothstep(0.10, 0.45, age);
     float hookN = tnoise2(vec2(x*0.7, u_time*1.8));
     float hook  = smoothstep(0.40, 0.80, hookN);
     float scal  = tnoise2(vec2(x*2.3 + 7.0, u_time*1.1));
-    // 1. Lip line about the tip. Core sigma 0.03 in u (~0.1 h_C of sheet, the
-    //    Field seat's 0.05–0.10 H_f), opening to 0.10 inside a hook. Present
-    //    from the first instants: a pitching PP lip is white, not glass.
-    float dTip    = abs(u - TL_U_TIP);
-    float sigL    = 0.045 + 0.085*hook;
+    float sigL    = 0.042 + 0.082*hook;
     float lipLine = exp(-dTip*dTip/(2.0*sigL*sigL)) * (0.65 + 0.35*scal) * smoothstep(0.02, 0.12, age);
-    // 2. Thinness: the stretched sheet aerates. Zero at the root, ~1 at the tip.
     float aerThin = smoothstep(0.04, 0.30, thin) * (0.50 + 0.50*ageK) * onJet;
-    // 3. Streaks down the fall (CURTAIN_FRAG's recipe on sigma so both sides of
-    //    the sheet streak the same way), denser toward the tip and with age;
-    //    below crest level the sheet is a curtain and mostly white (the
-    //    footage's descending sheet); the landing jet is white after impact.
     float streak    = tnoise2(vec2(x*0.9, sig*4.0 - u_time*1.4));
-    float aerStreak = smoothstep(0.30, 0.70, streak) * (0.35 + 0.65*sig) * (0.55 + 0.45*ageK) * onJet;
-    // The fallen fraction: the jet is y = h_C (1 - sigma^2), so sigma^2 of the
-    // crest height has been dropped. The footage's curtain is white by ~0.4-0.6
-    // H_f of fall (CURL_TRUTH §1.3, event B); the sheet near the root, having
-    // fallen nothing, is still green water.
+    float aerStreak = smoothstep(0.32, 0.72, streak) * (0.35 + 0.65*sig) * (0.55 + 0.45*ageK) * onJet;
     float fell      = sig*sig;
-    float aerFall   = smoothstep(0.12, 0.55, fell) * (0.70 + 0.30*streak) * (0.70 + 0.30*ageK) * onJet;
-    // 0.42 is CRASH_PEAK_S; MODEL_GLSL is not spliced into this fragment.
-    float aerLand   = 0.80*smoothstep(0.42, 0.62, age)*smoothstep(0.35, 1.0, sig)*onJet;
-    // 4. Landing seam: foam where the jet meets the face, from impact on. And
-    //    the bore: the water between the root and the landing that has risen
-    //    onto the roof's underside is the collapsing bore (CURL_TRUTH §4
-    //    criterion 4, 0.4–0.65 H_f of saturated white, lumpy). Keyed on the
-    //    profile's own closure front (bpFaceClosure, BREAKER_PROFILE_V2 §5.3),
-    //    not the clock: white behind the front, the cavity's dark wall ahead of
-    //    it, at every station. Until 2026-09-24 this was smoothstep(0.40, 0.60,
-    //    age) over the whole face leg, which whitened the open lens too.
-    //    The sheet legs carry the closure of the face point at their sigma, so
-    //    the roof's underside — coincident with the risen face — whitens with it.
+    float aerFall   = smoothstep(0.14, 0.56, fell) * (0.70 + 0.30*streak) * (0.70 + 0.30*ageK) * onJet;
+    float aerLand   = 0.78*smoothstep(0.42, 0.62, age)*smoothstep(0.35, 1.0, sig)*onJet;
     float seamL = smoothstep(0.86, 1.0, u) * smoothstep(0.36, 0.50, age) * (0.60 + 0.40*streak);
     float lump  = tnoise2(vec2(x*1.6 + 3.0, u*6.0 - u_time*0.9));
     float boreW = (1.0 - onBack) * closure * (0.70 + 0.30*lump);
-    // 5. Back seam: the grid's own white at the seam (vTubeM.y) grading to the
-    //    apex over the back leg; the apex is at least the grid's crest white
-    //    and, with age, a hooked knuckle of its own.
     float apexW = max(vTubeM.z, 0.55*ageK*(0.60 + 0.40*hook));
     float backW = mix(vTubeM.y, apexW, smoothstep(0.0, TL_U_APEX, u)) * onBack;
 
     float W = max(max(aerThin, max(max(aerStreak, aerFall), aerLand)), max(max(seamL, boreW), backW));
-    W *= mix(1.0, 0.5, inside*(1.0 - closure));   // the hollow stays dark between streaks while it is a hollow
-    W  = max(W, lipLine);             // the lip line is white from both sides
-    W  = clamp(W, 0.0, 0.95);         // never whiter than the grid's crest foam
+    W *= mix(1.0, 0.55, inside*(1.0 - closure));
+    W  = max(W, lipLine);
+    W  = clamp(W, 0.0, 0.95);
 
-    // Foam: CURTAIN_FRAG's two-tone by streak, GRID_FRAG's ambient-heavy
-    // lighting, entrained darker toward the landing along the fall.
-    vec3 foamCol = mix(vec3(0.80, 0.84, 0.83), vec3(0.985), 0.35 + 0.65*streak) * (0.86 + 0.14*lam);
+    vec3 foamCol = mix(vec3(0.80, 0.84, 0.83), vec3(0.985), 0.35 + 0.65*streak) * (0.86 + 0.14*lam) * dayF;
     foamCol *= 1.0 - 0.14*sig*onJet;
     col = mix(col, foamCol, W);
-    // Sun spec only on the un-aerated body: bubbles scatter, they do not reflect.
-    float spec = pow(max(dot(reflect(-TUBE_SUN, Nf), V), 0.0), 120.0);
-    col += vec3(1.0, 0.97, 0.90)*spec*0.25*(1.0 - W)*(1.0 - cavW);
 
-    // Translucent where it is still green water (the face shows through the
-    // root of the sheet), solid where it is foam or cavity.
-    alpha = vTubeA * mix(0.70, 0.97, max(W, cavW));
+    // Rolled rim glint + liquid sun spec on non-aerated glass water (gated out deep inside except escape rays)
+    float spec = pow(max(dot(Rv, TUBE_SUN), 0.0), 160.0);
+    float specMask = (1.0 - W) * (1.0 - inside*(1.0 - closure)*(1.0 - tubeEscape));
+    col += vec3(1.0, 0.97, 0.90) * spec * (0.35 + 0.45*rimW) * specMask * u_sunUp;
+
+    // Match GRID_FRAG aerial perspective haze so distant cliff/drone shots blend seamlessly
+    col = mix(col, vTubeFog.rgb, clamp(vTubeFog.a, 0.0, 1.0));
+    col = pow(clamp(col, 0.0, 1.0), vec3(0.92));
+
+    // Smoothly feather both seams (u->0 back crest, u->1 landing trough) and near-plane grazing onto waterMesh
+    float seamFeather = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.82, 0.98, u));
+    float camFade = smoothstep(1.2, 3.6, eDist);
+    float edgeA = smoothstep(0.02, 0.24, vTubeA) * mix(seamFeather, 1.0, clamp(W, 0.0, 1.0) * 0.58) * camFade;
+    float openJetA = mix(0.55, 0.94, onJet * (1.0 - 0.45*closure)) * (refrK > 0.01 ? 1.0 : 0.86);
+    float liquidA = max(openJetA, max(W, 0.55*cavW*(1.0 - closure)));
+    float tearA = mix(tearFade, 1.0, smoothstep(0.18, 0.55, W));
+    alpha = edgeA * liquidA * tearA;
   }
-  if (!(col.x == col.x && col.y == col.y && col.z == col.z)) col = vec3(0.5);   // NaN guard (house rule)
+  if (!(col.x == col.x && col.y == col.y && col.z == col.z)) col = vec3(0.5);
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
 }
 `;

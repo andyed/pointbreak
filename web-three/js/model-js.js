@@ -137,6 +137,40 @@ export function rayPhase(x, z, P) {
   return P.phaseFn ? P.phaseFn(x, z) : (2 * PI / LAM) * rayS(x, z, P);
 }
 
+// MODEL-TWIN of model-glsl.js crestWarpState(): narrow-band directional spread
+// crest peak-and-saddle bowls & non-inverting phase warble. Defaults off (0)
+// when P.crestWarp is omitted so standalone unit tests stay deterministic;
+// main.js passes u_crestWarp.value (default 1).
+export function crestWarpState(x, z, t, P) {
+  const warp = Math.min(Math.max(P.crestWarp ?? 0, 0), 1.5);
+  if (!(warp > 0.001) || !(P.T > 0)) return { phaseDelta: 0, ampScale: 1 };
+  const w = 2 * PI / P.T;
+  const phi = swellPhi(P);
+  const cp = Math.cos(phi), sp = Math.sin(phi);
+  const xx = mix(x, Math.abs(x), P.aframe);
+  const xc = xx * cp - z * sp;
+  const zc = xx * sp + z * cp;
+  const a1 = 0.25 * warp;
+  const a2 = 0.18 * warp;
+  const a3 = 0.13 * warp;
+  const p1 =  0.085 * w * t - 0.0195 * xc - 0.0045 * zc + 0.70;
+  const p2 = -0.075 * w * t + 0.0255 * xc + 0.0038 * zc + 2.40;
+  const p3 =  0.130 * w * t - 0.0410 * xc - 0.0068 * zc + 4.90;
+  const C = 1 + a1 * Math.cos(p1) + a2 * Math.cos(p2) + a3 * Math.cos(p3);
+  const S =     a1 * Math.sin(p1) + a2 * Math.sin(p2) + a3 * Math.sin(p3);
+  const rmsNorm = 1 / Math.sqrt(1 + a1 * a1 + a2 * a2 + a3 * a3);
+  const phaseDelta = Math.atan2(S, Math.max(C, 0.30));
+  const ampScale = Math.hypot(C, S) * rmsNorm;
+  return {
+    phaseDelta: Number.isFinite(phaseDelta) ? phaseDelta : 0,
+    ampScale: Number.isFinite(ampScale) ? ampScale : 1,
+  };
+}
+
+export function wavePhaseAt(x, z, t, P) {
+  return rayPhase(x, z, P) - crestWarpState(x, z, t, P).phaseDelta;
+}
+
 // Realized peel angle at station x, radians (diagnostic — HUD and docs).
 export function peelAngleAt(x, P) {
   const cc = coastCurveSlope(x, P);
@@ -200,6 +234,34 @@ export function setEnv(s, t, P) {
   return (1 - m) + m * Math.cos(2 * PI * P.dF * (t - tRef - s / cg));
 }
 
+// MODEL-TWIN of GLSL setPhaseAt/setEnvAt: finite-depth group travel time via n(kh)
+// using integrated phase travel time relative to the break-line phase anchor.
+export function setEnvAt(x, z, t, P) {
+  if (!P.phaseFn || !P.depthFn || P.cgLegacy || !P.setAnchor || !(P.T > 0)) {
+    return setEnv(rayS(x, z, P), t, P);
+  }
+  const w = 2 * PI / P.T;
+  const dep = Math.max(P.depthFn(x, z), 0.25);
+  // Guo explicit dispersion approximation matching GLSL groupRatioAt
+  const X = Math.max(w * Math.sqrt(dep / G), 1e-4);
+  const b = X * X / Math.max(1 - Math.exp(-Math.pow(X, 2.4908)), 1e-6);
+  const kk = Math.sqrt(b) / dep;
+  const kh = Math.min(Math.max(kk * dep, 0.01), 8.0);
+  const e2 = 2 * kh;
+  const sh = 0.5 * (Math.exp(e2) - Math.exp(-e2));
+  const nLoc = Math.min(Math.max(0.5 * (1 + e2 / Math.max(sh, 1e-4)), 0.5), 1.0);
+  const tauP = rayPhase(x, z, P) / w;
+  const tauPRef = (P.setRefPhase ?? 0) / w;
+  const dTauP = tauP - tauPRef;
+  const nRef = 0.88;
+  const invN = dTauP >= 0
+    ? 0.5 * (1 / nRef + 1 / nLoc)
+    : (1 / nRef) + ((1 / nLoc) - (1 / nRef)) * 0.65;
+  const tauG = SET_ANCHOR_S + dTauP * Math.min(Math.max(invN, 1.0), 2.0);
+  const m = P.setDepth ?? SET_DEPTH_LEGACY;
+  return (1 - m) + m * Math.cos(2 * PI * P.dF * (t - tauG));
+}
+
 function crestShape(phase, q) {
   const c01 = Math.max(0.5 + 0.5 * Math.cos(phase), 0);   // pow(neg, frac) guard
   return Math.pow(c01, q) - 0.5 / q;
@@ -220,8 +282,9 @@ export function oceanH(x, z, t, P) {
   // Crest phase follows rayPhase (shoals under P.phaseFn). setEnv stays on the
   // metric ray coordinate but now runs the physical cg = gT/4pi, mirroring
   // the shader (2026-08-13 group-speed unification).
-  const theta = w * t - rayPhase(x, z, P);
-  const env   = setEnv(s, t, P), env2 = env * env;
+  const warp  = crestWarpState(x, z, t, P);
+  const theta = w * t - (rayPhase(x, z, P) - warp.phaseDelta);
+  const env   = setEnvAt(x, z, t, P), env2 = env * env;
   // MODEL-TWIN of the GLSL q schedule (flattened 2026-08-18 with the forward-
   // pitch correction; P.pitchOdd mirrors u_pitchOdd for the #pitch=0 A/B).
   // The pitch term itself has no twin here BY CONSTRUCTION: `skew` is
@@ -231,7 +294,7 @@ export function oceanH(x, z, t, P) {
   // comment for why an odd one is symmetric no matter what it is scaled by.
   const q     = (P.pitchOdd ? 1.6 : 2.2)
               + (P.pitchOdd ? 3.2 : 1.5) * Math.exp(-Math.abs(d) / 55) * (0.6 + 0.5 * P.xi);
-  const amp   = 0.5 * P.H0 * grow * decay * env;
+  const amp   = 0.5 * (P.H0 * warp.ampScale) * grow * decay * env;
   let h = amp * crestShape(-theta, q) * 2;
 
   // the boil beside the takeoff (glassy dome, kinks the surface slightly)
@@ -538,7 +601,7 @@ export function m4RideSolve(t, P, zbFn, st) {
   const xHi = (P.stageEnd ?? 290) - RIDE_EDGE;
   if (!(xHi > xLo) || !(P.T > 0)) return null;
   // S here is the CREST LABEL along the break line, now in radians.
-  const S = (x) => rayPhase(x, zbFn(x), P);
+  const S = (x) => wavePhaseAt(x, zbFn(x), t, P);
   const targetOf = (n) => w * t - 2 * PI * n;
 
   // The takeoff is where a crest FIRST meets the line: the minimum of S over

@@ -728,7 +728,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   float aheadCut = 1.0, bendOnset = 1.0;
   if (u_onset > 0.5) {
     float wOn  = 2.0*PI/u_T;
-    float ageB = mod(wOn*t - rayPhase(vec2(xz0.x, breakLine(xz0.x))), 2.0*PI)/wOn;
+    float ageB = mod(wOn*t - wavePhaseAt(vec2(xz0.x, breakLine(xz0.x)), t), 2.0*PI)/wOn;
     aheadCut = 1.0 - smoothstep(0.72*u_T, 0.90*u_T, ageB);
     float devRamp = smoothstep(0.0, 0.20*u_T, ageB + 0.05*u_T);
     bendOnset = aheadCut * breakerCurlCycle(ageB);
@@ -751,7 +751,8 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // cusp parameter is capped just short of the vertical tangent below. The
   // ribbon (tube.js) owns everything past the cusp; ahead of the head and
   // after the bore handoff the shipped release had the bend at zero anyway.
-  float tubeChar = clamp(u_tube, 0.0, 1.0) * breakerProfileWeight(CRASH_PEAK_S, xiAt(xz0.x));
+  float tubeChar = clamp(u_tube, 0.0, 1.0) * breakerProfileWeight(CRASH_PEAK_S, xiAt(xz0.x))
+                 * smoothstep(0.18, 0.42, plunge);
   bendOnset *= 1.0 - tubeChar;
   // The handover window on the ribbon's own clock: in over the first 0.2 s of
   // this station's lifecycle (~1-3 m along the line at Sewers' peel speeds),
@@ -760,7 +761,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // sharpening is untouched. ageT is the same clock as choppyPos's ageB and
   // breakerLandingFrameAt (one rayPhase read, reused by the aeration key).
   float wT   = 2.0*PI/u_T;
-  float ageT = mod(wT*t - rayPhase(vec2(xz0.x, breakLine(xz0.x))), 2.0*PI)/wT;
+  float ageT = mod(wT*t - wavePhaseAt(vec2(xz0.x, breakLine(xz0.x)), t), 2.0*PI)/wT;
   float tubeGate = tubeChar * smoothstep(0.0, 0.20, ageT) * (1.0 - smoothstep(0.90, 1.40, ageT));
 #endif
   // u_sScale: INSTRUMENT for the 2026-08-22 S re-derivation. With the honest
@@ -815,11 +816,11 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   S = min(S, mix(1.0, clamp(u_tubeS, 0.05, 1.0), tubeGate));
 #endif
   vec2 phaseGrad = vec2(
-    rayPhase(xz0 + vec2(e, 0.0)) - rayPhase(xz0 - vec2(e, 0.0)),
-    rayPhase(xz0 + vec2(0.0, e)) - rayPhase(xz0 - vec2(0.0, e))) / (2.0*e);
+    wavePhaseAt(xz0 + vec2(e, 0.0), t) - wavePhaseAt(xz0 - vec2(e, 0.0), t),
+    wavePhaseAt(xz0 + vec2(0.0, e), t) - wavePhaseAt(xz0 - vec2(0.0, e), t)) / (2.0*e);
   float pgLen = length(phaseGrad);
   vec2 waveDir = pgLen > 1e-4 ? (phaseGrad / pgLen) : vec2(0.0, 1.0);
-  float thetaRaw = 2.0*PI/u_T*t - rayPhase(xz0);
+  float thetaRaw = 2.0*PI/u_T*t - wavePhaseAt(xz0, t);
   float lam    = S / (aEst * kk * kk);
 
   vec2 off = lam * grad;
@@ -1168,7 +1169,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
     // at 0.05 hC so a zero-reach spiller (weight 0 anyway) divides by nothing.
     float cT     = wT/max(kk, 1e-4);
     float reachT = max(bpReach(u_xi, hCT/VIS, cT)*VIS, 0.05*hCT);
-    float ceilF  = max(1.03 - 1.4*sqrt(max(dzCT, 0.0)*CURT_REACH/reachT), 0.35);
+    float ceilF  = max(1.03 - 1.4*(sqrt(max(dzCT, 0.0)*CURT_REACH/reachT + 0.0004) - 0.02), 0.35);
     float kneeF = ceilF - 0.08;
     float overT = max(h/hCT - kneeF, 0.0);
     float e2T   = exp(-2.0*overT/0.08);                    // tanh, written out (GLSL ES has none)
@@ -2109,17 +2110,18 @@ void main() {
   // ocean()'s residue decays on (rayS comes with the spliced MODEL_GLSL), so
   // the fragment ages in lockstep with the model's own foam decay.
   float wA = 2.0*PI/u_T;
-  float rawPhaseAge = mod(wA*t - rayPhase(sourceXZ), 2.0*PI)/wA;
+  float rawPhaseAge = mod(wA*t - wavePhaseAt(sourceXZ, t), 2.0*PI)/wA;
   // crestClockS ramps the sawtooth across its wrap: ageK below is a 0/1 LOOK
   // flip (erosion amplitude, threshold width, and a 2x aftermath multiplier),
   // so the raw mod() drew the hardest edge in the frame along the crest line.
   // See crestClockS in model-glsl.js for the measurement; #wrap=0 reverts.
   float tSince = crestClockS(mod(wA*t - rayPhase(sourceXZ), 2.0*PI)/wA);
+  tSince = crestClockS(mod(wA*t - wavePhaseAt(sourceXZ, t), 2.0*PI)/wA);
   vec4 lifeC = breakerLifecycleAtX(sourceXZ.x, t);
   float eC = 2.0;
   float wC = 2.0*PI/u_T;
-  float dSdxC = abs(rayPhase(vec2(sourceXZ.x + eC, breakLine(sourceXZ.x + eC)))
-                  - rayPhase(vec2(sourceXZ.x - eC, breakLine(sourceXZ.x - eC)))) / (2.0*eC);
+  float dSdxC = abs(wavePhaseAt(vec2(sourceXZ.x + eC, breakLine(sourceXZ.x + eC)), t)
+                  - wavePhaseAt(vec2(sourceXZ.x - eC, breakLine(sourceXZ.x - eC)), t)) / (2.0*eC);
   float pocketGateF = max(breakerCausalGate(lifeC.x),
                           breakerLeadGate(lifeC.x, dSdxC));
   float foamPocketF = vPocket * pocketGateF;
@@ -2462,7 +2464,7 @@ void main() {
     float bodyHeight = mix(bodySynthetic,
                            min(bodyHeff*shoalingKsAt(bodyDep), GAMMA*bodyDep),
                            u_depthMix);
-    bodyHeight *= setEnv(rayS(sourceXZ), t)
+    bodyHeight *= setEnvAt(sourceXZ, t)
                 * postBreakHeightRetention(bodyRun,
                      2.0*PI/max(kLocalAt(sourceXZ), 1e-3), breakPermissionAt(sourceXZ, t));
     bodyMaterialHeight = clamp(bodyHeight, 0.35, 3.0);
@@ -2644,13 +2646,13 @@ void main() {
   // Wave-aligned tangent frame (T along crest, B downhill) for steep-face gnoise ripples & streaks.
   float ePG = 2.0;
   vec2 pgFace = vec2(
-    rayPhase(sourceXZ + vec2(ePG, 0.0)) - rayPhase(sourceXZ - vec2(ePG, 0.0)),
-    rayPhase(sourceXZ + vec2(0.0, ePG)) - rayPhase(sourceXZ - vec2(0.0, ePG))
+    wavePhaseAt(sourceXZ + vec2(ePG, 0.0), t) - wavePhaseAt(sourceXZ - vec2(ePG, 0.0), t),
+    wavePhaseAt(sourceXZ + vec2(0.0, ePG), t) - wavePhaseAt(sourceXZ - vec2(0.0, ePG), t)
   ) / (2.0 * ePG);
   vec2 waveDirF = length(pgFace) > 1e-4 ? normalize(pgFace) : vec2(0.0, 1.0);
   vec2 crestHoriz = vec2(-waveDirF.y, waveDirF.x);
   float uCrest = dot(sourceXZ, crestHoriz);
-  float facePhase = mod(wA * t - rayPhase(sourceXZ) + PI, 2.0 * PI) - PI;
+  float facePhase = mod(wA * t - wavePhaseAt(sourceXZ, t) + PI, 2.0 * PI) - PI;
   float faceArc = (-facePhase) * (LAM / (2.0 * PI));
   float flatWater = smoothstep(0.76, 0.96, abs(Ng.y));
   float faceRippleK = u_froth * (1.0 - flatWater) * (1.0 - clamp(foamM, 0.0, 1.0)) * detailVis;
@@ -3125,7 +3127,7 @@ void main() {
     float swashFoot = max(bedFoot, 0.008);
     float swashBreak = (gnoise(worldXZ * 0.09 + vec2(0.0, -t * 0.16)) - 0.5) * 0.13
                      + (gnoise(worldXZ * 0.32 + vec2(t * 0.06, -t * 0.22)) - 0.5) * 0.07;
-    float swashPhase = 0.05 * cos(wA * t - rayPhase(sourceXZ));
+    float swashPhase = 0.05 * cos(wA * t - wavePhaseAt(sourceXZ, t));
     float swashZ = bedYf + swashBreak + swashPhase;
     float rimLo = smoothstep(-0.22 - swashFoot, -0.05, swashZ);
     float rimHi = 1.0 - smoothstep(-0.01, 0.045 + swashFoot, swashZ);
@@ -3417,7 +3419,7 @@ void main(){
   float zb     = breakLine(x0);
   float w      = 2.0*PI/u_T;
   float kk     = kLocalAt(vec2(x0, zb));
-  float thetaB = w*u_time - rayPhase(vec2(x0, zb));
+  float thetaB = w*u_time - wavePhaseAt(vec2(x0, zb), u_time);
   float thetaW = mod(thetaB + PI, 2.0*PI) - PI;
   float kz     = max(kk*cos(swellPhi()), 0.25*kk);
   float zc     = zb + thetaW/kz;
@@ -3788,7 +3790,7 @@ void main(){
   float zb     = breakLine(x0);
   float w      = 2.0*PI/u_T;
   float kk     = kLocalAt(vec2(x0, zb));
-  float thetaB = w*u_time - rayPhase(vec2(x0, zb));
+  float thetaB = w*u_time - wavePhaseAt(vec2(x0, zb), u_time);
   float thetaW = mod(thetaB + PI, 2.0*PI) - PI;
   float kz     = max(kk*cos(swellPhi()), 0.25*kk);
   float zcNow  = zb + thetaW/kz;
@@ -3800,8 +3802,8 @@ void main(){
   // reach is bpReach in physical metres (horizontal metres are not VIS-scaled),
   // level is the profile's landing y = 0, i.e. one ceiling under the lip.
   float e  = 2.0;
-  vec2  pg = vec2(rayPhase(vec2(x0 + e, zcNow)) - rayPhase(vec2(x0 - e, zcNow)),
-                  rayPhase(vec2(x0, zcNow + e)) - rayPhase(vec2(x0, zcNow - e)))/(2.0*e);
+  vec2  pg = vec2(wavePhaseAt(vec2(x0 + e, zcNow), u_time) - wavePhaseAt(vec2(x0 - e, zcNow), u_time),
+                  wavePhaseAt(vec2(x0, zcNow + e), u_time) - wavePhaseAt(vec2(x0, zcNow - e), u_time))/(2.0*e);
   vec2  dir = pg/max(length(pg), 1e-4);
   if (!(dir.y > 0.3)) dir = vec2(0.0, 1.0);
   float cPh = w/max(kk, 1e-4);
@@ -4258,6 +4260,7 @@ void main(){
   // toward the top; a slower lean rides on it so neighbours do not move as one.
   float w = 2.0*PI/u_T;
   float ph = w*u_time - rayPhase(xz);
+  ph += crestPhaseWarp(xz, u_time);
   float reach = (0.35 + 0.10*depth)*pow(v, 1.6);
   vec2 lean = vec2(0.25*sin(u_time*0.21 + r2*31.0), sin(ph) + 0.35*sin(u_time*0.33 + r1*17.0))*reach;
   vec3 P = vec3(xz.x + lean.x, bedY + v*h, xz.y + lean.y);

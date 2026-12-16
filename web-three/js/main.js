@@ -24,8 +24,8 @@ import { createPathsLayer } from './paths.js';
 import { createTreesLayer } from './trees.js';
 import { setAudioEnabled, toggleAudio, isAudioEnabled, updateAudio } from './sound.js';
 import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contourZ, rayPhase,
-         rayS, oceanH as oceanHJS, surferState as surferStateJS,
-         SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, reefWindow, sectionShift,
+         wavePhaseAt, rayS, oceanH as oceanHJS, surferState as surferStateJS,
+         SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, setEnvAt, reefWindow, sectionShift,
          setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
 import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
@@ -36,7 +36,7 @@ import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, 
          setReefAmp, setReefFlank, getReefShape, reefAudit, setReefFitMode,
          setShelter, getShelter, setDensityLine, breakCandidates,
          breakExcessProfile, setOnsetMerge, getOnsetMerge,
-         cameraFloorY, UNMAPPED_DIP_M, bedElevAt } from './bed.js';
+         cameraFloorY, UNMAPPED_DIP_M, bedElevAt, bedReefAnomalyAt } from './bed.js';
 import { makeSection, sectionProfile } from './section.js';
 import { installEssayBridge } from './essay-bridge.js';
 import { derivedOceanForcing, describeForcing } from './forcing.js';
@@ -466,6 +466,8 @@ const uniforms = {
   u_matte:      { value: 1 },
   u_wwArea:     { value: 1 },  // 4a' whitewater-area coupling; #wwarea=0 is the pre-fix A/B
   u_cgLegacy:   { value: 0 },  // 6a group-speed A/B; #cg=0 re-arms the retired 0.5*LAM/T envelope speed
+  u_crestWarp:  { value: 1 },  // Phase 3: directional swell spread crest bowls + 2D reef-finger wrap (#warp=0 reverts)
+  u_setRefPhase:{ value: 0 },  // stage-median rayPhase at break line (for finite-depth cg travel time)
   u_crestRead:  { value: 1 },  // Track 5 crest-first read (face darkening + fresh core); #crest=0 reverts
   u_kelpDark:   { value: 1 },  // kelp wedge dark over the reef (NAIP polarity); #kelp=0 reverts
   // Forward pitch: the EVEN phase-skew map + its retuned q schedule (the
@@ -491,6 +493,11 @@ const uniforms = {
   u_tube:       { value: 0 }, // #tube=1: swept breaker ribbon owns the overturn (TUBE builds only)
   u_tubeS:      { value: 0.3 }, // cusp cap under the ribbon: the probe's sweep read 10.8 -> 4.4 m of fold at 0.3 (JS-only)
   u_tubeLook:   { value: 1 },   // ribbon material: 1 aerated (tube.js), 0 the 2026-09-24 glass ribbon (#tubelook=0). TUBE_FRAG only.
+  u_backdrop:   { value: null }, // single-copy FramebufferTexture for thin-lip screen-space refraction
+  u_backdropSize: { value: new THREE.Vector2(0, 0) },
+  u_tubeRefract:{ value: 1 },   // 1 = normal-refracted backdrop + Beer-Lambert extinction (#tuberefract=0 reverts)
+  u_refractSigma:{ value: new THREE.Vector3(1.45, 0.85, 1.08) }, // Monterey Bay olive-kelp spectral extinction (/m)
+  u_zSign:      { value: Z_SIGN },
   // #earn=0 reverts: inside the #curl bend, over-ceiling breaking water earns
   // the arc angle that returns its apex to the ceiling (the head-block fix and
   // the "reference height, not a clamp" decision — see choppyPos). Ships ON as
@@ -834,7 +841,34 @@ world.add(curtainMesh);
 // in applyHashParams) and the grid stops overturning under it (shaders.js
 // `#ifdef TUBE`). Under #mirror it hangs under `world` like everything else.
 let tubeMesh = null;
+let tubeBackdrop = null;
+const _tubeBackdropSize = new THREE.Vector2();
+let _tubeBackdropW = 0, _tubeBackdropH = 0;
+let _tubeBackdropFrame = -1, _tubeFrameNo = 0;
+function syncTubeBackdrop() {
+  if (!tubeBackdrop) return;
+  const sz = renderer.getDrawingBufferSize(_tubeBackdropSize);
+  const w = Math.floor(sz.x), h = Math.floor(sz.y);
+  if (!(w > 0 && h > 0)) return;
+  if (_tubeBackdropW !== w || _tubeBackdropH !== h) {
+    tubeBackdrop.dispose();
+    tubeBackdrop = new THREE.FramebufferTexture(w, h);
+    tubeBackdrop.minFilter = THREE.LinearFilter;
+    tubeBackdrop.magFilter = THREE.LinearFilter;
+    tubeBackdrop.generateMipmaps = false;
+    uniforms.u_backdrop.value = tubeBackdrop;
+    _tubeBackdropW = w;
+    _tubeBackdropH = h;
+    _tubeBackdropFrame = -1;
+  }
+  _tubeFrameNo++;
+}
 if (TUBE_BUILD) {
+  tubeBackdrop = new THREE.FramebufferTexture(1, 1);
+  tubeBackdrop.minFilter = THREE.LinearFilter;
+  tubeBackdrop.magFilter = THREE.LinearFilter;
+  tubeBackdrop.generateMipmaps = false;
+  uniforms.u_backdrop.value = tubeBackdrop;
   const tubeMat = new THREE.ShaderMaterial({
     vertexShader: TUBE_VERT,
     fragmentShader: TUBE_FRAG,
@@ -849,6 +883,16 @@ if (TUBE_BUILD) {
   // only a few metres long, and its zero-weight vertices are nearly free.
   tubeMesh = new THREE.Mesh(new THREE.PlaneGeometry(TUBE_SPAN_M, 1, TUBE_SEG_X, TUBE_SEG_U), tubeMat);
   tubeMesh.frustumCulled = false;  // positions are shader-authored
+  tubeMesh.renderOrder = 1;        // draw after opaque waterMesh & spray so backdrop includes them
+  tubeMesh.onBeforeRender = (r) => {
+    if (!(uniforms.u_tube.value > 0) || !(uniforms.u_tubeRefract.value > 0) || !tubeMesh.visible) return;
+    if (_tubeBackdropFrame === _tubeFrameNo || r.getRenderTarget() !== null) return;
+    if (!(_tubeBackdropW > 0 && _tubeBackdropH > 0)) syncTubeBackdrop();
+    if (!tubeBackdrop || !(_tubeBackdropW > 0 && _tubeBackdropH > 0)) return;
+    _tubeBackdropFrame = _tubeFrameNo;
+    r.copyFramebufferToTexture(tubeBackdrop);
+    uniforms.u_backdropSize.value.set(_tubeBackdropW, _tubeBackdropH);
+  };
   world.add(tubeMesh);
 }
 
@@ -1097,6 +1141,14 @@ function modelP() {
     // frame sync below), so twin heights and GPU foam agree about when the
     // set is on the line. See model-js setEnv.
     setRef: uniforms.u_setRef.value, setAnchor: uniforms.u_setAnchor.value,
+    setRefPhase: uniforms.u_setRefPhase.value,
+    crestWarp: uniforms.u_crestWarp.value,
+    depthFn: state.geoSpot
+      ? (x, z) => {
+          const fy = cameraFloorY(state.geoSpot, x, z, state.bedShape || 0, uniforms.u_waterLevel.value);
+          return fy === null ? 99 : Math.max(-fy, 0.35);
+        }
+      : null,
     // Set-envelope modulation depth (#env). Same one-source rule: the twin
     // heights, the audio voice envelope and the GPU surface must share a floor.
     setDepth: uniforms.u_setDepth.value,
@@ -1189,11 +1241,11 @@ function bakedCoverAim() {
     if (breakGapAt(x, lastBaked.x0, lastBaked.x1)) continue;
     const zb = breakZAt(x, lastBaked.x0, lastBaked.x1) + sectionShift(x, P);
     if (!Number.isFinite(zb)) continue;
-    const theta = w * SET_ANCHOR_S - rayPhase(x, zb, P);
+    const theta = w * SET_ANCHOR_S - wavePhaseAt(x, zb, SET_ANCHOR_S, P);
     // crestNear, as model-glsl writes it: smoothstep(0.55, 0.98, cos(theta))
     const u = Math.min(Math.max((Math.cos(theta) - 0.55) / (0.98 - 0.55), 0), 1);
     const near = u * u * (3 - 2 * u);
-    const env = setEnv(rayS(x, zb, P), SET_ANCHOR_S, P);
+    const env = setEnvAt(x, zb, SET_ANCHOR_S, P);
     const score = near * env * env * reefWindow(x, P);
     if (Number.isFinite(score) && score > bestScore) { bestScore = score; best = { x, z: zb }; }
   }
@@ -2991,10 +3043,27 @@ function frame(now) {
   // the Psi path, which makes rayPhase() fall back to the frozen-LAM plane
   // wave. Captured against a P WITHOUT phaseFn (contourZ never reads it, but
   // building modelP() inside its own field would recurse).
+  const reefBendJS = (refr && (state.bedShape || 0) === 0 && !state.aframe && uniforms.u_crestWarp.value > 0)
+    ? (x, z) => {
+        const anom = bedReefAnomalyAt(state.geoSpot, x, z, state.bedShape || 0);
+        const fy = cameraFloorY(state.geoSpot, x, z, state.bedShape || 0, uniforms.u_waterLevel.value);
+        const dep = Math.max(fy === null ? 99 : -fy, 0.8);
+        const tS = Math.min(Math.max((26.0 - dep) / (26.0 - 4.5), 0), 1);
+        const wD = Math.min(Math.max((dep - 0.35) / (1.4 - 0.35), 0), 1);
+        const shoalW = (tS * tS * (3 - 2 * tS)) * (wD * wD * (3 - 2 * wD));
+        if (shoalW <= 0 || Math.abs(anom) < 1e-5) return 0;
+        const w = 2 * Math.PI / state.T;
+        const X = Math.max(w * Math.sqrt(dep / 9.81), 1e-4);
+        const kk = Math.sqrt(X * X / Math.max(1 - Math.exp(-Math.pow(X, 2.4908)), 1e-6)) / dep;
+        const rel = Math.min(Math.max(anom / Math.max(dep, 1.8), -0.50), 0.55);
+        const raw = 0.5 * kk * rel * 36.0 * shoalW * Math.min(Math.max(uniforms.u_crestWarp.value, 0), 1.5);
+        return Number.isFinite(raw) ? 0.90 * raw / (0.90 + Math.abs(raw)) : 0;
+      }
+    : null;
   psiPhaseFn = refr
     ? (x, z) => {
         const xx = state.aframe ? Math.abs(x) : x;
-        return refr.kappa * xx + psiAt(contourZ(x, z, geoP));
+        return refr.kappa * xx + psiAt(contourZ(x, z, geoP)) + (reefBendJS ? reefBendJS(x, z) : 0);
       }
     : null;
   if (refr) {
@@ -3067,15 +3136,21 @@ function frame(now) {
   if (baked) {
     const refP = modelP();
     const rLo = (state.stageStart ?? -110) + 10, rHi = (state.stageEnd ?? 290) - 10;
-    const ss = [];
+    const ss = [], ps = [];
     for (let x = rLo; x <= rHi; x += 8) {
-      const sRay = rayS(x, breakZAt(x, baked.x0, baked.x1), refP);
+      const zb = breakZAt(x, baked.x0, baked.x1);
+      const sRay = rayS(x, zb, refP);
       if (Number.isFinite(sRay)) ss.push(sRay);
+      const pRay = rayPhase(x, zb, refP);
+      if (Number.isFinite(pRay)) ps.push(pRay);
     }
     ss.sort((a, b) => a - b);
+    ps.sort((a, b) => a - b);
     uniforms.u_setRef.value = ss.length ? ss[Math.floor(ss.length / 2)] : 0;
+    uniforms.u_setRefPhase.value = ps.length ? ps[Math.floor(ps.length / 2)] : 0;
   } else {
     uniforms.u_setRef.value = 0;
+    uniforms.u_setRefPhase.value = 0;
   }
   // Camera aim runs AFTER the phase field (psiPhaseFn above) and the set anchor
   // (u_setRef just above) are current for this frame: bakedCoverAim reads
@@ -3281,6 +3356,7 @@ function frame(now) {
     uniforms.u_foamFieldTex.value = foamField.texture;
   }
   if (breakingFoamVolume?.mesh.visible) breakingFoamVolume.update(renderer);
+  syncTubeBackdrop();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -3777,6 +3853,8 @@ function applyHashParams() {
   // material alone (TUBE_FRAG reads it; nothing else does). Default aerated.
   if (h.get('tubelook') === '0') uniforms.u_tubeLook.value = 0;
   if (h.get('tubelook') === '2') uniforms.u_tubeLook.value = 2;   // instrument: (u, age, inside) false colour
+  if (h.get('tuberefract') === '0') uniforms.u_tubeRefract.value = 0;
+  if (h.get('warp') === '0') uniforms.u_crestWarp.value = 0;
   return h.has('sim') ? parseFloat(h.get('sim')) || 0 : 0;
 }
 
