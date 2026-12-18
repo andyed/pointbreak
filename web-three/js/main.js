@@ -64,6 +64,8 @@ import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
+import { ORIGINAL_INTENT, waterIntentFromParams, waterIntentToParams, resolveWaterIntent,
+         isOriginalWater, waterIntentLabel } from './water-detail.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
 import { PP_GEO_DATA } from '../../data/model/pp_geo_profiles.js';
 import {
@@ -1078,6 +1080,14 @@ let riderGapFn = null;
 // rides into closeouts he could have seen — a legitimate skill level, not a
 // broken one. With it he pulls off the back instead of being pitched.
 let riderLookaheadM = 0;
+// Breaking water (docs/BREAKING_WATER_SPEC.md): the viewer's requested look,
+// kept as intent (profile + differences). The fragment is its only store.
+// Nothing draws from it yet; the effects land one channel at a time and each
+// must leave the image untouched while its requested value is zero.
+let waterIntent = ORIGINAL_INTENT;
+// A fragment with no valid water key means Original, so deleting the keys
+// from the URL returns to the shipped image rather than keeping a stale look.
+function setWaterIntentFromHash(h) { waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT; }
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
 // pocket. null until someone actually steers, so the rider keeps his automatic
 // pump and every default-path behaviour stays exactly as it was.
@@ -3949,6 +3959,7 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   explicitHeight = Number.isFinite(typedH0);
   setRiderBoard(h.has('board') ? h.get('board') : 0);
   setRiderLook(h.has('look') ? h.get('look') : 0);
+  setWaterIntentFromHash(h);
   const p = h.get('preset');
   if (p && PRESETS[p]) applyPreset(state, p);
   // No preset in the hash means applyPreset never re-ran applyBed, so the bed
@@ -4049,6 +4060,7 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   if (h.has('surfer')) state.surfer = h.get('surfer') === '1' ? 1 : 0;
   if (h.has('board')) setRiderBoard(h.get('board'));
   if (h.has('look')) setRiderLook(h.get('look'));
+  setWaterIntentFromHash(h);
   if (h.get('section') === '1') { showSection = true; section.el.style.display = ''; }
   if (h.get('audio') === '1') setAudioEnabled(true);   // needs a gesture; honoured once one lands
   if (h.has('h0')) {
@@ -4422,6 +4434,7 @@ function currentHashSnapshot() {
     audio: isAudioEnabled() ? '1' : '0',
     speed: String(state.speed),
     controls: document.body.classList.contains('controls-disabled') ? '0' : null,
+    ...waterIntentToParams(waterIntent),
   };
 }
 
@@ -4628,6 +4641,12 @@ window.__pointbreak = {
   // perf A/B: set huge to disable the land-vertex skip, 6.0 to restore
   setLandSkip: (m) => { uniforms.u_landSkipM.value = m; },
   setFidelityLook: (look) => { uniforms.u_fidelityLook.value = parseFidelityLook(look); },
+  // Breaking water, for QA captures: what was asked for. Effective strengths
+  // and the calibration revision join this once a channel draws.
+  waterDetail: () => {
+    const requested = resolveWaterIntent(waterIntent);
+    return { intent: waterIntent, label: waterIntentLabel(waterIntent), requested, original: isOriginalWater(requested) };
+  },
   setCurl: (on) => { uniforms.u_curl.value = on ? 1 : 0; },
   // Birth ramp, for in-session A/B (MEASUREMENT_LESSONS 2): width fraction of
   // LAM, lead fraction, rag amplitude. Non-finite / negative inputs are ignored.

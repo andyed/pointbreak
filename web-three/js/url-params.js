@@ -12,6 +12,9 @@ export function readHashParams(hash = globalThis.location?.hash || '') {
 const VIEW_KEYS = new Set([
   'preset', 'cam', 'controls', 'hud', 'q', 'surfer', 'board', 'look',
   'section', 'audio', 'vis', 'screensaver', 'nightlight',
+  // Breaking water is a look, not an ocean: a link that only picks it still
+  // opens today's sea (docs/BREAKING_WATER_SPEC.md).
+  'waterDetail', 'waterCrest', 'waterFoam', 'waterSpray',
 ]);
 export function readSceneParams(hash) {
   const params = readHashParams(hash);
@@ -87,6 +90,10 @@ export const ROUND_TRIP_PARAMS = [
   'preset', 'cam', 'date', 'day', 'month', 'h0', 'tide', 'fog', 'bank', 'burnoff',
   'bed', 'vis', 'surfer', 'board', 'look', 'section', 'audio', 'speed', 'controls',
   'screensaver',
+  // Breaking water: profile, then only the channels that differ from it. They
+  // must stay in this list: a key outside it is boot-only, and editing one
+  // would reload the page and restart the ocean (water-detail.js).
+  'waterDetail', 'waterCrest', 'waterFoam', 'waterSpray',
 ];
 
 // Values equal to these are omitted: a default-state view must serialise to a

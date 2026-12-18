@@ -1,0 +1,36 @@
+{
+  "about": "Breaking water settings contract, v1 (docs/BREAKING_WATER_SPEC.md). Pointbreak owns these cases; El Nino Surfer keeps an identical copy. `link` is the part after # or ?. `requested` is crest, foam, spray in percent; null means the link says nothing valid about water.",
+  "version": 1,
+  "profiles": {
+    "original": [0, 0, 0],
+    "natural": [50, 55, 35],
+    "big-day": [85, 90, 65]
+  },
+  "links": [
+    { "link": "waterDetail=big-day&waterSpray=0", "requested": [85, 90, 0], "profile": "big-day", "overrides": { "spray": 0 }, "label": "Custom", "why": "spec example: explicit zero survives" },
+    { "link": "preset=secondpeak&waterFoam=70", "requested": [0, 70, 0], "profile": "original", "overrides": { "foam": 70 }, "label": "Custom", "why": "spec example: one channel alone resolves from Original" },
+    { "link": "spot=pillar-point&waterDetail=natural&waterCrest=80", "requested": [80, 55, 35], "profile": "natural", "overrides": { "crest": 80 }, "label": "Custom", "why": "spec example: unrelated keys are left alone" },
+    { "link": "waterDetail=original", "requested": [0, 0, 0], "profile": "original", "overrides": {}, "label": "Original", "why": "spec example: explicit baseline is still a request" },
+    { "link": "waterDetail=natural&waterCrest=125&waterFoam=-2&waterSpray=bad", "requested": [100, 0, 35], "profile": "natural", "overrides": { "crest": 100, "foam": 0 }, "label": "Custom", "why": "spec example: clamp, and fall back per field" },
+    { "link": "waterDetail=big-day", "requested": [85, 90, 65], "profile": "big-day", "overrides": {}, "label": "Big Day", "why": "plain profile" },
+    { "link": "waterDetail=natural&waterFoam=55", "requested": [50, 55, 35], "profile": "natural", "overrides": {}, "label": "Natural", "why": "an override equal to the profile is not a difference" },
+    { "link": "waterDetail=Big-Day", "requested": [85, 90, 65], "profile": "big-day", "overrides": {}, "label": "Big Day", "why": "profile id is case-insensitive" },
+    { "link": "waterDetail=huge&waterCrest=40", "requested": [40, 0, 0], "profile": "original", "overrides": { "crest": 40 }, "label": "Custom", "why": "unknown profile ignored, valid channel kept" },
+    { "link": "waterCrest=49.5&waterFoam=49.4", "requested": [50, 49, 0], "profile": "original", "overrides": { "crest": 50, "foam": 49 }, "label": "Custom", "why": "decimals round to the nearest integer" },
+    { "link": "waterCrest=30&waterCrest=bad&waterDetail=natural&waterDetail=nope", "requested": [30, 55, 35], "profile": "natural", "overrides": { "crest": 30 }, "label": "Custom", "why": "duplicates take the last VALID value" },
+    { "link": "waterCrest=10&waterCrest=20", "requested": [20, 0, 0], "profile": "original", "overrides": { "crest": 20 }, "label": "Custom", "why": "duplicates take the last value" },
+    { "link": "waterCrest=&waterFoam=%20&waterSpray=0x10", "requested": null, "why": "blank and non-decimal values are not a request" },
+    { "link": "waterSpray=Infinity&waterFoam=NaN", "requested": null, "why": "non-finite values are not a request" },
+    { "link": "waterDetail=huge", "requested": null, "why": "an unknown profile alone is not a request" },
+    { "link": "preset=sewers&cam=cliff&waterdetail=natural&waterBubbles=9", "requested": null, "why": "keys are case-sensitive; unknown keys ignored" }
+  ],
+  "stored": [
+    { "stored": { "version": 1, "profile": "big-day", "overrides": { "spray": 0 } }, "requested": [85, 90, 0], "why": "spec example" },
+    { "stored": { "version": 1, "profile": "natural", "overrides": { "crest": "bad", "bubbles": 4, "foam": 200 } }, "requested": [50, 100, 35], "why": "per-field fallback and clamp" },
+    { "stored": { "version": 1, "profile": "natural" }, "requested": [50, 55, 35], "why": "overrides are optional" },
+    { "stored": { "version": 2, "profile": "big-day", "overrides": {} }, "requested": null, "why": "unsupported version ignored as a whole" },
+    { "stored": { "profile": "big-day" }, "requested": null, "why": "missing version" },
+    { "stored": { "version": 1, "profile": "huge", "overrides": { "foam": 70 } }, "requested": null, "why": "unknown stored profile: the base is unknowable, so ignore" },
+    { "stored": null, "requested": null, "why": "nothing saved" }
+  ]
+}

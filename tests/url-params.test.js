@@ -240,3 +240,25 @@ test('height exaggeration is a shared live choice; default gain is omitted', () 
     assert.equal(bootOnlyParams(base + '&vis=' + gain), bootOnlyParams(base));
   }
 });
+
+// Breaking water (docs/BREAKING_WATER_SPEC.md).
+test('water keys are view state: a link that only picks a look still opens today\'s ocean', () => {
+  const p = readSceneParams('#waterDetail=big-day&waterSpray=0');
+  assert.equal(p.get('day'), 'live');
+  assert.equal(p.get('date'), 'now');
+  assert.equal(readSceneParams('#preset=secondpeak&waterFoam=70').get('day'), 'live');
+});
+
+test('editing water keys alone never reloads, whatever else the link carries', () => {
+  assert.equal(needsReloadForHash('#waterDetail=natural', ''), false);
+  assert.equal(needsReloadForHash('#m4=0&sim=42&waterDetail=big-day&waterSpray=0', '#m4=0&sim=42'), false);
+  assert.equal(needsReloadForHash('#sim=42', '#sim=42&waterCrest=80&waterFoam=10'), false);
+  assert.equal(bootOnlyParams('#waterDetail=natural&waterCrest=1&waterFoam=2&waterSpray=3'), '');
+});
+
+test('water keys are written after the other controls, profile first', () => {
+  assert.equal(writeHashParams({ preset: 'sewers', waterSpray: '0', waterDetail: 'big-day', waterCrest: null }),
+    'preset=sewers&waterDetail=big-day&waterSpray=0');
+  // Original with no differences leaves the URL bare.
+  assert.equal(writeHashParams({ waterDetail: null, waterCrest: null, waterFoam: null, waterSpray: null }), '');
+});
