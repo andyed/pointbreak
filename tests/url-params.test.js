@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
-         writeHashParams, needsReloadForHash, bootOnlyParams,
+         writeHashParams, needsReloadForHash, isWaterOnlyEdit, bootOnlyParams,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from '../web-three/js/url-params.js';
 
 test('permalink state is read from the hash payload', () => {
@@ -261,4 +261,16 @@ test('water keys are written after the other controls, profile first', () => {
     'preset=sewers&waterDetail=big-day&waterSpray=0');
   // Original with no differences leaves the URL bare.
   assert.equal(writeHashParams({ waterDetail: null, waterCrest: null, waterFoam: null, waterSpray: null }), '');
+});
+
+test('water-only navigation preserves the current shot, including Back and removal', () => {
+  const base = '#preset=jacks&day=big&sim=42&q=high';
+  const a = base + '&waterDetail=natural';
+  const b = base + '&waterDetail=big-day&waterSpray=0&waterCrest=95&waterFoam=50';
+  for (const [to, from] of [[b, a], [a, b], [base, b], [b, base]]) {
+    assert.equal(isWaterOnlyEdit(to, from), true);
+  }
+  assert.equal(isWaterOnlyEdit(b + '&cam=cliff', a), false);
+  assert.equal(isWaterOnlyEdit(b.replace('42', '43'), a), false);
+  assert.equal(isWaterOnlyEdit(b.replace('big&', 'small&'), a), false);
 });

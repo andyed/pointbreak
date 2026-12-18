@@ -1668,14 +1668,7 @@ vec3 breakerSurfaceContactAt(float x, float t, vec3 tip, vec4 frame,
 #endif
 `;
 
-export const GRID_VERT = `
-uniform float u_sea;
-${SURFACE_PRELUDE}
-${VARYINGS}
-${SURFACE_GLSL}
-${GERSTNER_SEA_GLSL}
-
-#ifdef BREAKING_BODY
+export const BREAKING_SAMPLE_GLSL = `#ifdef BREAKING_BODY
 // Allocate the existing grid samples to crests. This changes only WHERE the
 // canonical surface is evaluated, not its shape, clock or physical field.
 // The phase map p -> p + .70*sin(w*t-p) has derivative >= .30. Edge fading
@@ -1709,7 +1702,16 @@ vec2 breakingSampleXZ(vec2 source, float t){
   float z = mix(a, b, clamp((target - pa)/(pb - pa), 0.0, 1.0));
   return vec2(source.x, z);
 }
-#endif
+#endif`;
+
+export const GRID_VERT = `
+uniform float u_sea;
+${SURFACE_PRELUDE}
+${VARYINGS}
+${SURFACE_GLSL}
+${GERSTNER_SEA_GLSL}
+
+${BREAKING_SAMPLE_GLSL}
 
 void main() {
   // geometry is authored in world metres on the XZ stage (see main.js), so
