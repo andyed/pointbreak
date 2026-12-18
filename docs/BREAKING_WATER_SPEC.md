@@ -22,6 +22,14 @@ Give both products a **Breaking water** control. Start with **Original**. Choose
 foam while turning the extra spray all the way down. The same ride, swell,
 wind, tide and camera continue through every change.
 
+**Optical preview, 18 December.** Try
+`web-three/#preset=jacks&day=big&waterCrest=100&waterFoam=100`.
+Set either channel to zero to isolate the other. Foam depth shades
+overlapping rolls within the existing material mask. The [bank tuning](../web-three/js/foam-rolls.js)
+gives the fast walls larger clumps than the rolling pockets. The new
+shader path drops out at zero. The existing `froth=0` diagnostic suppresses
+the relief. No change to rider support, the breaking model or spray.
+
 This is a design for real-time use. The private study of [36th Ave at
 04:50](https://www.youtube.com/watch?v=HlsFcffM-y4&t=290s) used a dense patch
 fixed to one shot, precomputed surface samples and half-speed simulation.

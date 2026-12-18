@@ -65,6 +65,7 @@ import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, isWaterOnlyEdit, ROUND_TRIP_PARAMS,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
+import { foamLook } from './foam-rolls.js';
 import { ORIGINAL_INTENT, waterIntentFromParams, waterIntentToParams, resolveWaterIntent,
          isOriginalWater, waterIntentLabel } from './water-detail.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
@@ -503,6 +504,7 @@ const uniforms = {
   u_pathGeo:    { value: 1 },   // Beer-Lambert path along refracted sun/view rays; #path=0 reverts (2026-09-10)
   u_sheen:      { value: 1 },   // wet sand reflects sky and sun; #sheen=0 reverts (2026-09-10)
   u_cliff:      { value: 1 },   // Santa Cruz Purisima mudstone cliff face; #cliff=0 reverts (mavericks backport)
+  uFoamRoll:    { value: new THREE.Vector2(0, 1) },
   u_froth:      { value: 1 },   // lumpy foam normal/crevices, matte broken-water spec kill, foam AA, face streaks; #froth=0 reverts
   u_sea:        { value: 1 },   // 10-component directional Gerstner open-ocean sea; #sea=0 reverts (mavericks backport)
   u_fpf:        { value: 1 },   // foam noise octaves fade with pixel footprint; #fpf=0 reverts (2026-09-10)
@@ -1095,12 +1097,23 @@ let riderGapFn = null;
 let riderLookaheadM = 0;
 // Breaking water (docs/BREAKING_WATER_SPEC.md): the viewer's requested look,
 // kept as intent (profile + differences). The fragment is its only store.
-// Only the frothy crest is active. Foam depth and spray remain reserved.
+// Crest and foam are optical only. Spray is still reserved.
 let waterIntent = ORIGINAL_INTENT;
 // A fragment with no valid water key means Original, so deleting the keys
 // from the URL returns to the shipped image rather than keeping a stale look.
 let crestEdge = null;
 let requestedCrest = 0;
+let foamPreset;
+function updateFoamLook() {
+  foamPreset = state.preset;
+  const { foam, width } = foamLook(foamPreset, resolveWaterIntent(waterIntent));
+  uniforms.uFoamRoll.value.set(foam, width);
+  if (!!mat.defines.FOAM_ROLLS !== (foam > 0)) {
+    if (foam > 0) mat.defines.FOAM_ROLLS = 1;
+    else delete mat.defines.FOAM_ROLLS;
+    mat.needsUpdate = true;
+  }
+}
 function setWaterIntentFromHash(h) {
   waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT;
   requestedCrest = resolveWaterIntent(waterIntent).crest;
@@ -1109,6 +1122,7 @@ function setWaterIntentFromHash(h) {
     world.add(crestEdge);
   }
   if (crestEdge) crestEdge.visible = requestedCrest > 0;
+  updateFoamLook();
 }
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
 // pocket. null until someone actually steers, so the rider keeps his automatic
@@ -3374,6 +3388,7 @@ function frame(now) {
 
   resize();
   uniforms.u_time.value = simTime;
+  if (state.preset !== foamPreset) updateFoamLook();
   if (crestEdge?.visible) {
     // Bound the strip to the linear core, including after a quality change.
     const half = Math.min(MAX_HALF_COLUMNS, Math.floor(285 / uniforms.u_cell.value.x));
@@ -4678,11 +4693,11 @@ window.__pointbreak = {
   // perf A/B: set huge to disable the land-vertex skip, 6.0 to restore
   setLandSkip: (m) => { uniforms.u_landSkipM.value = m; },
   setFidelityLook: (look) => { uniforms.u_fidelityLook.value = parseFidelityLook(look); },
-  // The two reserved channels can be present in a link without drawing yet.
   waterDetail: () => {
     const requested = resolveWaterIntent(waterIntent);
     return { intent: waterIntent, label: waterIntentLabel(waterIntent), requested, original: isOriginalWater(requested),
-      activeCrest: requestedCrest, calibration: 'crest-v1' };
+      activeCrest: requestedCrest, activeFoam: uniforms.u_froth.value ? requested.foam : 0,
+      foamRelief: uniforms.uFoamRoll.value.x, calibration: 'crest-v1-foam-v1' };
   },
   setCurl: (on) => { uniforms.u_curl.value = on ? 1 : 0; },
   // Birth ramp, for in-session A/B (MEASUREMENT_LESSONS 2): width fraction of
