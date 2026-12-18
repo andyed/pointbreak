@@ -664,6 +664,25 @@ done_when = [
 ]
 notes = "Unplaced. Andy first asked to remove the surfer, then revised it the same day: keep the idea of a surfer, ship no control. What goes: the steering input in web-three/js/main.js (held keys integrated per frame into riderTrim, around line 928 to 985). What stays: the procedural rider (web-three/js/surfer.js, behind #surfer=1, off by default), the follow and pov cameras, and the headless reference surfer the research milestones use (scripts/measure_makeability.mjs). An uncontrolled surfer is a scale figure and a makeability witness: it shows whether the reference surfer makes the section. The item keeps its id from the first ask."
 
+[item.breaking-water-controls]
+area = "water"
+title = "A Breaking water control: Original, Natural or Big Day, with crest breakup, foam depth and wave spray adjustable on their own"
+kind = "feature"
+asked = "Let's tackle /Users/andyed/Documents/dev/pointbreak/docs/BREAKING_WATER_SPEC.md"
+spec = "docs/BREAKING_WATER_SPEC.md"
+relates = ["bp-crest-veil", "bp-whitewater-body", "lip-to-trough-curve"]
+notes = "Andy, 2026-12-17. Unplaced. The spec (proposed v1, written the same day) covers this repo and El Niño Surfer; this repo owns the profile table, the validation rules and the shared test cases. Rollout order from the spec: resolver and baseline checks, then each effect alone, then the controls and the matched review. Original stays the default until the visual, behaviour and device checks pass. 2026-12-17: the settings contract landed on feat/water-detail-resolver (web-three/js/water-detail.js, tests/fixtures/water-detail-cases.json). The four link keys are read at boot and on a live hash edit, written back, and never reload. Headless Chrome: the spec's link examples resolve as specified, a water-only edit keeps the page alive beside boot-only flags, and a water-only link opens the live ocean. Nothing draws from the values yet, and the captured Original baseline is still to do."
+done_when = [
+  { id = "resolver", text = "The settings contract passes the shared cases, and the four link keys apply live without restarting the ocean." },
+  { id = "baseline", text = "Original matches the unmodified build at the same seed, clock, view and quality, and allocates no additional active passes." },
+  { id = "crest", text = "Crest breakup alone frays the aerated rim while the solid lip, launch point and peel timing stay fixed and a clean shoulder stays clean." },
+  { id = "foam", text = "Foam depth alone gives the existing foam rolls occlusion and shading, with no uniform whitening, floating beads or evenly spaced rows." },
+  { id = "spray", text = "Wave spray alone adds staggered bursts only from eligible sources, quiet in an onshore wind, and a waist-high day still reads as small at 100." },
+  { id = "controls", text = "A collapsible Breaking water group sets profile and channels by touch and keyboard, shows Custom and numeric values, and keeps an immediate Original comparison." },
+  { id = "motion", text = "Andy reviews the 04:47 to 04:51 comparison in motion and at normal speed, plus the small day, large set, onshore and lull cases." },
+  { id = "cost", text = "Three matched 60-second runs on desktop and a phone show at most 10% p95 overhead versus Original at fixed quality, inside the 22 ms median target." },
+]
+
 # ---- Milestones 2 and 3 (ROADMAP.md) ----
 
 [item.second-peak-season-replay]
