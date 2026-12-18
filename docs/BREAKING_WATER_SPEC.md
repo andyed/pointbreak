@@ -2,6 +2,20 @@
 
 Proposed v1 · 17 December 2026 · Pointbreak and El Niño Surfer
 
+> **Out of date for El Niño Surfer (18 December 2026).** The game does not
+> offer Breaking water as a setting. Andy rejected the Settings control on
+> 17 December: "this shouldn't be a setting, should be part of the wave
+> model." In the game each break states its own crest breakup, foam depth and
+> wave spray, scaled by the day's wave size, and the player has no control and
+> nothing is saved. The three channels, their limits and the link keys below
+> still describe what was built; every statement that El Niño Surfer exposes
+> profiles or fine controls in Settings is withdrawn, including the "El Niño
+> Surfer integration" section. The game's current design is its own
+> `docs/plans/BREAKING_WATER.md`.
+>
+> Whether Pointbreak should keep a viewer control has not been reviewed since.
+> Treat the Pointbreak sections as a proposal, not a decision.
+
 Give both products a **Breaking water** control. Start with **Original**. Choose
 **Natural** or **Big Day**, then adjust **Crest breakup**, **Foam depth** and
 **Wave spray** independently. A viewer can keep the ragged crest and deeper
