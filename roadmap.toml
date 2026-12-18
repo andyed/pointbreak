@@ -934,3 +934,16 @@ title = "The game shell is not backported: scoring, replays of rides, leaderboar
 kind = "decision"
 asked = "what should we prop back to pleasure point from el nino?"
 closed = { resolution = "dropped", at = 2026-12-10, by = "agent", reason = "Pleasure Point is an open-source simulation with no player; these serve a ride. Recorded so a later survey of the donor does not propose them again. Andy can reopen any of them." }
+
+[item.bp-underwater-foam-underside]
+area = "water"
+title = "See the underside of a breaking foam cloud from below"
+kind = "feature"
+asked = "Andy, 2026-12-18: Backlog underwater foam; asked about Pointbreak coverage."
+spec = "docs/BREAKING_WATER_SPEC.md"
+relates = ["breaking-water-controls", "bp-whitewater-body", "bp-ocean-cutaway"]
+notes = "Unscheduled extension of Foam depth, not a new profile or solve. The visual reference (Surf en español clip, 0:06) shows a dark rolling mass overhead, an irregular bright aerated edge, and clear water around the surfer. In Pointbreak, use the existing crest and foam timing to retain that structure below the surface. Make the dense attached core and trailing wisps readable as different parts of the same wave. Start with a fixed below-surface view at The Hook; no ride or wipeout trigger required. No change to break line, lip timing, or modeled flow. Treat the still as a visual reference, not a field measurement."
+done_when = [
+  { id = "below", text = "Matched above- and below-surface views at the same crest phase show the bright aerated edge and darker dense core in consistent world positions while nearby clear water stays clear." },
+  { id = "motion", text = "The cloud trails and thins rather than flashing in as camera fog; compare Original at the same phase and check a clean shoulder does not whiten." },
+]
