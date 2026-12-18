@@ -861,6 +861,21 @@ kind = "feature"
 asked = "backlog the rest"
 notes = "Donor: research/ocean/fetch_ndbc.sh, spectra.py and fetch_gfs.py keep dated spectra in git because realtime files expire after 45 days. This repo has a live fetch and a climatology. Not checked: whether dated events are already stored here."
 
+[item.bp-swell-long-period]
+area = "science"
+title = "Test long-period swell at The Hook: 18, 22.2, and 25 seconds"
+kind = "experiment"
+parent = "bp-swell-archive"
+asked = "Andy, 2026-12-18: Add period as sub of swell."
+relates = ["live-indicator", "bp-phase-matched-ab"]
+docs = ["shared/cdip.js", "docs/research/CDIP_LIVE_DATA.md", "docs/SCORECARD.md"]
+notes = "Unscheduled. Dec 17 CDIP MOP SC112 at The Hook estimated 25 s at 06:00 PT (Hs 0.72 m, 194°) and 22.22 s at 07:00 PT (Hs 0.87 m, 196°). These are modeled nearshore conditions, not timestamp-matched measurements of a filmed crest. The served simulator fetches SC116 for all breaks and clamps applied period to 18 s while the live badge can show the uncapped source value. Start with a local opt-in comparison, using the same reef, tide, height convention, direction setting, and camera across the three periods. Do not wire direction or change production defaults as part of this test."
+done_when = [
+  { id = "honest-readout", text = "Record the input and effective model period separately, with a test that detects a silent clamp on any experimental run." },
+  { id = "matched-periods", text = "Compare The Hook crest timing, first-pitch location and peel speed at 18, 22.2 and 25 s. Hold other inputs fixed and lower confidence if the break-line branch flips." },
+  { id = "reference", text = "Archive the relevant SC112 hours; compare against timestamped footage if available, otherwise mark the effect unvalidated and keep the production cap unchanged." },
+]
+
 [item.bp-phase-matched-ab]
 area = "platform"
 title = "One A/B harness matches frames by wave phase, in place of the separate capture scripts"
