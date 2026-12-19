@@ -589,6 +589,19 @@ kind = "fix"
 origin = "TODO.md:64"
 relates = ["bp-tube-look"]
 
+[item.lip-to-trough-curve]
+area = "water"
+title = "The wave face curves smoothly from the pitching lip through the pocket into the trough"
+kind = "fix"
+asked = "Also the curve is too right angle — we could mod that eh?"
+origin = "https://www.youtube.com/watch?v=HlsFcffM-y4&t=290s"
+relates = ["lip-line-knuckle", "bp-whitewater-body", "bp-crest-veil", "bp-swept-breaker"]
+notes = "Follow-up after crest irregularity, whitewater volume and spray continuity. In the 36th Ave comparison around 04:50, the steep face meets the flats too abruptly. Check the underlying profile and the foam edge separately. Use the footage as a visual reference only. Review the result for El Niño Surfer before considering any changes to ride physics."
+done_when = [
+  { id = "curve", text = "Compare the current and revised profiles in motion at the same camera, swell and clock. The lip pitches forward, the pocket scoops inward and the trough eases into the flats without a sharp corner." },
+  { id = "spilling", text = "Repeat on a small spilling day and confirm that the softer wave keeps its open face." },
+]
+
 # ---- Unplaced backport candidates ----
 
 [item.bp-tube-look]
