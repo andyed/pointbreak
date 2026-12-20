@@ -267,9 +267,42 @@ function crestShape(phase, q) {
   return Math.pow(c01, q) - 0.5 / q;
 }
 
+// ---------- the pocket scoop (MODEL-TWIN of model-glsl.js, #scoop=1) ----------
+// lip-to-trough-curve review flag, default OFF. The two functions below are a
+// transcription of pocketScoopWindow / pocketScoopReach in shared/model-glsl.js
+// (constants included); tests/pocket-scoop.test.js translates the GLSL text to
+// JS and evaluates both over a grid, so the transcription cannot drift. The
+// derivation, the window's shape and the fold bound are documented there.
+export const SCOOP_S = 0.25;
+export const SCOOP_AK_REF = 0.15;
+export const SCOOP_GAIN_MAX = 1.3;
+export const SCOOP_W_NORM = 307.546875;
+const glslMod = (x, y) => x - y * Math.floor(x / y);   // GLSL mod(), not JS %
+
+export function pocketScoopWindow(shapePhase) {
+  const p = glslMod(shapePhase + PI, 2 * PI) - PI;
+  const u = clamp(-p / PI, 0, 1);
+  const v = 1 - u;
+  const v2 = v * v;
+  return SCOOP_W_NORM * u * u * u * v2 * v2 * v2;
+}
+
+export function pocketScoopReach(ampPhys, k, excess, plunge, gain) {
+  const kk = Math.max(k, 0.0001);
+  const steepR = clamp(ampPhys * kk / SCOOP_AK_REF, 0, 1);
+  const nearB = smoothstep(0.55, 1.0, excess);
+  const regime = 0.55 + 0.45 * clamp(plunge, 0, 1);
+  let r = clamp(gain, 0, SCOOP_GAIN_MAX) * SCOOP_S * steepR * nearB * regime / kk;
+  if (!(r === r)) r = 0;   // NaN guard (house rule)
+  return r;
+}
+
 // ---------- ocean height (MODEL-TWIN of ocean()'s h path only) ----------
-export function oceanH(x, z, t, P) {
-  const k = 2 * PI / LAM, w = 2 * PI / P.T;
+// The carrier phase and amplitude, factored out of oceanH so the scoop in
+// surfaceAt reads the same two numbers the height was drawn from (the GLSL
+// side hands ocean()'s own theta/amp to choppyPos the same way).
+function carrierAt(x, z, t, P) {
+  const w = 2 * PI / P.T;
   const zb = breakLine(x, P);
   const d  = zb - z;                          // >0 seaward of break line
   const reef = reefWindow(x, P);
@@ -295,6 +328,11 @@ export function oceanH(x, z, t, P) {
   const q     = (P.pitchOdd ? 1.6 : 2.2)
               + (P.pitchOdd ? 3.2 : 1.5) * Math.exp(-Math.abs(d) / 55) * (0.6 + 0.5 * P.xi);
   const amp   = 0.5 * (P.H0 * warp.ampScale) * grow * decay * env;
+  return { zb, brk, theta, env2, q, amp };
+}
+
+export function oceanH(x, z, t, P) {
+  const { zb, brk, theta, env2, q, amp } = carrierAt(x, z, t, P);
   let h = amp * crestShape(-theta, q) * 2;
 
   // the boil beside the takeoff (glassy dome, kinks the surface slightly)
@@ -353,6 +391,27 @@ export function surfaceAt(x, z, t, P) {
   const len = Math.hypot(ox, oz);
   if (len > 20) { ox *= 20 / len; oz *= 20 / len; }   // same 20 m clamp as the shader
   if (!Number.isFinite(ox) || !Number.isFinite(oz)) { ox = 0; oz = 0; }
+
+  // MODEL-TWIN of choppyPos's pocket scoop (#scoop=1, P.scoop = u_scoop). The
+  // slide moves the standable lower face, so unlike the fold terms it is
+  // mirrored. Inputs are this twin's own: its unskewed theta (it has no skew
+  // by construction, see carrierAt), its synthetic amplitude, and excess = 1
+  // (it has no depth path, so the near-breaking gate reads fully on). The
+  // authoritative rider surface is the GPU query, which compiles the shader
+  // term itself; this is the #ridersurface=legacy fallback.
+  if ((P.scoop ?? 0) > 0) {
+    const c = carrierAt(x, z, t, P);
+    const eR = 2.0;
+    const gpx = (rayPhase(x + eR, z, P) - rayPhase(x - eR, z, P)) / (2 * eR);
+    const gpz = (rayPhase(x, z + eR, P) - rayPhase(x, z - eR, P)) / (2 * eR);
+    const gLen = Math.hypot(gpx, gpz);
+    if (gLen > 1e-5) {
+      const reach = pocketScoopReach(c.amp, gLen, 1, plunge, P.scoop);
+      const wS = pocketScoopWindow(c.theta);
+      const sx = -(gpx / gLen) * reach * wS, sz = -(gpz / gLen) * reach * wS;
+      if (Number.isFinite(sx) && Number.isFinite(sz)) { ox += sx; oz += sz; }
+    }
+  }
 
   let nx = hmx - hpx, ny = 2 * e, nz = hmz - hpz;
   const nl = Math.hypot(nx, ny, nz);

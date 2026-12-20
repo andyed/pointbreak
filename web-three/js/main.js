@@ -185,9 +185,20 @@ const GAP_FIX_BUILD = BREAKING_BUILD || readHashParams().get('gapfix') !== '0';
 // the instrument all read one surface. Standalone section/tube experiments
 // retain the historical rider-query flags; the breaking bundle also passes
 // these defines to the rider so it reads the compact body it is riding.
+// #scoop=1 (lip-to-trough-curve review flag, default OFF) is a BUILD flag for
+// the same reason: the pocket scoop (model-glsl pocketScoopWindow/Reach, the
+// slide in choppyPos) sits under `#ifdef POCKET_SCOOP`, so a default boot
+// compiles the shipped text. `#scoop=<g>` takes a gain in (0, 1.3]; u_scoop
+// is the live gain inside a scoop build (__pointbreak.setScoop), 0 = no slide.
+const SCOOP_BUILD = (() => {
+  const v = parseFloat(readHashParams().get('scoop'));
+  return Number.isFinite(v) && v > 0;
+})();
+const SCOOP_DEFINES = SCOOP_BUILD ? { POCKET_SCOOP: 1 } : {};
 const SECTION_DEFINES = Object.assign({}, SECTION_CURL_BUILD ? { SECTION_CURL: 1 } : {},
                                           GAP_FIX_BUILD ? { GAP_FIX: 1 } : {},
-                                          BREAKING_BUILD ? { BREAKING_BODY: 1, BORE: 1 } : {});
+                                          BREAKING_BUILD ? { BREAKING_BODY: 1, BORE: 1 } : {},
+                                          SCOOP_DEFINES);
 // #crash= (2026-09-24): the impact PLUME, a separate mesh + material
 // (shaders.js PLUME_VERT/FRAG). Same early read as #roller for the same
 // reason — the mesh is built before the full hash parse — but it is NOT a
@@ -387,6 +398,7 @@ const uniforms = {
   u_gapMask:    { value: 1 },   // section-gap masking ON; #gap=0 is the A/B revert
   u_gapFix:     { value: 1 },   // pocket/crest honour the gap mask; #gapfix=0 reverts
   u_sectionCurl:{ value: 0 },   // #sectioncurl=1: xi is local — spilling head, plunging where a section shuts
+  u_scoop:      { value: 0 },   // #scoop=<g>: pocket-scoop gain; only a POCKET_SCOOP build reads it
   u_sectionXi:  { value: 0.95 },// #sectionxi=: the xi a shutting section rises to (plunge 0.68; see model-glsl xiAt)
   u_headRead:   { value: 1 },   // comet-head aging ON — the first "#head=0 way better" verdict was
                                 // judged on a drifted OrbitControls camera; the clean-load rematch
@@ -1065,8 +1077,9 @@ world.add(surferGroup);
 // screensaver/default free view pays nothing.
 // Same compile-time flags as the water material: the query stands in for the
 // mesh, so a #roller boot's mound must displace both or the rider floats.
+// The scoop moves the standable face, so a #scoop boot's query carries it too.
 const surfaceQuery = makeSurfaceQuery(renderer, uniforms, Object.assign(ROLLER_BUILD ? { ROLLER: 1 } : {},
-  BREAKING_BUILD ? SECTION_DEFINES : {}));
+  BREAKING_BUILD ? SECTION_DEFINES : {}, SCOOP_DEFINES));
 let riderSurfaceAuthoritative = true;
 let lastRiderSurface = null;
 // A1/A2: the rider's board speed, m/s. 0 / null = OFF, which is the shipped
@@ -1156,6 +1169,9 @@ function modelP() {
     // Forward-pitch A/B (#pitch=0): the twin has no skew (depthMix = 0 path)
     // but DOES carry the q schedule, so it has to revert with the shader.
     pitchOdd: uniforms.u_pitchOdd.value > 0.5,
+    // #scoop: the legacy CPU surface (surfaceAt) mirrors the pocket scoop.
+    // 0 outside a scoop build, so every default twin call is unchanged.
+    scoop: SCOOP_BUILD ? uniforms.u_scoop.value : 0,
     // Set-envelope anchor: the uniforms are the one source (updated in the
     // frame sync below), so twin heights and GPU foam agree about when the
     // set is on the line. See model-js setEnv.
@@ -4232,6 +4248,9 @@ function applyHashParams() {
   else if (GAP_FIX_BUILD) uniforms.u_gapFix.value = 1;
   if (SECTION_CURL_BUILD) uniforms.u_sectionCurl.value = 1;
   if (h.has('sectionxi')) { const g = Number.parseFloat(h.get('sectionxi')); if (Number.isFinite(g) && g >= 0.45 && g <= 3) uniforms.u_sectionXi.value = g; }
+  // pocket scoop (lip-to-trough-curve review flag, default OFF): the gain of a
+  // POCKET_SCOOP build, clamped to the shader's SCOOP_GAIN_MAX
+  if (SCOOP_BUILD) uniforms.u_scoop.value = Math.min(Number.parseFloat(h.get('scoop')), 1.3);
   // comet-head whitewater aging defaults ON (clean-load verdict 2026-08-14);
   // #head=0 is the A/B revert
   if (h.get('head') === '0') uniforms.u_headRead.value = 0;
@@ -4702,6 +4721,10 @@ window.__pointbreak = {
   bore: () => uniforms.u_bore.value,
   boreBuild: BORE_BUILD,
   breakingBuild: BREAKING_BUILD,
+  // Pocket-scoop gain (mirrors #scoop=); 0 = no slide. Only a #scoop build reads it.
+  setScoop: (g) => { if (Number.isFinite(g) && g >= 0 && g <= 1.3) uniforms.u_scoop.value = g; },
+  scoop: () => uniforms.u_scoop.value,
+  scoopBuild: SCOOP_BUILD,
   setSGrow: (on) => { uniforms.u_sGrow.value = on ? 1 : 0; },
   // Instrument. Leaves the mesh unbounded — read numbers with it, never ship it.
   setOffUnbound: (on) => { uniforms.u_offUnbound.value = on ? 1 : 0; },

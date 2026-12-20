@@ -568,6 +568,17 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
 
   float carrierAmp;
   float h = ocean(xz0, t, foam, pocket, brk, crest, carrierAmp);
+#ifdef POCKET_SCOOP
+  // ocean() leaves these for the vertex it just drew; the oceanH taps below
+  // overwrite them, so copy now (see pocketScoopWindow in model-glsl.js).
+  float scoopTheta  = g_scoopTheta;
+  float scoopAmp    = g_scoopAmp;
+  float scoopExcess = g_scoopExcess;
+  // Weight of the attached body's compaction at this vertex (BREAKING_BODY
+  // builds set it). The body owns those points and its fillet owns its toe;
+  // the ray slide below stands aside there so the two do not compound.
+  float scoopHold = 0.0;
+#endif
 
   // horizontal height gradient by central FD. e = 2 m: well under LAM/8 so
   // the carrier slope is resolved, but above the finest bore/chop noise so
@@ -1475,9 +1486,34 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
       // Match the narrow aerated back edge too. Extending compaction into
       // the dark rear shoulder reversed the displaced grid as its blend
       // crossed the existing choppy projection (GPU transect regression).
+#ifdef POCKET_SCOOP
+      // #scoop: the lower join becomes a FILLET (lip-to-trough-curve). GPU
+      // transects at Sewers found the right angle here: ~12 m of source face
+      // compacted into ~3 m, then a 0.19 fracB join released the next metre
+      // of source to its choppy position at a 3.9x stretch -- a vertical
+      // shoulder standing on a 4-5 deg lower face. Below the toe the release
+      // follows a quarter-circle in the face-height coordinate instead:
+      // m(s) = 1 - sqrt(1 - (0.95 s)^2), normalised, s the fraction of the
+      // fillet run below the toe. m'(0) = 0 keeps the drop leaving the toe
+      // vertical (continuous with the circle's base) and m' grows smoothly,
+      // so the face turns from the shoulder toward the flats over the whole
+      // lower face rather than in the first few centimetres, which is what a
+      // smoothstep release does once the setback is several times the
+      // height it has to cover. 0.95 keeps m' finite at the far end (a
+      // stretch on the flat water near the trough, never a compression).
+      // Only the front side; the rear edge keeps its measured narrow join.
+      float jFront = 1.0 - smoothstep(depth - 0.03, depth + 0.16, bodyFrac);
+      float sF = clamp((bodyFrac - depth + SCOOP_FILLET_LEAD)/(SCOOP_FILLET_FRAC + SCOOP_FILLET_LEAD), 0.0, 1.0);
+      float mF = (1.0 - sqrt(max(1.0 - 0.9025*sF*sF, 0.0)))/(1.0 - sqrt(1.0 - 0.9025));
+      jFront = mix(jFront, 1.0 - mF, clamp(u_scoop, 0.0, 1.0));
+      join *= bodyPhase >= 0.0
+            ? jFront
+            : 1.0 - smoothstep(0.025, 0.085, -bodyFrac);
+#else
       join *= bodyPhase >= 0.0
             ? 1.0 - smoothstep(depth - 0.03, depth + 0.16, bodyFrac)
             : 1.0 - smoothstep(0.025, 0.085, -bodyFrac);
+#endif
       // Established aerated water has a compact body, even on a smaller set.
       // The same finite onset establishes its opaque material. Raw gain
       // still controls physical relief/amplitude; applying it again here
@@ -1492,6 +1528,33 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
       // Jacobian negative even where each z transect remained monotone.
       off.x = mix(off.x, 0.0, compact);
       off.y = mix(off.y, targetZ - xz0.y, compact);
+#ifdef POCKET_SCOOP
+      scoopHold = compact;
+#endif
+    }
+  }
+#endif
+
+#ifdef POCKET_SCOOP
+  // ---- the pocket scoop (#scoop=1, lip-to-trough-curve; default OFF) ----
+  // Slide the lower front face back toward the crest along the local wave
+  // ray: the face goes concave under the head and the stretch below the
+  // window's peak eases the toe into the flats. Window and reach live in
+  // model-glsl.js beside their derivation (fold bound included); the ray is
+  // the gradient of the same rayPhase the crest lines are drawn from, so the
+  // slide follows refraction and the contour bow. Applied after every other
+  // horizontal term so it composes with the choppy convergence, the bend and
+  // the attached body rather than replacing any of them.
+  if (u_scoop > 0.0) {
+    float eR = 2.0;
+    vec2 gPh = vec2(rayPhase(xz0 + vec2(eR, 0.0)) - rayPhase(xz0 - vec2(eR, 0.0)),
+                    rayPhase(xz0 + vec2(0.0, eR)) - rayPhase(xz0 - vec2(0.0, eR))) / (2.0*eR);
+    float gLen = length(gPh);
+    if (gLen > 1e-5) {
+      float reach = pocketScoopReach(scoopAmp, kk, scoopExcess, plunge, u_scoop);
+      vec2 scoopOff = -(gPh/gLen) * reach * pocketScoopWindow(scoopTheta)
+                    * (1.0 - clamp(scoopHold, 0.0, 1.0));
+      if (dot(scoopOff, scoopOff) == dot(scoopOff, scoopOff)) off += scoopOff;
     }
   }
 #endif

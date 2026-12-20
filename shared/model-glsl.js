@@ -1822,6 +1822,72 @@ float crestShape(float phase, float q){
   return pow(c01, q) - 0.5/q;   // rough mean removal, visual only
 }
 
+#ifdef POCKET_SCOOP
+// ---- the pocket scoop (#scoop=1, review flag, default OFF) ----
+// lip-to-trough-curve. h is one height per (x, z): the phase skew above can
+// steepen the front face but cannot pull the lower face back under the crest.
+// The scoop is a HORIZONTAL slide of the lower front face back along the wave
+// ray (applied in choppyPos, shaders.js), so the face between the crest and
+// the trough becomes concave and the stretch below it eases the toe into the
+// flats. Pure functions of inputs ocean() already holds, so the JS twin
+// (model-js.js pocketScoopWindow / pocketScoopReach) is a transcription and
+// tests/pocket-scoop.test.js evaluates the two against each other.
+//
+// Window, in the SHAPE phase h was drawn at (front face only): u = 0 at the
+// crest, 1 at the trough centre, W = c*u^3*(1 - u)^6, peak 1 at u = 1/3. Zero
+// value AND zero slope at both ends, so the crest apex and the trough centre
+// do not move and nothing kinks where the window starts or stops; the back
+// face is untouched. The peak sits on the upper half of the drawn face (with
+// the near-line q of 3-3.6 the face above 0.12 of its height spans u ~ 0.1 to
+// 0.5), so the slide steepens the upper face and its stretching half runs
+// through the toe: the steepest point moves up toward the lip and the angle
+// falls steadily from there to the flats. The cubic start keeps the
+// compressive half (max at u = 0.17) off the crest itself, where the choppy
+// convergence is already compressing.
+//
+// Reach, world metres: SCOOP_S/k, scaled by the local steepness a*k against
+// SCOOP_AK_REF (a small wave gets a small scoop), by how close the station is
+// to breaking, and by regime (a spilling station keeps 0.55 of it). Because
+// the reach is a length in units of 1/k, the slide's own gradient along the
+// ray is bounded by gain*SCOOP_S*(1 + 0.8)*max|W'|/pi whatever the preset,
+// tide or swell: 0.8 is the skew clamp, the most the shape phase can stretch,
+// and max|W'| = 5.150. At gain 1 that is 0.74, at SCOOP_GAIN_MAX 0.96, under
+// the 1.0 at which the slide alone would fold the grid.
+//
+// SCOOP_FILLET_FRAC is the attached body's (BREAKING_BODY) front join run in
+// fracB, the face-height coordinate, used by choppyPos under #scoop.
+uniform float u_scoop;        // #scoop=<gain>: 0 = no slide (the flag's off arm)
+const float SCOOP_S           = 0.25;
+const float SCOOP_AK_REF      = 0.15;
+const float SCOOP_GAIN_MAX    = 1.3;
+const float SCOOP_W_NORM      = 307.546875;           // 1/((1/3)^3 * (2/3)^6)
+const float SCOOP_FILLET_FRAC = 0.45;
+const float SCOOP_FILLET_LEAD = 0.15;
+// Written by ocean() for the vertex that called it; choppyPos copies them
+// right after its first ocean() call, before the FD taps overwrite them.
+float g_scoopTheta;    // shape phase (after the skew), crest at 0, front < 0
+float g_scoopAmp;      // carrier amplitude, PHYSICAL metres
+float g_scoopExcess;   // breaking excess Hsh/Hlim
+
+float pocketScoopWindow(float shapePhase){
+  float p = mod(shapePhase + PI, 2.0*PI) - PI;
+  float u = clamp(-p/PI, 0.0, 1.0);
+  float v = 1.0 - u;
+  float v2 = v*v;
+  return SCOOP_W_NORM*u*u*u*v2*v2*v2;
+}
+
+float pocketScoopReach(float ampPhys, float k, float excess, float plunge, float gain){
+  float kk = max(k, 0.0001);
+  float steepR = clamp(ampPhys*kk/SCOOP_AK_REF, 0.0, 1.0);
+  float nearB = smoothstep(0.55, 1.0, excess);
+  float regime = 0.55 + 0.45*clamp(plunge, 0.0, 1.0);
+  float r = clamp(gain, 0.0, SCOOP_GAIN_MAX)*SCOOP_S*steepR*nearB*regime/kk;
+  if (!(r == r)) r = 0.0;   // NaN guard (house rule)
+  return r;
+}
+#endif
+
 // Height field + break bookkeeping packed together.
 // Returns h; outs: foam, pocket, brk (surf-zone mask), crest (unbroken crest lines),
 // carrierAmp (the CARRIER's own amplitude in DISPLAYED metres — see below).
@@ -2011,6 +2077,11 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   float q      = qBase + qGain*exp(-abs(d)/55.0)*(0.6 + 0.5*xiAt(x));
   float amp    = 0.5*Heff * grow * decay * env * shoreFade;
   float h      = amp * crestShape(-theta, q) * 2.0;
+#ifdef POCKET_SCOOP
+  g_scoopTheta  = theta;
+  g_scoopAmp    = amp;
+  g_scoopExcess = excess;
+#endif
   // The carrier's amplitude, displayed metres. crestShape carries a mean
   // removal and a factor 2, so this is the scale of the carrier rather than
   // its exact peak — which is what a cusp parameter wants. Guarded finite here
