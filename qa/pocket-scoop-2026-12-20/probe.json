@@ -1,0 +1,3225 @@
+{
+ "baseUrl": "http://127.0.0.1:8161",
+ "units": "metres, degrees; y is physical height (#vis=1)",
+ "rigs": {
+  "sewers": {
+   "hash": "preset=sewers&month=card&surfer=0&hud=0&controls=0&speed=0",
+   "arms": {
+    "default": [
+     {
+      "sim": 42,
+      "x": 16,
+      "breakLine": -177.9,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -174.1,
+      "crestY": 2.6,
+      "faceH": 2.92,
+      "crestToTroughM": 20.7,
+      "knee": {
+       "turn": 9.1,
+       "above": 23.7,
+       "below": 14.6,
+       "atFrac": 0.7
+      },
+      "kneeSource": {
+       "turn": 3.1,
+       "above": 7.3,
+       "below": 4.2,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 6.1,
+       "above": 25,
+       "below": 18.9,
+       "atFrac": 0.77
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 0.8,
+        "angle": 27.1,
+        "angleSource": 9.5,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.8,
+        "angle": 20.3,
+        "angleSource": 12.8,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3.2,
+        "angle": 14,
+        "angleSource": 13.5,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 4.5,
+        "angle": 11.6,
+        "angleSource": 13.7,
+        "foam": 0.77
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 6,
+        "angle": 10.1,
+        "angleSource": 13.4,
+        "foam": 0.7
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 7.8,
+        "angle": 8.8,
+        "angleSource": 12.1,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 8.7,
+        "angle": 8.3,
+        "angleSource": 11,
+        "foam": 0.62
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 9.8,
+        "angle": 8,
+        "angleSource": 9.8,
+        "foam": 0.61
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 11.9,
+        "angle": 7.3,
+        "angleSource": 6.8,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 13.2,
+        "angle": 4.8,
+        "angleSource": 4.5,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 14.6,
+        "angle": 2.5,
+        "angleSource": 2.4,
+        "foam": 0.58
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.09
+      }
+     },
+     {
+      "sim": 45,
+      "x": -72,
+      "breakLine": -257,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -262.1,
+      "crestY": 2.32,
+      "faceH": 2.73,
+      "crestToTroughM": 18.8,
+      "knee": {
+       "turn": 4.1,
+       "above": 12.8,
+       "below": 8.7,
+       "atFrac": 0.21
+      },
+      "kneeSource": {
+       "turn": 2.7,
+       "above": 9.7,
+       "below": 7,
+       "atFrac": 0.19
+      },
+      "knee1m": {
+       "turn": 2.4,
+       "above": 12.1,
+       "below": 9.8,
+       "atFrac": 0.22
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 3.2,
+        "angle": 9.8,
+        "angleSource": 8.4,
+        "foam": 0.02
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 5.1,
+        "angle": 14.2,
+        "angleSource": 12,
+        "foam": 0.03
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 6.6,
+        "angle": 15.5,
+        "angleSource": 12.9,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 7.6,
+        "angle": 15.4,
+        "angleSource": 12.6,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 8.7,
+        "angle": 14.6,
+        "angleSource": 11.9,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 9.7,
+        "angle": 13.1,
+        "angleSource": 10.7,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 10.4,
+        "angle": 11.9,
+        "angleSource": 9.7,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 11,
+        "angle": 10.4,
+        "angleSource": 8.5,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 12.8,
+        "angle": 7.1,
+        "angleSource": 5.9,
+        "foam": 0.06
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 14.2,
+        "angle": 4.5,
+        "angleSource": 3.9,
+        "foam": 0.07
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 15.5,
+        "angle": 2.2,
+        "angleSource": 2,
+        "foam": 0.07
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.81
+      }
+     },
+     {
+      "sim": 48,
+      "x": -48,
+      "breakLine": -233.1,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -239.1,
+      "crestY": 2,
+      "faceH": 2.34,
+      "crestToTroughM": 37,
+      "knee": {
+       "turn": 4.3,
+       "above": 10.2,
+       "below": 6,
+       "atFrac": 0.17
+      },
+      "kneeSource": {
+       "turn": 3,
+       "above": 7.9,
+       "below": 4.9,
+       "atFrac": 0.15
+      },
+      "knee1m": {
+       "turn": 2.3,
+       "above": 7.7,
+       "below": 5.4,
+       "atFrac": 0.14
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 3,
+        "angle": 9.9,
+        "angleSource": 8,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 4.6,
+        "angle": 14.1,
+        "angleSource": 11.3,
+        "foam": 0.83
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 5.9,
+        "angle": 14.9,
+        "angleSource": 12.3,
+        "foam": 0.82
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 6.8,
+        "angle": 14.7,
+        "angleSource": 12.1,
+        "foam": 0.76
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 7.7,
+        "angle": 13.3,
+        "angleSource": 11.1,
+        "foam": 0.67
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 8.8,
+        "angle": 11.4,
+        "angleSource": 9.6,
+        "foam": 0.57
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 9.4,
+        "angle": 10.3,
+        "angleSource": 8.7,
+        "foam": 0.52
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 10.1,
+        "angle": 8.8,
+        "angleSource": 7.6,
+        "foam": 0.45
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 12,
+        "angle": 4.8,
+        "angleSource": 4.3,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 13.8,
+        "angle": 3,
+        "angleSource": 2.8,
+        "foam": 0.39
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 15.5,
+        "angle": 1.6,
+        "angleSource": 1.5,
+        "foam": 0.45
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.79
+      }
+     },
+     {
+      "sim": 48,
+      "x": -56,
+      "breakLine": -244.8,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -242.8,
+      "crestY": 2.08,
+      "faceH": 2.44,
+      "crestToTroughM": 22.8,
+      "knee": {
+       "turn": 2.6,
+       "above": 6.6,
+       "below": 4,
+       "atFrac": 0.11
+      },
+      "kneeSource": {
+       "turn": 2.2,
+       "above": 6,
+       "below": 3.8,
+       "atFrac": 0.1
+      },
+      "knee1m": {
+       "turn": 1.4,
+       "above": 5.4,
+       "below": 4,
+       "atFrac": 0.09
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 2.9,
+        "angle": 12.6,
+        "angleSource": 7.1,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 4.6,
+        "angle": 11.5,
+        "angleSource": 9.1,
+        "foam": 0.71
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 6.5,
+        "angle": 9.4,
+        "angleSource": 9.2,
+        "foam": 0.51
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 8.2,
+        "angle": 8.2,
+        "angleSource": 9,
+        "foam": 0.42
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 9.9,
+        "angle": 7.7,
+        "angleSource": 8.7,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 11.7,
+        "angle": 7.5,
+        "angleSource": 8.1,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 12.6,
+        "angle": 7.4,
+        "angleSource": 7.6,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 13.6,
+        "angle": 7.4,
+        "angleSource": 7,
+        "foam": 0.31
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 15.7,
+        "angle": 5.1,
+        "angleSource": 4.9,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 17.5,
+        "angle": 2.9,
+        "angleSource": 2.9,
+        "foam": 0.19
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 19.4,
+        "angle": 1.5,
+        "angleSource": 1.5,
+        "foam": 0.14
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.41
+      }
+     }
+    ],
+    "scoop": [
+     {
+      "sim": 42,
+      "x": 16,
+      "breakLine": -177.9,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -174.1,
+      "crestY": 2.6,
+      "faceH": 2.92,
+      "crestToTroughM": 20.7,
+      "knee": {
+       "turn": 18.7,
+       "above": 33.7,
+       "below": 15,
+       "atFrac": 0.59
+      },
+      "kneeSource": {
+       "turn": 3.1,
+       "above": 7.3,
+       "below": 4.2,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 16.8,
+       "above": 39.3,
+       "below": 22.5,
+       "atFrac": 0.69
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 0.6,
+        "angle": 42.6,
+        "angleSource": 9.5,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.1,
+        "angle": 36.6,
+        "angleSource": 12.8,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 1.9,
+        "angle": 20.8,
+        "angleSource": 13.5,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.9,
+        "angle": 15,
+        "angleSource": 13.7,
+        "foam": 0.77
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 4.1,
+        "angle": 11.6,
+        "angleSource": 13.4,
+        "foam": 0.7
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 5.8,
+        "angle": 8.9,
+        "angleSource": 12.1,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 6.7,
+        "angle": 7.9,
+        "angleSource": 11,
+        "foam": 0.62
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 7.9,
+        "angle": 7.2,
+        "angleSource": 9.8,
+        "foam": 0.61
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 10.4,
+        "angle": 5.6,
+        "angleSource": 6.8,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 12.1,
+        "angle": 3.6,
+        "angleSource": 4.5,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 14,
+        "angle": 2,
+        "angleSource": 2.4,
+        "foam": 0.58
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.09
+      }
+     },
+     {
+      "sim": 45,
+      "x": -72,
+      "breakLine": -257,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -262.1,
+      "crestY": 2.32,
+      "faceH": 2.73,
+      "crestToTroughM": 18.4,
+      "knee": {
+       "turn": 7.7,
+       "above": 17.6,
+       "below": 10,
+       "atFrac": 0.23
+      },
+      "kneeSource": {
+       "turn": 2.7,
+       "above": 9.7,
+       "below": 7,
+       "atFrac": 0.19
+      },
+      "knee1m": {
+       "turn": 4.5,
+       "above": 16.6,
+       "below": 12.2,
+       "atFrac": 0.25
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 3.1,
+        "angle": 10.3,
+        "angleSource": 8.4,
+        "foam": 0.02
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 4.9,
+        "angle": 16.2,
+        "angleSource": 12,
+        "foam": 0.03
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 6.2,
+        "angle": 19.2,
+        "angleSource": 12.9,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 6.9,
+        "angle": 19.9,
+        "angleSource": 12.6,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 7.7,
+        "angle": 19.4,
+        "angleSource": 11.9,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 8.5,
+        "angle": 16.7,
+        "angleSource": 10.7,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 9,
+        "angle": 14.5,
+        "angleSource": 9.7,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 9.6,
+        "angle": 12.1,
+        "angleSource": 8.5,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 11.3,
+        "angle": 6.8,
+        "angleSource": 5.9,
+        "foam": 0.06
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 12.8,
+        "angle": 3.9,
+        "angleSource": 3.9,
+        "foam": 0.07
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 14.4,
+        "angle": 1.8,
+        "angleSource": 2,
+        "foam": 0.07
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.6
+      }
+     },
+     {
+      "sim": 48,
+      "x": -48,
+      "breakLine": -233.1,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -239.1,
+      "crestY": 2,
+      "faceH": 2.34,
+      "crestToTroughM": 37,
+      "knee": {
+       "turn": 6.3,
+       "above": 13.5,
+       "below": 7.2,
+       "atFrac": 0.21
+      },
+      "kneeSource": {
+       "turn": 3,
+       "above": 7.9,
+       "below": 4.9,
+       "atFrac": 0.15
+      },
+      "knee1m": {
+       "turn": 3.3,
+       "above": 10.8,
+       "below": 7.5,
+       "atFrac": 0.18
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 2.9,
+        "angle": 10.5,
+        "angleSource": 8,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 4.3,
+        "angle": 16,
+        "angleSource": 11.3,
+        "foam": 0.83
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 5.5,
+        "angle": 17.7,
+        "angleSource": 12.3,
+        "foam": 0.82
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 6.3,
+        "angle": 17.7,
+        "angleSource": 12.1,
+        "foam": 0.76
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 7,
+        "angle": 16,
+        "angleSource": 11.1,
+        "foam": 0.67
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 7.9,
+        "angle": 13.4,
+        "angleSource": 9.6,
+        "foam": 0.57
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 8.4,
+        "angle": 11.8,
+        "angleSource": 8.7,
+        "foam": 0.52
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 9,
+        "angle": 9.8,
+        "angleSource": 7.6,
+        "foam": 0.45
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 10.8,
+        "angle": 4.8,
+        "angleSource": 4.3,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 12.7,
+        "angle": 2.8,
+        "angleSource": 2.8,
+        "foam": 0.39
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 14.7,
+        "angle": 1.4,
+        "angleSource": 1.5,
+        "foam": 0.45
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.67
+      }
+     },
+     {
+      "sim": 48,
+      "x": -56,
+      "breakLine": -244.8,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -242.8,
+      "crestY": 2.08,
+      "faceH": 2.44,
+      "crestToTroughM": 22.7,
+      "knee": {
+       "turn": 3.9,
+       "above": 14.6,
+       "below": 10.8,
+       "atFrac": 0.61
+      },
+      "kneeSource": {
+       "turn": 2.2,
+       "above": 6,
+       "below": 3.8,
+       "atFrac": 0.1
+      },
+      "knee1m": {
+       "turn": 2.2,
+       "above": 14.3,
+       "below": 12.1,
+       "atFrac": 0.64
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 2.7,
+        "angle": 15.4,
+        "angleSource": 7.1,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 4,
+        "angle": 15.4,
+        "angleSource": 9.1,
+        "foam": 0.71
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 5.5,
+        "angle": 12.3,
+        "angleSource": 9.2,
+        "foam": 0.51
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 6.8,
+        "angle": 10,
+        "angleSource": 9,
+        "foam": 0.42
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 8.2,
+        "angle": 8.6,
+        "angleSource": 8.7,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 10,
+        "angle": 7.5,
+        "angleSource": 8.1,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 10.9,
+        "angle": 7,
+        "angleSource": 7.6,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 11.9,
+        "angle": 6.5,
+        "angleSource": 7,
+        "foam": 0.31
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 14.5,
+        "angle": 4.1,
+        "angleSource": 4.9,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 16.7,
+        "angle": 2.4,
+        "angleSource": 2.9,
+        "foam": 0.19
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 19,
+        "angle": 1.3,
+        "angleSource": 1.5,
+        "foam": 0.14
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.38
+      }
+     }
+    ],
+    "breaking": [
+     {
+      "sim": 42,
+      "x": 16,
+      "breakLine": -177.9,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -173.9,
+      "crestY": 2.57,
+      "faceH": 2.89,
+      "crestToTroughM": 26.6,
+      "knee": {
+       "turn": 47.1,
+       "above": 50.8,
+       "below": 3.8,
+       "atFrac": 0.36
+      },
+      "kneeSource": {
+       "turn": 18,
+       "above": 29,
+       "below": 11,
+       "atFrac": 0.32
+      },
+      "knee1m": {
+       "turn": 56.6,
+       "above": 64.8,
+       "below": 8.2,
+       "atFrac": 0.37
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.3,
+        "angle": 24.8,
+        "angleSource": 6.6,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.8,
+        "angle": 45.1,
+        "angleSource": 11.5,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.3,
+        "angle": 77.2,
+        "angleSource": 33.9,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.3,
+        "angle": 63.4,
+        "angleSource": 31.1,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 2.6,
+        "angle": 32.6,
+        "angleSource": 28.6,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 5.2,
+        "angle": 2.1,
+        "angleSource": 12.1,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 9.7,
+        "angle": 2.1,
+        "angleSource": 11,
+        "foam": 0.62
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 13.5,
+        "angle": 1.7,
+        "angleSource": 9.8,
+        "foam": 0.61
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 17.7,
+        "angle": 7.3,
+        "angleSource": 6.8,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 19.1,
+        "angle": 4.6,
+        "angleSource": 4.4,
+        "foam": 0.59
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 20.5,
+        "angle": 2.5,
+        "angleSource": 2.4,
+        "foam": 0.58
+       }
+      ],
+      "folds": {
+       "reversed": 1,
+       "minJ": -62.91
+      }
+     },
+     {
+      "sim": 45,
+      "x": -72,
+      "breakLine": -257,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -262.1,
+      "crestY": 2.31,
+      "faceH": 2.73,
+      "crestToTroughM": 19.2,
+      "knee": {
+       "turn": 3.7,
+       "above": 7.2,
+       "below": 3.4,
+       "atFrac": 0.06
+      },
+      "kneeSource": {
+       "turn": 2.6,
+       "above": 6.1,
+       "below": 3.5,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 2.2,
+       "above": 12.2,
+       "below": 10.1,
+       "atFrac": 0.24
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 3.4,
+        "angle": 9.5,
+        "angleSource": 8.2,
+        "foam": 0.02
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 5.3,
+        "angle": 13.7,
+        "angleSource": 11.5,
+        "foam": 0.03
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 6.9,
+        "angle": 15,
+        "angleSource": 12.4,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 7.9,
+        "angle": 14.9,
+        "angleSource": 12.2,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 8.9,
+        "angle": 14.2,
+        "angleSource": 11.6,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 10.1,
+        "angle": 12.7,
+        "angleSource": 10.4,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 10.7,
+        "angle": 11.5,
+        "angleSource": 9.4,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 11.4,
+        "angle": 9.9,
+        "angleSource": 8.1,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 13.3,
+        "angle": 6.9,
+        "angleSource": 5.9,
+        "foam": 0.06
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 14.6,
+        "angle": 4.4,
+        "angleSource": 3.9,
+        "foam": 0.07
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 16.1,
+        "angle": 2.1,
+        "angleSource": 1.9,
+        "foam": 0.07
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.81
+      }
+     },
+     {
+      "sim": 48,
+      "x": -48,
+      "breakLine": -233.1,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -238.7,
+      "crestY": 1.95,
+      "faceH": 2.33,
+      "crestToTroughM": 36.5,
+      "knee": {
+       "turn": 2.4,
+       "above": 6.5,
+       "below": 4.1,
+       "atFrac": 0.13
+      },
+      "kneeSource": {
+       "turn": 2,
+       "above": 6.1,
+       "below": 4.2,
+       "atFrac": 0.13
+      },
+      "knee1m": {
+       "turn": 1.3,
+       "above": 10.3,
+       "below": 9,
+       "atFrac": 0.36
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 4.2,
+        "angle": 7.4,
+        "angleSource": 5.9,
+        "foam": 0.65
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 6.4,
+        "angle": 10.3,
+        "angleSource": 8.5,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 8.2,
+        "angle": 10.9,
+        "angleSource": 9.2,
+        "foam": 0.48
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 9.4,
+        "angle": 11,
+        "angleSource": 9.4,
+        "foam": 0.41
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 10.7,
+        "angle": 10.2,
+        "angleSource": 8.9,
+        "foam": 0.35
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 12.1,
+        "angle": 8.5,
+        "angleSource": 7.7,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 12.9,
+        "angle": 7.8,
+        "angleSource": 7.2,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 13.8,
+        "angle": 7.1,
+        "angleSource": 6.6,
+        "foam": 0.4
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 16.1,
+        "angle": 4.4,
+        "angleSource": 4.2,
+        "foam": 0.48
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 18,
+        "angle": 2.5,
+        "angleSource": 2.5,
+        "foam": 0.49
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 20.5,
+        "angle": 1,
+        "angleSource": 1,
+        "foam": 0.43
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.79
+      }
+     },
+     {
+      "sim": 48,
+      "x": -56,
+      "breakLine": -244.8,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -241.3,
+      "crestY": 2.09,
+      "faceH": 2.49,
+      "crestToTroughM": 17.4,
+      "knee": {
+       "turn": 44.9,
+       "above": 49.9,
+       "below": 5,
+       "atFrac": 0.45
+      },
+      "kneeSource": {
+       "turn": 16.3,
+       "above": 25.6,
+       "below": 9.3,
+       "atFrac": 0.4
+      },
+      "knee1m": {
+       "turn": 62.5,
+       "above": 69.1,
+       "below": 6.6,
+       "atFrac": 0.47
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 2.5,
+        "angle": 47.7,
+        "angleSource": 11.3,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.8,
+        "angle": 51.2,
+        "angleSource": 7.9,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3,
+        "angle": 81,
+        "angleSource": 44.7,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3,
+        "angle": 54.6,
+        "angleSource": 36.1,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 4.8,
+        "angle": 4.7,
+        "angleSource": 9.7,
+        "foam": 0.32
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 7.4,
+        "angle": 9.5,
+        "angleSource": 8.9,
+        "foam": 0.32
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 8.1,
+        "angle": 9.2,
+        "angleSource": 8.4,
+        "foam": 0.31
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 9,
+        "angle": 8.2,
+        "angleSource": 7.6,
+        "foam": 0.29
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 11,
+        "angle": 5.2,
+        "angleSource": 5,
+        "foam": 0.21
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 12.7,
+        "angle": 3,
+        "angleSource": 3,
+        "foam": 0.17
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 14.5,
+        "angle": 1.9,
+        "angleSource": 1.9,
+        "foam": 0.13
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.05
+      }
+     }
+    ],
+    "breakingscoop": [
+     {
+      "sim": 42,
+      "x": 16,
+      "breakLine": -177.9,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -173.9,
+      "crestY": 2.57,
+      "faceH": 2.89,
+      "crestToTroughM": 26.6,
+      "knee": {
+       "turn": 38.4,
+       "above": 47.7,
+       "below": 9.3,
+       "atFrac": 0.36
+      },
+      "kneeSource": {
+       "turn": 18,
+       "above": 29,
+       "below": 11,
+       "atFrac": 0.32
+      },
+      "knee1m": {
+       "turn": 43.2,
+       "above": 59.6,
+       "below": 16.4,
+       "atFrac": 0.39
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.3,
+        "angle": 24.8,
+        "angleSource": 6.6,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.8,
+        "angle": 45.1,
+        "angleSource": 11.5,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.3,
+        "angle": 74.1,
+        "angleSource": 33.9,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.4,
+        "angle": 53.3,
+        "angleSource": 31.1,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 2.7,
+        "angle": 35.2,
+        "angleSource": 28.6,
+        "foam": 0.8
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 3.5,
+        "angle": 9,
+        "angleSource": 12.1,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.6,
+        "angle": 6.6,
+        "angleSource": 11,
+        "foam": 0.62
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 6.1,
+        "angle": 4.1,
+        "angleSource": 9.8,
+        "foam": 0.61
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 12.4,
+        "angle": 2.3,
+        "angleSource": 6.8,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 16.4,
+        "angle": 1.8,
+        "angleSource": 4.4,
+        "foam": 0.59
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 19.4,
+        "angle": 1.3,
+        "angleSource": 2.4,
+        "foam": 0.58
+       }
+      ],
+      "folds": {
+       "reversed": 1,
+       "minJ": -62.91
+      }
+     },
+     {
+      "sim": 45,
+      "x": -72,
+      "breakLine": -257,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -262.1,
+      "crestY": 2.31,
+      "faceH": 2.73,
+      "crestToTroughM": 19,
+      "knee": {
+       "turn": 7,
+       "above": 16.6,
+       "below": 9.6,
+       "atFrac": 0.24
+      },
+      "kneeSource": {
+       "turn": 2.6,
+       "above": 6.1,
+       "below": 3.5,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 4,
+       "above": 14.5,
+       "below": 10.5,
+       "atFrac": 0.22
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 3.3,
+        "angle": 10,
+        "angleSource": 8.2,
+        "foam": 0.02
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 5.1,
+        "angle": 15.7,
+        "angleSource": 11.5,
+        "foam": 0.03
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 6.4,
+        "angle": 18.6,
+        "angleSource": 12.4,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 7.2,
+        "angle": 19.1,
+        "angleSource": 12.2,
+        "foam": 0.04
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 7.9,
+        "angle": 18.5,
+        "angleSource": 11.6,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 8.8,
+        "angle": 15.7,
+        "angleSource": 10.4,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 9.4,
+        "angle": 13.6,
+        "angleSource": 9.4,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 10,
+        "angle": 11,
+        "angleSource": 8.1,
+        "foam": 0.05
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 11.8,
+        "angle": 6.4,
+        "angleSource": 5.9,
+        "foam": 0.06
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 13.3,
+        "angle": 3.7,
+        "angleSource": 3.9,
+        "foam": 0.07
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 15.1,
+        "angle": 1.7,
+        "angleSource": 1.9,
+        "foam": 0.07
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.61
+      }
+     },
+     {
+      "sim": 48,
+      "x": -48,
+      "breakLine": -233.1,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -238.7,
+      "crestY": 1.95,
+      "faceH": 2.33,
+      "crestToTroughM": 36.5,
+      "knee": {
+       "turn": 2.8,
+       "above": 10.8,
+       "below": 8.1,
+       "atFrac": 0.34
+      },
+      "kneeSource": {
+       "turn": 2,
+       "above": 6.1,
+       "below": 4.2,
+       "atFrac": 0.13
+      },
+      "knee1m": {
+       "turn": 1.6,
+       "above": 10.4,
+       "below": 8.8,
+       "atFrac": 0.35
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 4.1,
+        "angle": 7.9,
+        "angleSource": 5.9,
+        "foam": 0.65
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 6.1,
+        "angle": 11.4,
+        "angleSource": 8.5,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 7.7,
+        "angle": 12,
+        "angleSource": 9.2,
+        "foam": 0.48
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 8.8,
+        "angle": 11.8,
+        "angleSource": 9.4,
+        "foam": 0.41
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 10.1,
+        "angle": 10.6,
+        "angleSource": 8.9,
+        "foam": 0.35
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 11.5,
+        "angle": 8.4,
+        "angleSource": 7.7,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 12.2,
+        "angle": 7.5,
+        "angleSource": 7.2,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 13.2,
+        "angle": 6.6,
+        "angleSource": 6.6,
+        "foam": 0.4
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 15.7,
+        "angle": 4,
+        "angleSource": 4.2,
+        "foam": 0.48
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 17.8,
+        "angle": 2.3,
+        "angleSource": 2.5,
+        "foam": 0.49
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 20.5,
+        "angle": 0.9,
+        "angleSource": 1,
+        "foam": 0.43
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.73
+      }
+     },
+     {
+      "sim": 48,
+      "x": -56,
+      "breakLine": -244.8,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -241.3,
+      "crestY": 2.09,
+      "faceH": 2.49,
+      "crestToTroughM": 17.3,
+      "knee": {
+       "turn": 41.8,
+       "above": 55.8,
+       "below": 14,
+       "atFrac": 0.36
+      },
+      "kneeSource": {
+       "turn": 16.3,
+       "above": 25.6,
+       "below": 9.3,
+       "atFrac": 0.4
+      },
+      "knee1m": {
+       "turn": 47,
+       "above": 70.5,
+       "below": 23.4,
+       "atFrac": 0.39
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 2.5,
+        "angle": 47.7,
+        "angleSource": 11.3,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.8,
+        "angle": 51.2,
+        "angleSource": 7.9,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3,
+        "angle": 82.7,
+        "angleSource": 44.7,
+        "foam": 0.85
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3,
+        "angle": 78.9,
+        "angleSource": 36.1,
+        "foam": 0.6
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.2,
+        "angle": 35.3,
+        "angleSource": 9.7,
+        "foam": 0.32
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 3.8,
+        "angle": 19.8,
+        "angleSource": 8.9,
+        "foam": 0.32
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.1,
+        "angle": 24.7,
+        "angleSource": 8.4,
+        "foam": 0.31
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.5,
+        "angle": 10.7,
+        "angleSource": 7.6,
+        "foam": 0.29
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 7.5,
+        "angle": 3.2,
+        "angleSource": 5,
+        "foam": 0.21
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 10.1,
+        "angle": 1.9,
+        "angleSource": 3,
+        "foam": 0.17
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 13,
+        "angle": 1.2,
+        "angleSource": 1.9,
+        "foam": 0.13
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.05
+      }
+     }
+    ]
+   }
+  },
+  "sharks": {
+   "hash": "preset=sharks&month=card&surfer=0&hud=0&controls=0&speed=0",
+   "arms": {
+    "default": [
+     {
+      "sim": 40,
+      "x": 24,
+      "breakLine": -78.9,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -78.5,
+      "crestY": 1.36,
+      "faceH": 1.42,
+      "crestToTroughM": 9.7,
+      "knee": {
+       "turn": 7.6,
+       "above": 12.1,
+       "below": 4.5,
+       "atFrac": 0.12
+      },
+      "kneeSource": {
+       "turn": 6,
+       "above": 9.6,
+       "below": 3.7,
+       "atFrac": 0.09
+      },
+      "knee1m": {
+       "turn": 4.3,
+       "above": 9.2,
+       "below": 4.9,
+       "atFrac": 0.09
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.7,
+        "angle": 8.8,
+        "angleSource": 6.3,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.9,
+        "angle": 12.7,
+        "angleSource": 9.8,
+        "foam": 0.5
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3.7,
+        "angle": 14.3,
+        "angleSource": 11.8,
+        "foam": 0.4
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 4.3,
+        "angle": 14.5,
+        "angleSource": 12.3,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 4.8,
+        "angle": 14.3,
+        "angleSource": 12.4,
+        "foam": 0.3
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 5.4,
+        "angle": 13,
+        "angleSource": 11.4,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 5.7,
+        "angle": 12.3,
+        "angleSource": 10.8,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 6,
+        "angle": 11,
+        "angleSource": 9.8,
+        "foam": 0.23
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 6.9,
+        "angle": 7.3,
+        "angleSource": 6.7,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 7.6,
+        "angle": 4.7,
+        "angleSource": 4.4,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 8.3,
+        "angle": 2.5,
+        "angleSource": 2.4,
+        "foam": 0.21
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.69
+      }
+     },
+     {
+      "sim": 44,
+      "x": 48,
+      "breakLine": -65.4,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -66.3,
+      "crestY": 1.3,
+      "faceH": 1.41,
+      "crestToTroughM": 8,
+      "knee": {
+       "turn": 9.6,
+       "above": 14,
+       "below": 4.4,
+       "atFrac": 0.12
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 9.9,
+       "below": 2.8,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 5.5,
+       "above": 11.6,
+       "below": 6.1,
+       "atFrac": 0.1
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.5,
+        "angle": 12,
+        "angleSource": 9,
+        "foam": 0.47
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.3,
+        "angle": 16.4,
+        "angleSource": 12.6,
+        "foam": 0.43
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3,
+        "angle": 17.6,
+        "angleSource": 13.9,
+        "foam": 0.38
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3.5,
+        "angle": 17.4,
+        "angleSource": 14,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.9,
+        "angle": 16.3,
+        "angleSource": 13.4,
+        "foam": 0.3
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 4.4,
+        "angle": 14.6,
+        "angleSource": 12.2,
+        "foam": 0.27
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.7,
+        "angle": 13.6,
+        "angleSource": 11.5,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.9,
+        "angle": 12.5,
+        "angleSource": 10.7,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.7,
+        "angle": 8.3,
+        "angleSource": 7.5,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 6.3,
+        "angle": 5.4,
+        "angleSource": 5.1,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.9,
+        "angle": 3,
+        "angleSource": 2.9,
+        "foam": 0.25
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.72
+      }
+     },
+     {
+      "sim": 48,
+      "x": 64,
+      "breakLine": -55.3,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -55.4,
+      "crestY": 1.24,
+      "faceH": 1.33,
+      "crestToTroughM": 8,
+      "knee": {
+       "turn": 10,
+       "above": 14.7,
+       "below": 4.7,
+       "atFrac": 0.13
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 10.6,
+       "below": 3.5,
+       "atFrac": 0.09
+      },
+      "knee1m": {
+       "turn": 5.8,
+       "above": 14.3,
+       "below": 8.5,
+       "atFrac": 0.18
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.4,
+        "angle": 10.7,
+        "angleSource": 8,
+        "foam": 0.42
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.2,
+        "angle": 16.3,
+        "angleSource": 12.5,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.9,
+        "angle": 17.8,
+        "angleSource": 13.9,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3.3,
+        "angle": 17.9,
+        "angleSource": 14.2,
+        "foam": 0.21
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.7,
+        "angle": 16.9,
+        "angleSource": 13.7,
+        "foam": 0.17
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 4.2,
+        "angle": 14.8,
+        "angleSource": 12.3,
+        "foam": 0.14
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.4,
+        "angle": 13.5,
+        "angleSource": 11.4,
+        "foam": 0.13
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.7,
+        "angle": 12.1,
+        "angleSource": 10.4,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.5,
+        "angle": 7.5,
+        "angleSource": 6.9,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 6,
+        "angle": 4.9,
+        "angleSource": 4.6,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.7,
+        "angle": 2.5,
+        "angleSource": 2.4,
+        "foam": 0.12
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.71
+      }
+     }
+    ],
+    "scoop": [
+     {
+      "sim": 40,
+      "x": 24,
+      "breakLine": -78.9,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -78.5,
+      "crestY": 1.36,
+      "faceH": 1.42,
+      "crestToTroughM": 9.6,
+      "knee": {
+       "turn": 7.8,
+       "above": 15.1,
+       "below": 7.3,
+       "atFrac": 0.24
+      },
+      "kneeSource": {
+       "turn": 6,
+       "above": 9.6,
+       "below": 3.7,
+       "atFrac": 0.09
+      },
+      "knee1m": {
+       "turn": 4.4,
+       "above": 14.2,
+       "below": 9.7,
+       "atFrac": 0.26
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.7,
+        "angle": 10,
+        "angleSource": 6.3,
+        "foam": 0.64
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.6,
+        "angle": 16.2,
+        "angleSource": 9.8,
+        "foam": 0.5
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3.3,
+        "angle": 17.7,
+        "angleSource": 11.8,
+        "foam": 0.4
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3.8,
+        "angle": 16.7,
+        "angleSource": 12.3,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 4.2,
+        "angle": 15.3,
+        "angleSource": 12.4,
+        "foam": 0.3
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 4.8,
+        "angle": 12.7,
+        "angleSource": 11.4,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 5.1,
+        "angle": 11.6,
+        "angleSource": 10.8,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 5.5,
+        "angle": 10,
+        "angleSource": 9.8,
+        "foam": 0.23
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 6.5,
+        "angle": 6.3,
+        "angleSource": 6.7,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 7.3,
+        "angle": 4,
+        "angleSource": 4.4,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 8.1,
+        "angle": 2.2,
+        "angleSource": 2.4,
+        "foam": 0.21
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.59
+      }
+     },
+     {
+      "sim": 44,
+      "x": 48,
+      "breakLine": -65.4,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -66.3,
+      "crestY": 1.3,
+      "faceH": 1.41,
+      "crestToTroughM": 8,
+      "knee": {
+       "turn": 10.3,
+       "above": 19.3,
+       "below": 9,
+       "atFrac": 0.29
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 9.9,
+       "below": 2.8,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 6.2,
+       "above": 19.9,
+       "below": 13.7,
+       "atFrac": 0.38
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.4,
+        "angle": 15.3,
+        "angleSource": 9,
+        "foam": 0.47
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.9,
+        "angle": 21.9,
+        "angleSource": 12.6,
+        "foam": 0.43
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.5,
+        "angle": 21.8,
+        "angleSource": 13.9,
+        "foam": 0.38
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.8,
+        "angle": 19.8,
+        "angleSource": 14,
+        "foam": 0.34
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.3,
+        "angle": 16.8,
+        "angleSource": 13.4,
+        "foam": 0.3
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 3.8,
+        "angle": 13.7,
+        "angleSource": 12.2,
+        "foam": 0.27
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.1,
+        "angle": 12.4,
+        "angleSource": 11.5,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.4,
+        "angle": 11,
+        "angleSource": 10.7,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.3,
+        "angle": 6.9,
+        "angleSource": 7.5,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 6,
+        "angle": 4.5,
+        "angleSource": 5.1,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.6,
+        "angle": 2.6,
+        "angleSource": 2.9,
+        "foam": 0.25
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.55
+      }
+     },
+     {
+      "sim": 48,
+      "x": 64,
+      "breakLine": -55.3,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": false,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -55.4,
+      "crestY": 1.24,
+      "faceH": 1.33,
+      "crestToTroughM": 7.9,
+      "knee": {
+       "turn": 11.3,
+       "above": 19.4,
+       "below": 8.1,
+       "atFrac": 0.27
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 10.6,
+       "below": 3.5,
+       "atFrac": 0.09
+      },
+      "knee1m": {
+       "turn": 7,
+       "above": 20.8,
+       "below": 13.8,
+       "atFrac": 0.39
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.2,
+        "angle": 13.6,
+        "angleSource": 8,
+        "foam": 0.42
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.8,
+        "angle": 22,
+        "angleSource": 12.5,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.4,
+        "angle": 21.9,
+        "angleSource": 13.9,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.7,
+        "angle": 20.3,
+        "angleSource": 14.2,
+        "foam": 0.21
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.1,
+        "angle": 17.5,
+        "angleSource": 13.7,
+        "foam": 0.17
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 3.5,
+        "angle": 13.9,
+        "angleSource": 12.3,
+        "foam": 0.14
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 3.8,
+        "angle": 12.2,
+        "angleSource": 11.4,
+        "foam": 0.13
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.1,
+        "angle": 10.5,
+        "angleSource": 10.4,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.1,
+        "angle": 6.3,
+        "angleSource": 6.9,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 5.7,
+        "angle": 4.1,
+        "angleSource": 4.6,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.5,
+        "angle": 2.1,
+        "angleSource": 2.4,
+        "foam": 0.12
+       }
+      ],
+      "folds": {
+       "reversed": 0,
+       "minJ": 0.54
+      }
+     }
+    ],
+    "breaking": [
+     {
+      "sim": 40,
+      "x": 24,
+      "breakLine": -78.9,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -78.5,
+      "crestY": 1.36,
+      "faceH": 1.42,
+      "crestToTroughM": 10.9,
+      "knee": {
+       "turn": 26.6,
+       "above": 28.8,
+       "below": 2.2,
+       "atFrac": 0.37
+      },
+      "kneeSource": {
+       "turn": 7.6,
+       "above": 13.8,
+       "below": 6.2,
+       "atFrac": 0.17
+      },
+      "knee1m": {
+       "turn": 32.4,
+       "above": 36,
+       "below": 3.6,
+       "atFrac": 0.39
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 0.2,
+        "angle": 20.6,
+        "angleSource": 6.4,
+        "foam": 0.72
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 0.6,
+        "angle": 32.1,
+        "angleSource": 11,
+        "foam": 0.57
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 1,
+        "angle": 34.5,
+        "angleSource": 9.9,
+        "foam": 0.45
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 1.1,
+        "angle": 44.9,
+        "angleSource": 17.3,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 1.3,
+        "angle": 8.2,
+        "angleSource": 17.5,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 4.6,
+        "angle": 1.8,
+        "angleSource": 11.8,
+        "foam": 0.28
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 6.7,
+        "angle": 3.4,
+        "angleSource": 10.9,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 7.2,
+        "angle": 5.4,
+        "angleSource": 10.1,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 8.5,
+        "angle": 7.6,
+        "angleSource": 6.9,
+        "foam": 0.23
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 9,
+        "angle": 5.3,
+        "angleSource": 4.9,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 9.7,
+        "angle": 2.8,
+        "angleSource": 2.7,
+        "foam": 0.22
+       }
+      ],
+      "folds": {
+       "reversed": 26,
+       "minJ": -6.45
+      }
+     },
+     {
+      "sim": 44,
+      "x": 48,
+      "breakLine": -65.4,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -66.3,
+      "crestY": 1.3,
+      "faceH": 1.41,
+      "crestToTroughM": 8,
+      "knee": {
+       "turn": 9.6,
+       "above": 14,
+       "below": 4.4,
+       "atFrac": 0.12
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 9.9,
+       "below": 2.8,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 5.5,
+       "above": 11.2,
+       "below": 5.7,
+       "atFrac": 0.1
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.5,
+        "angle": 11.9,
+        "angleSource": 8.9,
+        "foam": 0.5
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.3,
+        "angle": 16.4,
+        "angleSource": 12.6,
+        "foam": 0.46
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 3,
+        "angle": 17.5,
+        "angleSource": 13.9,
+        "foam": 0.4
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3.5,
+        "angle": 17.4,
+        "angleSource": 14,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.9,
+        "angle": 16.3,
+        "angleSource": 13.4,
+        "foam": 0.31
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 4.4,
+        "angle": 14.6,
+        "angleSource": 12.2,
+        "foam": 0.27
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.7,
+        "angle": 13.6,
+        "angleSource": 11.5,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 5,
+        "angle": 12.2,
+        "angleSource": 10.5,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.7,
+        "angle": 8.4,
+        "angleSource": 7.6,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 6.3,
+        "angle": 5.5,
+        "angleSource": 5.1,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.9,
+        "angle": 3,
+        "angleSource": 2.9,
+        "foam": 0.25
+       }
+      ],
+      "folds": {
+       "reversed": 1,
+       "minJ": -6.17
+      }
+     },
+     {
+      "sim": 48,
+      "x": 64,
+      "breakLine": -55.3,
+      "scoop": 0,
+      "scoopBuild": false,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -55.4,
+      "crestY": 1.24,
+      "faceH": 1.33,
+      "crestToTroughM": 8,
+      "knee": {
+       "turn": 9.9,
+       "above": 14.3,
+       "below": 4.4,
+       "atFrac": 0.13
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 11.5,
+       "below": 4.5,
+       "atFrac": 0.13
+      },
+      "knee1m": {
+       "turn": 5.7,
+       "above": 14.3,
+       "below": 8.6,
+       "atFrac": 0.19
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.4,
+        "angle": 10.7,
+        "angleSource": 7.9,
+        "foam": 0.44
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 2.2,
+        "angle": 16.3,
+        "angleSource": 12.4,
+        "foam": 0.35
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.9,
+        "angle": 17.7,
+        "angleSource": 13.9,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 3.3,
+        "angle": 17.8,
+        "angleSource": 14.2,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.7,
+        "angle": 16.8,
+        "angleSource": 13.7,
+        "foam": 0.18
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 4.2,
+        "angle": 14.8,
+        "angleSource": 12.3,
+        "foam": 0.14
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.4,
+        "angle": 13.5,
+        "angleSource": 11.4,
+        "foam": 0.13
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.7,
+        "angle": 12.1,
+        "angleSource": 10.4,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.5,
+        "angle": 7.6,
+        "angleSource": 6.9,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 6,
+        "angle": 5,
+        "angleSource": 4.7,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.7,
+        "angle": 2.5,
+        "angleSource": 2.4,
+        "foam": 0.12
+       }
+      ],
+      "folds": {
+       "reversed": 1,
+       "minJ": -3.89
+      }
+     }
+    ],
+    "breakingscoop": [
+     {
+      "sim": 40,
+      "x": 24,
+      "breakLine": -78.9,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -78.5,
+      "crestY": 1.36,
+      "faceH": 1.42,
+      "crestToTroughM": 10.7,
+      "knee": {
+       "turn": 23.9,
+       "above": 30.7,
+       "below": 6.8,
+       "atFrac": 0.35
+      },
+      "kneeSource": {
+       "turn": 7.6,
+       "above": 13.8,
+       "below": 6.2,
+       "atFrac": 0.17
+      },
+      "knee1m": {
+       "turn": 26.6,
+       "above": 35.8,
+       "below": 9.2,
+       "atFrac": 0.39
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 0.2,
+        "angle": 21.9,
+        "angleSource": 6.4,
+        "foam": 0.72
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 0.6,
+        "angle": 35.7,
+        "angleSource": 11,
+        "foam": 0.57
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 0.9,
+        "angle": 39.1,
+        "angleSource": 9.9,
+        "foam": 0.45
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 1,
+        "angle": 37.2,
+        "angleSource": 17.3,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 1.3,
+        "angle": 19,
+        "angleSource": 17.5,
+        "foam": 0.33
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 2,
+        "angle": 7.5,
+        "angleSource": 11.8,
+        "foam": 0.28
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 2.7,
+        "angle": 6.6,
+        "angleSource": 10.9,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 3.2,
+        "angle": 5.2,
+        "angleSource": 10.1,
+        "foam": 0.25
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 6.1,
+        "angle": 2.5,
+        "angleSource": 6.9,
+        "foam": 0.23
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 7.6,
+        "angle": 2.1,
+        "angleSource": 4.9,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 9.1,
+        "angle": 1.5,
+        "angleSource": 2.7,
+        "foam": 0.22
+       }
+      ],
+      "folds": {
+       "reversed": 26,
+       "minJ": -6.45
+      }
+     },
+     {
+      "sim": 44,
+      "x": 48,
+      "breakLine": -65.4,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -66.3,
+      "crestY": 1.3,
+      "faceH": 1.41,
+      "crestToTroughM": 8,
+      "knee": {
+       "turn": 10.2,
+       "above": 18.9,
+       "below": 8.6,
+       "atFrac": 0.27
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 9.9,
+       "below": 2.8,
+       "atFrac": 0.07
+      },
+      "knee1m": {
+       "turn": 6.1,
+       "above": 19.9,
+       "below": 13.8,
+       "atFrac": 0.39
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.4,
+        "angle": 15.2,
+        "angleSource": 8.9,
+        "foam": 0.5
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.9,
+        "angle": 21.8,
+        "angleSource": 12.6,
+        "foam": 0.46
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.5,
+        "angle": 21.8,
+        "angleSource": 13.9,
+        "foam": 0.4
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.8,
+        "angle": 19.8,
+        "angleSource": 14,
+        "foam": 0.36
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.3,
+        "angle": 16.8,
+        "angleSource": 13.4,
+        "foam": 0.31
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 3.8,
+        "angle": 13.7,
+        "angleSource": 12.2,
+        "foam": 0.27
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 4.1,
+        "angle": 12.4,
+        "angleSource": 11.5,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.5,
+        "angle": 10.6,
+        "angleSource": 10.5,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.3,
+        "angle": 7,
+        "angleSource": 7.6,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 6,
+        "angle": 4.6,
+        "angleSource": 5.1,
+        "foam": 0.24
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.6,
+        "angle": 2.6,
+        "angleSource": 2.9,
+        "foam": 0.25
+       }
+      ],
+      "folds": {
+       "reversed": 1,
+       "minJ": -6.17
+      }
+     },
+     {
+      "sim": 48,
+      "x": 64,
+      "breakLine": -55.3,
+      "scoop": 1,
+      "scoopBuild": true,
+      "breakingBuild": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+      "crestZ0": -55.4,
+      "crestY": 1.24,
+      "faceH": 1.33,
+      "crestToTroughM": 7.9,
+      "knee": {
+       "turn": 11.3,
+       "above": 19.4,
+       "below": 8.1,
+       "atFrac": 0.27
+      },
+      "kneeSource": {
+       "turn": 7.1,
+       "above": 11.5,
+       "below": 4.5,
+       "atFrac": 0.13
+      },
+      "knee1m": {
+       "turn": 6.9,
+       "above": 19.4,
+       "below": 12.4,
+       "atFrac": 0.34
+      },
+      "table": [
+       {
+        "frac": 0.9,
+        "dzFromCrest": 1.2,
+        "angle": 13.5,
+        "angleSource": 7.9,
+        "foam": 0.44
+       },
+       {
+        "frac": 0.75,
+        "dzFromCrest": 1.8,
+        "angle": 21.9,
+        "angleSource": 12.4,
+        "foam": 0.35
+       },
+       {
+        "frac": 0.6,
+        "dzFromCrest": 2.4,
+        "angle": 21.9,
+        "angleSource": 13.9,
+        "foam": 0.26
+       },
+       {
+        "frac": 0.5,
+        "dzFromCrest": 2.7,
+        "angle": 20.3,
+        "angleSource": 14.2,
+        "foam": 0.22
+       },
+       {
+        "frac": 0.4,
+        "dzFromCrest": 3.1,
+        "angle": 17.5,
+        "angleSource": 13.7,
+        "foam": 0.18
+       },
+       {
+        "frac": 0.3,
+        "dzFromCrest": 3.5,
+        "angle": 13.9,
+        "angleSource": 12.3,
+        "foam": 0.14
+       },
+       {
+        "frac": 0.25,
+        "dzFromCrest": 3.8,
+        "angle": 12.2,
+        "angleSource": 11.4,
+        "foam": 0.13
+       },
+       {
+        "frac": 0.2,
+        "dzFromCrest": 4.1,
+        "angle": 10.6,
+        "angleSource": 10.4,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.1,
+        "dzFromCrest": 5.1,
+        "angle": 6.3,
+        "angleSource": 6.9,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.05,
+        "dzFromCrest": 5.7,
+        "angle": 4.2,
+        "angleSource": 4.7,
+        "foam": 0.12
+       },
+       {
+        "frac": 0.02,
+        "dzFromCrest": 6.5,
+        "angle": 2.2,
+        "angleSource": 2.4,
+        "foam": 0.12
+       }
+      ],
+      "folds": {
+       "reversed": 1,
+       "minJ": -3.89
+      }
+     }
+    ]
+   }
+  }
+ },
+ "errors": []
+}

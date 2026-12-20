@@ -1,0 +1,1212 @@
+{
+ "baseUrl": "http://127.0.0.1:8161",
+ "jpegQuality": 70,
+ "view": {
+  "width": 880,
+  "height": 495
+ },
+ "frames": [
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "file": "sewers_default_41p7.jpg",
+   "bytes": 14405,
+   "sim": 41.7,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "file": "sewers_default_41p85.jpg",
+   "bytes": 14318,
+   "sim": 41.85,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "file": "sewers_default_42.jpg",
+   "bytes": 14029,
+   "sim": 42,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "file": "sewers_default_42p15.jpg",
+   "bytes": 13563,
+   "sim": 42.15,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "file": "sewers_default_42p3.jpg",
+   "bytes": 13188,
+   "sim": 42.3,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "file": "sewers_default_42p45.jpg",
+   "bytes": 12709,
+   "sim": 42.45,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "scoop",
+   "file": "sewers_scoop_41p7.jpg",
+   "bytes": 14562,
+   "sim": 41.7,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "scoop",
+   "file": "sewers_scoop_41p85.jpg",
+   "bytes": 14379,
+   "sim": 41.85,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "scoop",
+   "file": "sewers_scoop_42.jpg",
+   "bytes": 14352,
+   "sim": 42,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "scoop",
+   "file": "sewers_scoop_42p15.jpg",
+   "bytes": 14011,
+   "sim": 42.15,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "scoop",
+   "file": "sewers_scoop_42p3.jpg",
+   "bytes": 13741,
+   "sim": 42.3,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "scoop",
+   "file": "sewers_scoop_42p45.jpg",
+   "bytes": 13268,
+   "sim": 42.45,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "file": "sewers_breaking_41p7.jpg",
+   "bytes": 16298,
+   "sim": 41.7,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "file": "sewers_breaking_41p85.jpg",
+   "bytes": 16311,
+   "sim": 41.85,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "file": "sewers_breaking_42.jpg",
+   "bytes": 16248,
+   "sim": 42,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "file": "sewers_breaking_42p15.jpg",
+   "bytes": 16692,
+   "sim": 42.15,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "file": "sewers_breaking_42p3.jpg",
+   "bytes": 16146,
+   "sim": 42.3,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "file": "sewers_breaking_42p45.jpg",
+   "bytes": 16435,
+   "sim": 42.45,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breakingscoop",
+   "file": "sewers_breakingscoop_41p7.jpg",
+   "bytes": 16668,
+   "sim": 41.7,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breakingscoop",
+   "file": "sewers_breakingscoop_41p85.jpg",
+   "bytes": 16640,
+   "sim": 41.85,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breakingscoop",
+   "file": "sewers_breakingscoop_42.jpg",
+   "bytes": 16526,
+   "sim": 42,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breakingscoop",
+   "file": "sewers_breakingscoop_42p15.jpg",
+   "bytes": 16792,
+   "sim": 42.15,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breakingscoop",
+   "file": "sewers_breakingscoop_42p3.jpg",
+   "bytes": 16577,
+   "sim": 42.3,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sewers",
+   "arm": "breakingscoop",
+   "file": "sewers_breakingscoop_42p45.jpg",
+   "bytes": 16485,
+   "sim": 42.45,
+   "camera": [
+    -6,
+    2,
+    166
+   ],
+   "target": [
+    16,
+    1,
+    173
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 2.2,
+    "T": 15,
+    "xi": 1.15
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "file": "sharks_default_43p7.jpg",
+   "bytes": 12486,
+   "sim": 43.7,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "file": "sharks_default_43p85.jpg",
+   "bytes": 12739,
+   "sim": 43.85,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "file": "sharks_default_44.jpg",
+   "bytes": 12962,
+   "sim": 44,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "file": "sharks_default_44p15.jpg",
+   "bytes": 13299,
+   "sim": 44.15,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "file": "sharks_default_44p3.jpg",
+   "bytes": 13550,
+   "sim": 44.3,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "file": "sharks_default_44p45.jpg",
+   "bytes": 13763,
+   "sim": 44.45,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "scoop",
+   "file": "sharks_scoop_43p7.jpg",
+   "bytes": 12421,
+   "sim": 43.7,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "scoop",
+   "file": "sharks_scoop_43p85.jpg",
+   "bytes": 12731,
+   "sim": 43.85,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "scoop",
+   "file": "sharks_scoop_44.jpg",
+   "bytes": 12940,
+   "sim": 44,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "scoop",
+   "file": "sharks_scoop_44p15.jpg",
+   "bytes": 13142,
+   "sim": 44.15,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "scoop",
+   "file": "sharks_scoop_44p3.jpg",
+   "bytes": 13515,
+   "sim": 44.3,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "scoop",
+   "file": "sharks_scoop_44p45.jpg",
+   "bytes": 13649,
+   "sim": 44.45,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": false,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "file": "sharks_breaking_43p7.jpg",
+   "bytes": 13676,
+   "sim": 43.7,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "file": "sharks_breaking_43p85.jpg",
+   "bytes": 14464,
+   "sim": 43.85,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "file": "sharks_breaking_44.jpg",
+   "bytes": 14217,
+   "sim": 44,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "file": "sharks_breaking_44p15.jpg",
+   "bytes": 14889,
+   "sim": 44.15,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "file": "sharks_breaking_44p3.jpg",
+   "bytes": 15344,
+   "sim": 44.3,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "file": "sharks_breaking_44p45.jpg",
+   "bytes": 15223,
+   "sim": 44.45,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 0,
+   "scoopBuild": false,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breakingscoop",
+   "file": "sharks_breakingscoop_43p7.jpg",
+   "bytes": 13404,
+   "sim": 43.7,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breakingscoop",
+   "file": "sharks_breakingscoop_43p85.jpg",
+   "bytes": 14154,
+   "sim": 43.85,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breakingscoop",
+   "file": "sharks_breakingscoop_44.jpg",
+   "bytes": 14096,
+   "sim": 44,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breakingscoop",
+   "file": "sharks_breakingscoop_44p15.jpg",
+   "bytes": 14690,
+   "sim": 44.15,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breakingscoop",
+   "file": "sharks_breakingscoop_44p3.jpg",
+   "bytes": 15059,
+   "sim": 44.3,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  },
+  {
+   "rig": "sharks",
+   "arm": "breakingscoop",
+   "file": "sharks_breakingscoop_44p45.jpg",
+   "bytes": 15187,
+   "sim": 44.45,
+   "camera": [
+    34,
+    2.4,
+    59
+   ],
+   "target": [
+    48,
+    0.7,
+    66
+   ],
+   "scoop": 1,
+   "scoopBuild": true,
+   "breakingBuild": true,
+   "state": {
+    "H0": 1,
+    "T": 13,
+    "xi": 0.45
+   }
+  }
+ ],
+ "totalBytes": 695943,
+ "errors": []
+}

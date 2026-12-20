@@ -1,0 +1,111 @@
+{
+ "baseUrl": "http://127.0.0.1:8161",
+ "mainUrl": "http://127.0.0.1:8162",
+ "cases": [
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "sim": 41.7,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sewers",
+   "arm": "default",
+   "sim": 42.15,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "sim": 43.7,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sharks",
+   "arm": "default",
+   "sim": 44.15,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "sim": 41.7,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sewers",
+   "arm": "breaking",
+   "sim": 42.15,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "sim": 43.7,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  },
+  {
+   "rig": "sharks",
+   "arm": "breaking",
+   "sim": 44.15,
+   "size": [
+    880,
+    495
+   ],
+   "pngBytesEqual": true,
+   "differingPixels": 0,
+   "maxChannelDelta": 0,
+   "branchScoopBuild": false
+  }
+ ],
+ "errors": []
+}

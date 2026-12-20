@@ -222,3 +222,13 @@ qa/tube-v2-2026-09-24/probe-tube/*
 !qa/tube-v2-2026-09-24/before/
 !qa/tube-v2-2026-09-24/after/
 !qa/tube-v2-2026-09-24/after-secondpeak/
+# Pocket scoop review flag (#scoop=1, roadmap item lip-to-trough-curve):
+# the matched off/on sequences (48 JPG frames, two days x four arms), the two
+# contact sheets, the GPU profile probe, the capture manifest and the
+# flag-off pixel parity record are the evidence; 1.19 MB, 53 files. They regenerate
+# from scripts/capture_pocket_scoop.mjs, scripts/build_pocket_scoop_sheets.mjs
+# and scripts/probe_pocket_scoop.mjs.
+!qa/pocket-scoop-2026-12-20/
+qa/pocket-scoop-2026-12-20/*
+!qa/pocket-scoop-2026-12-20/*.jpg
+!qa/pocket-scoop-2026-12-20/*.json
