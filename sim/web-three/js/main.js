@@ -48,6 +48,7 @@ import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/cl
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
          nightLightAmount, litDirection } from './clock.js';
 import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
+import { createCrestEdge, MAX_HALF_COLUMNS } from './crest-breakup.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { coverScale, clearStation } from './camera-framing.js';
 import { createGestureTracker } from './saver-gestures.js';
@@ -62,8 +63,9 @@ import {
 } from './camera-controls.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
-         writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
+         writeHashParams, needsReloadForHash, isWaterOnlyEdit, ROUND_TRIP_PARAMS,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
+import { foamLook } from './foam-rolls.js';
 import { ORIGINAL_INTENT, waterIntentFromParams, waterIntentToParams, resolveWaterIntent,
          isOriginalWater, waterIntentLabel } from './water-detail.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
@@ -307,7 +309,6 @@ function monthForcing(m) {
   return derivedOceanForcing(m.hsP75, state.T, { enabled: deshoalEnabled, legacyH0: m.H0 });
 }
 
-let lastWrittenHash = null;  // what writeHash() last put in the URL (see hashchange)
 // Boot reads the hash, then flips this. Without the gate the first
 // refreshHUD() would serialise the default view over the author's link
 // before applyHashParams() had a chance to read it.
@@ -503,6 +504,7 @@ const uniforms = {
   u_pathGeo:    { value: 1 },   // Beer-Lambert path along refracted sun/view rays; #path=0 reverts (2026-09-10)
   u_sheen:      { value: 1 },   // wet sand reflects sky and sun; #sheen=0 reverts (2026-09-10)
   u_cliff:      { value: 1 },   // Santa Cruz Purisima mudstone cliff face; #cliff=0 reverts (mavericks backport)
+  uFoamRoll:    { value: new THREE.Vector2(0, 1) },
   u_froth:      { value: 1 },   // lumpy foam normal/crevices, matte broken-water spec kill, foam AA, face streaks; #froth=0 reverts
   u_sea:        { value: 1 },   // 10-component directional Gerstner open-ocean sea; #sea=0 reverts (mavericks backport)
   u_fpf:        { value: 1 },   // foam noise octaves fade with pixel footprint; #fpf=0 reverts (2026-09-10)
@@ -1095,12 +1097,33 @@ let riderGapFn = null;
 let riderLookaheadM = 0;
 // Breaking water (docs/BREAKING_WATER_SPEC.md): the viewer's requested look,
 // kept as intent (profile + differences). The fragment is its only store.
-// Nothing draws from it yet; the effects land one channel at a time and each
-// must leave the image untouched while its requested value is zero.
+// Crest and foam are optical only. Spray is still reserved.
 let waterIntent = ORIGINAL_INTENT;
 // A fragment with no valid water key means Original, so deleting the keys
 // from the URL returns to the shipped image rather than keeping a stale look.
-function setWaterIntentFromHash(h) { waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT; }
+let crestEdge = null;
+let requestedCrest = 0;
+let foamPreset;
+function updateFoamLook() {
+  foamPreset = state.preset;
+  const { foam, width } = foamLook(foamPreset, resolveWaterIntent(waterIntent));
+  uniforms.uFoamRoll.value.set(foam, width);
+  if (!!mat.defines.FOAM_ROLLS !== (foam > 0)) {
+    if (foam > 0) mat.defines.FOAM_ROLLS = 1;
+    else delete mat.defines.FOAM_ROLLS;
+    mat.needsUpdate = true;
+  }
+}
+function setWaterIntentFromHash(h) {
+  waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT;
+  requestedCrest = resolveWaterIntent(waterIntent).crest;
+  if (requestedCrest && !crestEdge) {
+    crestEdge = createCrestEdge(THREE, uniforms, mat.defines, STAGE_Z0);
+    world.add(crestEdge);
+  }
+  if (crestEdge) crestEdge.visible = requestedCrest > 0;
+  updateFoamLook();
+}
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
 // pocket. null until someone actually steers, so the rider keeps his automatic
 // pump and every default-path behaviour stays exactly as it was.
@@ -3365,6 +3388,13 @@ function frame(now) {
 
   resize();
   uniforms.u_time.value = simTime;
+  if (state.preset !== foamPreset) updateFoamLook();
+  if (crestEdge?.visible) {
+    // Bound the strip to the linear core, including after a quality change.
+    const half = Math.min(MAX_HALF_COLUMNS, Math.floor(285 / uniforms.u_cell.value.x));
+    crestEdge.geometry.setDrawRange(6 * (MAX_HALF_COLUMNS - half), 12 * half);
+    crestEdge.material.uniforms.rimGain.value = requestedCrest * 0.00068;
+  }
   uniforms.u_T.value = state.T;
   uniforms.u_wrapS.value = wrapWidthSeconds(wrapWidthSpec, state.T, LAM);
   uniforms.u_H0.value = state.H0;
@@ -4076,7 +4106,6 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   if (h.has('surfer')) state.surfer = h.get('surfer') === '1' ? 1 : 0;
   if (h.has('board')) setRiderBoard(h.get('board'));
   if (h.has('look')) setRiderLook(h.get('look'));
-  setWaterIntentFromHash(h);
   if (h.get('section') === '1') { showSection = true; section.el.style.display = ''; }
   if (h.get('audio') === '1') setAudioEnabled(true);   // needs a gesture; honoured once one lands
   if (h.has('h0')) {
@@ -4464,7 +4493,6 @@ function writeHash() {
   const merged = [owned, kept.toString()].filter(Boolean).join('&');
   const next = `${location.pathname}${location.search}${merged ? '#' + merged : ''}`;
   if (next === location.pathname + location.search + location.hash) return;
-  lastWrittenHash = merged;
   history.replaceState(null, '', next);
 }
 
@@ -4486,11 +4514,16 @@ function syncHash() {
 // and seeds the sim clock — re-running it in place would be neither cheap nor
 // idempotent, and pretending otherwise is how a control surface starts lying.
 addEventListener('hashchange', (e) => {
-  const h = location.hash.replace(/^#/, '');
-  if (h === lastWrittenHash) return;
+  // replaceState never fires hashchange. Back to a URL we once wrote is
+  // a real navigation and must restore its settings.
   // Compare against the fragment being replaced, not just the new one — see
   // needsReloadForHash. Removing a boot-only flag must reload too.
   const prev = new URL(e.oldURL, location.href).hash;
+  if (isWaterOnlyEdit(location.hash, prev)) {
+    setWaterIntentFromHash(readHashParams());
+    syncHash();
+    return;
+  }
   if (needsReloadForHash(location.hash, prev)) { location.reload(); return; }
   applyLiveParams(readSceneParams(), { instant: true });
   refreshHUD();
@@ -4660,11 +4693,11 @@ window.__pointbreak = {
   // perf A/B: set huge to disable the land-vertex skip, 6.0 to restore
   setLandSkip: (m) => { uniforms.u_landSkipM.value = m; },
   setFidelityLook: (look) => { uniforms.u_fidelityLook.value = parseFidelityLook(look); },
-  // Breaking water, for QA captures: what was asked for. Effective strengths
-  // and the calibration revision join this once a channel draws.
   waterDetail: () => {
     const requested = resolveWaterIntent(waterIntent);
-    return { intent: waterIntent, label: waterIntentLabel(waterIntent), requested, original: isOriginalWater(requested) };
+    return { intent: waterIntent, label: waterIntentLabel(waterIntent), requested, original: isOriginalWater(requested),
+      activeCrest: requestedCrest, activeFoam: uniforms.u_froth.value ? requested.foam : 0,
+      foamRelief: uniforms.uFoamRoll.value.x, calibration: 'crest-v1-foam-v1' };
   },
   setCurl: (on) => { uniforms.u_curl.value = on ? 1 : 0; },
   // Birth ramp, for in-session A/B (MEASUREMENT_LESSONS 2): width fraction of

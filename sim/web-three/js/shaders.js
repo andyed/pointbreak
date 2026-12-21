@@ -19,6 +19,7 @@
 // model-glsl: the grid shapes the face/lip/impact mound, while a sparse point
 // pass gives only the impact its airy volume.
 
+import { FOAM_ROLLS } from './foam-rolls.js';
 import { MODEL_GLSL } from '../../shared/model-glsl.js';
 import { BREAKER_PROFILE_GLSL } from '../../shared/breaker-profile-glsl.js';
 import { WHITEWATER_MATERIAL_GLSL } from './whitewater-material.js';
@@ -1668,14 +1669,7 @@ vec3 breakerSurfaceContactAt(float x, float t, vec3 tip, vec4 frame,
 #endif
 `;
 
-export const GRID_VERT = `
-uniform float u_sea;
-${SURFACE_PRELUDE}
-${VARYINGS}
-${SURFACE_GLSL}
-${GERSTNER_SEA_GLSL}
-
-#ifdef BREAKING_BODY
+export const BREAKING_SAMPLE_GLSL = `#ifdef BREAKING_BODY
 // Allocate the existing grid samples to crests. This changes only WHERE the
 // canonical surface is evaluated, not its shape, clock or physical field.
 // The phase map p -> p + .70*sin(w*t-p) has derivative >= .30. Edge fading
@@ -1709,7 +1703,16 @@ vec2 breakingSampleXZ(vec2 source, float t){
   float z = mix(a, b, clamp((target - pa)/(pb - pa), 0.0, 1.0));
   return vec2(source.x, z);
 }
-#endif
+#endif`;
+
+export const GRID_VERT = `
+uniform float u_sea;
+${SURFACE_PRELUDE}
+${VARYINGS}
+${SURFACE_GLSL}
+${GERSTNER_SEA_GLSL}
+
+${BREAKING_SAMPLE_GLSL}
 
 void main() {
   // geometry is authored in world metres on the XZ stage (see main.js), so
@@ -1878,6 +1881,8 @@ float lineAA(float lo, float hi, float d, float fw){
   float hi2 = max(hi, lo + fw);
   return (1.0 - smoothstep(lo, hi2, d)) * (lo + hi) / max(lo + hi2, 1e-6);
 }
+
+${FOAM_ROLLS}
 
 // ---- modeled-domain provenance ----
 // 1 where the model has authority, ramping to 0 where it does not: outside
@@ -3126,6 +3131,25 @@ void main() {
     boreCol  = mix(boreCol, vec3(1.0), 0.5*clamp(boreK*1.6, 0.0, 1.0));
     foamCol  = mix(foamCol, boreCol, boreM);
 #endif
+  }
+#endif
+#ifdef FOAM_ROLLS
+  // The material grid follows the folded sheet. Fade out on spent lace
+  // and across unresolved parts of the grid before the final composite.
+  float rollAmount = min(1.,uFoamRoll.x*12.8) * u_froth * (1.-ageK)
+    * (1.-isPersistentWeb) * (1.-smoothstep(.09,.38,fpS/uFoamRoll.y));
+  if (rollAmount > .001 && foamM > .008) {
+    vec2 rollUV = sourceXZ - vec2(0.,t*.49);
+    vec2 relief = foamRolls(rollUV, t, fpS);
+    // At grazing angles the long footprint filters away the little
+    // eddies first. Retain broken highlights along the resolved axis.
+    vec2 fineUV = vec2(rollUV.x, rollUV.y*.24 + vWorldPos.y*.73);
+    float fizz = fbmAA(fineUV*9.7 + vec2(t*.27,-t*.74), 9.7*frothMpp*.55) - .47;
+    relief += vec2(.66,.75)*fizz;
+    float body = rollAmount * smoothstep(.008,.26,foamM);
+    foamCol *= mix(1.,relief.x,body);
+    float heap = smoothstep(.0,.74,foamM+.39*(relief.y-.52));
+    foamM = mix(foamM,heap,.74*body);
   }
 #endif
 #ifdef BREAKING_BODY

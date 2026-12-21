@@ -1,3 +1,4 @@
+import { WATER_PARAM_KEYS } from './water-detail.js';
 import { DEFAULT_VIS } from './model-js.js';
 
 // Public permalink contract for web-three. The app intentionally reads the
@@ -166,4 +167,16 @@ export function parseFidelityLook(value) {
   if (key === 'foam') return 1;
   if (key === 'full') return 2;
   return 0;
+}
+
+// A look edit must leave the viewer's current orbit and live forcing alone.
+// Compare both directions so removing a water override also takes this path.
+export function isWaterOnlyEdit(nextHash, previousHash) {
+  const rest = hash => {
+    const p = readHashParams(hash);
+    for (const key of Object.values(WATER_PARAM_KEYS)) p.delete(key);
+    p.sort();
+    return p.toString();
+  };
+  return rest(nextHash) === rest(previousHash);
 }

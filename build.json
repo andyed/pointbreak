@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-41-g38053b8",
-  "commit": "38053b8164be16496080c2f0cd9703842769afd2",
-  "short": "38053b8",
-  "subject": "test(qa): pocket scoop profile probe, matched sequences and parity",
-  "builtAt": "2026-12-21T02:50:20Z"
+  "version": "v0.1.0-47-g2e65e0f",
+  "commit": "2e65e0fa8c2a537022c68eacfc0049a8ced92f76",
+  "short": "2e65e0f",
+  "subject": "docs(roadmap): add the README rewrite epic and its 12-10 review",
+  "builtAt": "2026-12-21T02:59:12Z"
 }
