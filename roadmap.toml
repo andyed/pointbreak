@@ -920,6 +920,19 @@ kind = "feature"
 asked = "backlog the rest"
 notes = "Donor: src/water-field.js. Here web-three/js/surface-query.js returns height and normal, beside a CPU replica in model-js.js. It would allow flow tracers and current layers; any current drawn here would be unmeasured."
 
+[item.bp-stereo-scene]
+area = "scene"
+title = "The surf sounds in full stereo: El Niño Surfer's two-ear scene, heard from the camera"
+kind = "feature"
+asked = "have we fully imported our stereo sound?"
+notes = "Andy, 2026-12-20: \"add the full stereo to roadmap\". Only the mastering chain and deep bus came over (bp-cliff-audio). sound.js still has four noise voices, one per crest, each on a StereoPanner placed at the breaking point. Donor: src/surf-scene.js (left and right energy per layer, sources at the lip, the foam front and the impact, air and water propagation delay, tube occlusion and cavity tone) and src/surf-voices.js (two decorrelated sources per layer, the recorded wash and foam beds). Board and carve voices and animal calls stay in the game. Wind and the underwater rumble are bp-wind-sound."
+done_when = [
+  { id = "two-ear", text = "Each breaking section is heard from its own position, left and right, from the camera in use" },
+  { id = "layers", text = "Spray, whitewater and impact are separate sources at the lip, the foam front and the landing" },
+  { id = "delay", text = "A far break is heard later than a near one, and the sound changes under water and inside the tube" },
+  { id = "default-off", text = "Audio stays off until the viewer turns it on, and the essay's embedded views stay silent" },
+]
+
 [item.bp-wind-sound]
 area = "scene"
 title = "The surf sound has a wind layer from the clock's wind, and an underwater rumble"
