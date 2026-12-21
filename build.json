@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-47-g2e65e0f",
-  "commit": "2e65e0fa8c2a537022c68eacfc0049a8ced92f76",
-  "short": "2e65e0f",
-  "subject": "docs(roadmap): add the README rewrite epic and its 12-10 review",
-  "builtAt": "2026-12-21T02:59:12Z"
+  "version": "v0.1.0-49-g8bbe64b",
+  "commit": "8bbe64b0306d163638c916d077b2201b43ed7b8c",
+  "short": "8bbe64b",
+  "subject": "docs(readme): lead with the model link and one thing to try; cut the audit history",
+  "builtAt": "2026-12-21T03:07:13Z"
 }

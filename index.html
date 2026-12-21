@@ -598,7 +598,9 @@
     Seven surf breaks lie along 1.6&nbsp;km of Santa Cruz coast. A swell
     can be breaking at First Peak while the water looks almost flat down
     the point at Privates. How much of that difference can you explain
-    with a map of the bottom?
+    with a map of the bottom? And how many surfable hours does the point
+    keep as the sea rises
+    (<a href="#sea-level-rise">section&nbsp;06</a>)?
   </p>
   <p class="prose">
     Try it with today&rsquo;s swell. Choose <strong>Explore controls</strong>,
@@ -615,7 +617,7 @@
   </p>
   <p class="source-line">
     <a href="https://github.com/andyed/pointbreak" target="_blank" rel="noopener">Source code, data and build scripts &#8599;</a>
-    &middot; <time datetime="2026-12-14">Last updated 14 December 2026</time>
+    &middot; <time datetime="2026-12-20">Last updated 20 December 2026</time>
   </p>
   </header>
 
@@ -1048,7 +1050,7 @@ with shared vertical gridlines.</desc>
       The peel angle is the angle at which the
       breaking part of the wave runs along the crest. Here it runs from
       31&deg; to 50&deg;. These are hypotheses, since no measured peel angle
-      has been published for this point (section&nbsp;08).
+      has been published for this point (section&nbsp;09).
     </p>
     <figure class="fig-wrap">
       <!-- GEN:fig-week BEGIN: written by docs/figures/inline_figures.mjs, do not edit -->
@@ -1225,8 +1227,13 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
       <noscript><p>Enable JavaScript for the tide control, or open the full-size model above.</p></noscript>
     </div>
 
-    <h3 class="sub" id="sea-level-rise">What rising seas could change</h3>
+  </section>
+
+  <section class="essay-part" id="sea-level-rise">
+    <h2><span class="num">06</span> What rising seas could change</h2>
     <p class="prose">
+      The tide experiment raises the water for a few hours. Sea-level rise
+      raises it for good.
       First and Second Peak could still break but offer fewer hours to surf.
       Save The Waves and its partners estimate that both peaks met local surfers&rsquo;
       criteria for more than 65% of daylight hours in the historical record.
@@ -1251,7 +1258,7 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
   </section>
 
   <section class="essay-part" id="tides-and-seasons">
-    <h2><span class="num">06</span> Tides and seasons</h2>
+    <h2><span class="num">07</span> Tides and seasons</h2>
     <p class="prose">
       The opening view follows the clock at Pleasure Point. Choose a date
       in the simulator and the swell changes too. For a past date, the model
@@ -1303,7 +1310,7 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
   </section>
 
   <section class="essay-part">
-    <h2><span class="num">07</span> The lip</h2>
+    <h2><span class="num">08</span> The lip</h2>
     <p class="prose">
       Everything above is a height field: one water level for each point of
       seabed. A throwing lip breaks that rule. Under it there are three
@@ -1350,47 +1357,43 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
     </figure>
 
     <p class="prose">
-      <a href="https://mindbendingpixels.com/elninosurfer/" target="_blank" rel="noopener">El Ni&ntilde;o Surfer</a>
-      draws its whole wave from such a curve, swept along the crest, and its
-      mesh, spray, cameras and rider all read that one curve. Pleasure Point
-      bends a height field. In the one clip of Second Peak the lip crumbles
-      and never opens a tube.
+      <a href="https://mindbendingpixels.com/elninosurfer/" target="_blank" rel="noopener">El Ni&ntilde;o Surfer</a>,
+      our surfing game, draws its whole wave from such a curve swept along
+      the crest. Its mesh, spray, cameras and rider all read that one curve.
+      Pleasure Point bends a height field. In the one clip of Second Peak
+      the lip crumbles and never opens a tube.
     </p>
   </section>
 
   <section class="essay-part">
-    <h2><span class="num">08</span> What has been checked</h2>
+    <h2><span class="num">09</span> What has been checked</h2>
     <p class="prose">
       The model is not validated. It is not a surf forecast or a safety tool.
-      Four comparisons with the real point exist, and they are mixed.
+      Four comparisons with the real point exist.
     </p>
     <ul class="limits">
       <li><strong>Tide.</strong> The prediction matches NOAA&rsquo;s own to
-        about 2&nbsp;cm (section&nbsp;06).</li>
+        about 2&nbsp;cm (section&nbsp;07).</li>
       <li><strong>Crest speed.</strong> A 61-second surf-cam clip of Second
         Peak from 15&nbsp;August 2026 holds two breaking crests. They travel
         at 3.8&ndash;5.3&nbsp;m/s. The model gives 4.2&ndash;4.6&nbsp;m/s.</li>
       <li><strong>Peel speed.</strong> In the same clip the break runs down
-        the line at about 4.7&ndash;5.1&nbsp;m/s. The scale rests on a camera
-        focal length that is only bracketed. The reef was then fitted to this
-        clip, and the fitted model still runs faster, at
-        6.1&ndash;6.3&nbsp;m/s. This is a calibration, not an independent
-        test.</li>
+        the line at about 4.7&ndash;5.1&nbsp;m/s. The model, with its reef
+        fitted to this clip, runs at 6.1&ndash;6.3&nbsp;m/s. That makes
+        this a calibration, not an independent test.</li>
       <li><strong>Break line.</strong> Across four Sentinel-2 satellite
         images and seven breaks, 12 of 28 comparisons contradict the plane
         bed and 3 contradict the wedge. At the corner the plane breaks
-        84&ndash;184&nbsp;m shoreward of the foam. Foam marks the break from
-        the shore side only, so this test cannot catch a line drawn too far
-        out.</li>
+        84&ndash;184&nbsp;m shoreward of the foam.</li>
     </ul>
     <p class="prose">
       Still missing: a measured wave height, and the breaking position at a
-      known swell on more than one day. At Second Peak the fitted reef gives
-      a 32&deg; peel against a 41&deg; target.
+      known swell on more than one day.
     </p>
     <p class="prose">
-      The peel angle is the largest gap. This project&rsquo;s search found
-      no published measurement of one for any Santa Cruz break. Elsewhere, a
+      The peel angle is the largest gap. At Second Peak the fitted reef gives
+      a 32&deg; peel against a 41&deg; target, and this project&rsquo;s search found
+      no published measurement for any Santa Cruz break. Elsewhere, a
       model of Topanga Point gives section averages of 31&ndash;53&deg;
       (Integral Consulting 2023), and one ride at Raglan, New Zealand, swings
       from 0&deg; to 69&deg; in eight seconds (Scarfe, Healy &amp; Rennie
@@ -1410,8 +1413,8 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
         grid.</li>
       <li><strong>Season.</strong> The hindcast&rsquo;s peak period is nearly the same
         every month (14.4&ndash;15.2&nbsp;s), so the season changes wave size
-        only. Monthly heights are read at 15&nbsp;m depth and shoaled again,
-        which overstates them by up to 7%. At the most
+        only. Monthly heights are read at 15&nbsp;m depth and shoaled again, which
+        overstates them by up to 7%. At the most
         exposed breaks a small month is raised to the smallest swell that
         still peels.</li>
       <li><strong>Wind and sky.</strong> The wind comes from a buoy
@@ -1474,7 +1477,9 @@ QA_LINK_END -->
   </section>
 
   <p class="prose closing">
-    Two shorter essays follow one November 2026 swell onto other reefs:
+    To ride waves like these, play
+    <a href="https://mindbendingpixels.com/elninosurfer/" target="_blank" rel="noopener">El Ni&ntilde;o Surfer</a>.
+    Two shorter essays follow one November 2026 swell onto its reefs:
     <a href="https://mindbendingpixels.com/elninosurfer/inside-the-break/" target="_blank" rel="noopener">Twenty-One Seconds</a>
     at Mavericks and
     <a href="https://mindbendingpixels.com/elninosurfer/inside-the-break/steamer-lane/" target="_blank" rel="noopener">Ninety Degrees</a>
