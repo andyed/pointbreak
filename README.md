@@ -81,10 +81,10 @@ this model and test the count against camera observations.
 ## El Niño Surfer
 
 [El Niño Surfer](https://mindbendingpixels.com/elninosurfer/) is our surfing
-game, and the two projects trade code. Pleasure Point asks whether a surfer
-could catch a wave and stay on an open face. The game asks what the player
-does on it. Measurement, water look, weather, light and sound move between
-them. Board handling, tricks, controls, wipeouts and animals stay in the game.
+game, and a separate project. Pleasure Point asks whether a surfer could catch
+a wave and stay on an open face. The game asks what the player does on it.
+How the surfer rides, the game's other breaks, and the modelling that only
+those need all live in the game. This repo is the open model of one point.
 
 ## Layout
 
