@@ -12,6 +12,12 @@
 # does on it. Measurement, water look, weather and light travel this way;
 # board contact, rail grip, tricks, controls, wipeouts and animals stay in the game.
 #
+# Separation (Andy, 2026-12-20): "we want to create some separation with ens".
+# "a key separation of surfer behavior is unique to ENS. The other maps are
+# unique to ENS, and likely some part of our modeling, which is not needed for
+# Pleasure Point, should be reserved and only included in ENS."
+# So a donor item needs a Pleasure Point reason, not only "the game has it".
+#
 # Mission (Andy, 2026-12-10): "pleasure points mission is an open source
 # simulation" ... "that includes tides and seasons" ... "no criteters".
 
