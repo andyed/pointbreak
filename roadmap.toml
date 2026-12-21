@@ -762,6 +762,22 @@ done_when = [
   { id = "range", text = "The range across reef fits and surfer thresholds is reported, including where the sign of change is unresolved" },
 ]
 
+# ---- Documentation quality ----
+
+[item.readme-epic-fail]
+area = "platform"
+title = "Epic fail: the README makes Pleasure Point hard to try or trust"
+kind = "epic"
+asked = "The readme for point break is insanely bad - so big fetosh, ai speak, and a lack of utility for human"
+origin = "README.md"
+docs = ["docs/research/README_REVIEW_2026-12-10.md"]
+notes = "The 198-line README buries the run instructions after the product philosophy and detailed model internals. Get separate Muriel and Science Agent reviews before rewriting. Keep the model rationale and exact test evidence in linked docs, not in the first screen."
+done_when = [
+  { id = "first-screen", text = "A first-time reader can tell what this is, open the model, and try one useful interaction without hunting." },
+  { id = "quickstart", text = "The local quickstart works from a clean checkout, and public links land where their labels say." },
+  { id = "evidence", text = "Measured inputs, simulated behavior, artistic choices, and unvalidated predictions are plainly distinguished with links to the evidence." },
+]
+
 # ---- From the 2026-12-11 donor survey: the science and essay side ----
 
 [item.essay-number-gate]
