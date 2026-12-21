@@ -106,6 +106,8 @@ uniform float u_lipSize;    // 1 = the pocket->whitewater path carries foamSizeA
 uniform float u_stripeLife; // 1 = per-stripe along-crest lifecycle clock (#slife=1), default 0
 uniform float u_pitchOdd;   // 1 = #pitch=0 A/B revert: the pre-2026-08-18 ODD skew map
                             // (and its q schedule), which cannot pitch at all. 0 = shipped.
+uniform float u_crestWarp;  // 1 = directional swell spread crest bowls + 2D reef bend (#warp=0 reverts)
+uniform float u_setRefPhase;// stage-median rayPhase along the shipped break line (for finite-depth cg)
 uniform vec2 u_breakX;      // x range the texture spans
 uniform vec2 u_breakZ;      // decode window for z
 // Rider solved CPU-side against the same baked line and passed in: with an
@@ -381,7 +383,10 @@ float coastCurve(float x){
   float xx = mix(x, abs(x), u_aframe);
   float synthetic = xx*xx/5000.0;
   float gx = clamp(x, u_stageBounds.x, u_stageBounds.y);
-  float measured = u_contourFit.x*gx*gx + u_contourFit.y*gx*gx*gx;
+  float dx = x - gx;
+  float c0 = u_contourFit.x*gx*gx + u_contourFit.y*gx*gx*gx;
+  float s0 = 2.0*u_contourFit.x*gx + 3.0*u_contourFit.y*gx*gx;
+  float measured = c0 + s0 * dx / (1.0 + abs(dx) / 150.0);
   return mix(synthetic, measured, geoWeight());
 }
 
@@ -389,8 +394,11 @@ float coastCurveSlope(float x){
   float xx = mix(x, abs(x), u_aframe);
   float foldSign = mix(1.0, sign(x), u_aframe);
   float synthetic = 2.0*xx/5000.0 * foldSign;
-  float inside = step(u_stageBounds.x, x) * step(x, u_stageBounds.y);
-  float measured = inside * (2.0*u_contourFit.x*x + 3.0*u_contourFit.y*x*x);
+  float gx = clamp(x, u_stageBounds.x, u_stageBounds.y);
+  float dx = x - gx;
+  float s0 = 2.0*u_contourFit.x*gx + 3.0*u_contourFit.y*gx*gx;
+  float denom = 1.0 + abs(dx) / 150.0;
+  float measured = s0 / (denom * denom);
   return mix(synthetic, measured, geoWeight());
 }
 
@@ -644,6 +652,25 @@ float bedTexel(ivec2 p){
   return mix(u_bedElev.x, u_bedElev.y, unit);
 }
 
+// Smoothed 2D contour-relative elevation anomaly (m) packed into u_bed.b
+// (0,1 sentinel = 0 m, [2..254] = [-6, +6] m, 128 = 0 m).
+float bedAnomTexel(ivec2 p){
+  ivec2 q = clamp(p, ivec2(0), ivec2(u_bedSize) - ivec2(1));
+  float b = texelFetch(u_bed, q, 0).b * 255.0;
+  if (b < 1.5) return 0.0;
+  return clamp((b - 128.0) / 126.0 * 6.0, -6.0, 6.0);
+}
+float bedAnomM(vec2 xz){
+  if (u_depthMix < 0.5 || u_bedShape > 0.5) return 0.0;
+  vec2 uv = (xz - u_bedRect.xy) / max(u_bedRect.zw - u_bedRect.xy, vec2(1e-3));
+  vec2 tc = clamp(uv, 0.0, 1.0) * (u_bedSize - 1.0);
+  ivec2 i0 = ivec2(floor(tc));
+  vec2 f = tc - vec2(i0);
+  float a00 = bedAnomTexel(i0),                a10 = bedAnomTexel(i0 + ivec2(1, 0));
+  float a01 = bedAnomTexel(i0 + ivec2(0, 1)),  a11 = bedAnomTexel(i0 + ivec2(1, 1));
+  return mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+}
+
 // Brow sharpening (#brow=). Monotone remap of height-above-water inside the
 // band [BROW_LO, u_browPlateauM], identity outside it in BOTH directions: at or
 // below BROW_LO nothing moves (the beach, the talus, the swash and every
@@ -893,11 +920,65 @@ float psiLookup(float zc){
 // close. At 1 it is kappa*x + Psi(zc) — the same separation of variables, with
 // the shore-normal part integrated over the real depth instead of assumed
 // constant. A-frame folds x here exactly as rayS does.
+// 2D reef-finger bathymetric phase bend (relative to the 1D x=0 Psi transect).
+// Shallower 2D reef fingers slow phase speed (k_2D > k_1D -> crest lags slightly
+// seaward and flanks wrap into deeper channels); soft-bounded so rayPhase remains
+// strictly monotone in z.
+float reefPhaseBend(vec2 xz){
+  if (u_crestWarp <= 0.0 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_bedShape > 0.5 || u_aframe > 0.5) return 0.0;
+  float anom = bedAnomM(xz);
+  float dep = max(modelDepthM(xz), 0.8);
+  float kk = kLocalAt(xz);
+  float shoalW = smoothstep(26.0, 4.5, dep) * smoothstep(0.35, 1.4, dep);
+  float rel = clamp(anom / max(dep, 1.8), -0.50, 0.55);
+  float raw = 0.5 * kk * rel * 36.0 * shoalW * clamp(u_crestWarp, 0.0, 1.5);
+  float outPhi = 0.90 * raw / (0.90 + abs(raw));
+  if (!(outPhi == outPhi)) outPhi = 0.0;
+  return outPhi;
+}
+
 float rayPhase(vec2 xz){
   float legacy = (2.0*PI/LAM)*rayS(xz);
   float xx = mix(xz.x, abs(xz.x), u_aframe);
   float baked = u_refrKappa*xx + psiLookup(contourZ(xz));
-  return mix(legacy, baked, u_psiMix*u_depthMix);
+  return mix(legacy, baked, u_psiMix*u_depthMix) + reefPhaseBend(xz);
+}
+
+// Narrow-band directional swell spread (sigma_theta ~ 9-14 deg, delta_f ~ 8-13%):
+// three companion wave trains around the primary carrier produce 180-340 m crest
+// peak-and-saddle bowls (ampScale ~ 0.64..1.30, RMS-conserved) and smooth, non-
+// inverting meandering phase warble (|deltaPhi| <= ~0.52 rad). Reverted cleanly
+// when u_crestWarp == 0 (#warp=0).
+void crestWarpState(vec2 xz, float t, out float phaseDelta, out float ampScale){
+  float warp = clamp(u_crestWarp, 0.0, 1.5);
+  if (warp <= 0.001) { phaseDelta = 0.0; ampScale = 1.0; return; }
+  float w = 2.0*PI/max(u_T, 1.0);
+  float phi = swellPhi();
+  float cp = cos(phi), sp = sin(phi);
+  float xx = mix(xz.x, abs(xz.x), u_aframe);
+  float xc = xx*cp - xz.y*sp;
+  float zc = xx*sp + xz.y*cp;
+  float a1 = 0.25 * warp;
+  float a2 = 0.18 * warp;
+  float a3 = 0.13 * warp;
+  float p1 =  0.085*w*t - 0.0195*xc - 0.0045*zc + 0.70;
+  float p2 = -0.075*w*t + 0.0255*xc + 0.0038*zc + 2.40;
+  float p3 =  0.130*w*t - 0.0410*xc - 0.0068*zc + 4.90;
+  float C = 1.0 + a1*cos(p1) + a2*cos(p2) + a3*cos(p3);
+  float S =       a1*sin(p1) + a2*sin(p2) + a3*sin(p3);
+  float rmsNorm = inversesqrt(1.0 + a1*a1 + a2*a2 + a3*a3);
+  phaseDelta = atan(S, max(C, 0.30));
+  ampScale   = sqrt(C*C + S*S) * rmsNorm;
+  if (!(phaseDelta == phaseDelta)) phaseDelta = 0.0;
+  if (!(ampScale == ampScale)) ampScale = 1.0;
+}
+float crestPhaseWarp(vec2 xz, float t){
+  float dp, amp;
+  crestWarpState(xz, t, dp, amp);
+  return dp;
+}
+float wavePhaseAt(vec2 xz, float t){
+  return rayPhase(xz) - crestPhaseWarp(xz, t);
 }
 
 // Carrier crest with group envelope. Groups travel at cg = c/2 (deep-water).
@@ -919,6 +1000,15 @@ float groupSpeedM(){
   return mix(G*u_T/(4.0*PI), 0.5*LAM/u_T, u_cgLegacy);
 }
 
+// Finite-depth group-to-phase speed ratio n(kh) = 0.5*(1 + 2kh/sinh(2kh)) in [0.5, 1.0].
+float groupRatioAt(vec2 xz){
+  float dep = max(modelDepthM(xz), 0.25);
+  float kh  = clamp(kLocalAt(xz)*dep, 0.01, 8.0);
+  float e2  = 2.0*kh;
+  float sh  = 0.5*(exp(e2) - exp(-e2));
+  return clamp(0.5*(1.0 + e2/max(sh, 1e-4)), 0.5, 1.0);
+}
+
 // The one set-cycle phase, radians — setEnv and setupLiftM must share it or
 // the whitewater and the shoreline breathe disagree about when the set is in.
 // tRef re-references the pattern so a set peaks AT THE LIVE LINE (s = u_setRef)
@@ -933,10 +1023,34 @@ float setPhase(float s, float t){
   return 2.0*PI*u_dF*(t - tRef - s/cg);
 }
 
+// Finite-depth spatial set phase using integrated phase travel time tauP = rayPhase/w
+// converted through n(kh) relative to the break-line phase anchor u_setRefPhase:
+// deep water approaches 2*tauP, while surf-zone envelopes slow to stay locked
+// behind refracted crests instead of rushing ahead at deep-water 11 m/s.
+float setPhaseAt(vec2 xz, float t){
+  if (u_cgLegacy > 0.5 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_setAnchor < 0.5) {
+    return setPhase(rayS(xz), t);
+  }
+  float w = 2.0*PI/max(u_T, 1e-3);
+  float tauP = rayPhase(xz)/w;
+  float tauPRef = u_setRefPhase/w;
+  float dTauP = tauP - tauPRef;
+  float nLoc = groupRatioAt(xz);
+  float nRef = 0.88;
+  float invN = dTauP >= 0.0
+    ? 0.5*(1.0/nRef + 1.0/nLoc)
+    : mix(1.0/nRef, 1.0/nLoc, 0.65);
+  float tauG = SET_ANCHOR_S + dTauP*clamp(invN, 1.0, 2.0);
+  return 2.0*PI*u_dF*(t - tauG);
+}
+
 // Modulation depth u_setDepth (see its header): peak is (1-m)+m = 1 for every
 // m, trough is 1-2m. m = 0.425 -> floor 0.15; #env=0 -> m = 0.5, floor 0.
 float setEnv(float s, float t){
   return (1.0 - u_setDepth) + u_setDepth*cos(setPhase(s, t));
+}
+float setEnvAt(vec2 xz, float t){
+  return (1.0 - u_setDepth) + u_setDepth*cos(setPhaseAt(xz, t));
 }
 
 // ---------- wave setup / setdown: the minute-scale shoreline breath ----------
@@ -975,7 +1089,7 @@ float setEnv(float s, float t){
 float setupPeakM(){ return 0.3*u_H0*u_depthMix; }
 
 float setupLiftM(vec2 xz, float t){
-  float ph = setPhase(rayS(xz), t);                // set-envelope phase at this station
+  float ph = setPhaseAt(xz, t);                    // set-envelope phase at this station
                                                    // (shared anchor — see setPhase)
   // Lag in set-cycle radians: base ~0.9 rad (~24 s of a 167 s cycle) keeps the
   // water level trailing the set that raised it; the +0.8*sin(ph) swing holds
@@ -1038,7 +1152,7 @@ vec4 breakerLifecycleAtX(float x, float t){
   vec2 atBreak = vec2(x, zb);
   // Same phase field as ocean()'s crests, or the crash detaches from the wave
   // that causes it the moment u_psiMix comes on.
-  float thetaBreak = w*t - rayPhase(atBreak);
+  float thetaBreak = w*t - wavePhaseAt(atBreak, t);
   float age = mod(thetaBreak, 2.0*PI)/w;
 
   // A compact plunging impact gives way to a lower, longer-lived bore. The
@@ -1047,7 +1161,7 @@ vec4 breakerLifecycleAtX(float x, float t){
   float plunge = plungeAt(x);
   float frontSpeed = mix(2.4, 4.1, plunge);
   float frontZ = zb + frontSpeed*age;
-  float env = setEnv(rayS(atBreak), t);
+  float env = setEnvAt(atBreak, t);
   // breakMask: no crash fires inside a section gap — the line there is a
   // limiter artifact, and a crash anchored to it paints the V.
   float activity = env*env*reefWindow(x)*breakMask(x);
@@ -1055,7 +1169,8 @@ vec4 breakerLifecycleAtX(float x, float t){
   // 0.55*T bore e-fold covered ~297 m: the head moved mathematically but the
   // whole line stayed white, so no crash ran down the wave. A narrow head plus
   // a terminal wake restores foreground/background in time without touching Vp.
-  float impactAge = exp(-0.5*pow((age - CRASH_PEAK_S)/CRASH_SIGMA_S, 2.0));
+  float impactAge = smoothstep(0.0, 0.16, age)
+                  * exp(-0.5*pow((age - CRASH_PEAK_S)/CRASH_SIGMA_S, 2.0));
   float boreWindow = smoothstep(0.18, 0.55, age)
                    * (1.0 - smoothstep(BORE_FADE_START_S, BORE_END_S, age));
   float boreAge = boreWindow*exp(-age/3.20);
@@ -1129,6 +1244,7 @@ vec4 breakerLandingFrameAt(float x, float t){
 #endif
   if (classic > 0.0) zL += (1.6 - CURT_REACH)*hC*classic;
   float ageHere = mod(w*t - rayPhase(vec2(x, breakLine(x))), 2.0*PI)/w;
+  ageHere = mod(w*t - wavePhaseAt(vec2(x, zb), t), 2.0*PI)/w;
   float tauD = ageHere - CRASH_PEAK_S;
   return vec4(zL, hC, tauD, zc);
 }
@@ -1143,7 +1259,7 @@ vec4 breakerLandingFrameAt(float x, float t){
 float breakerImpactPeakAtX(float x, float tEmit){
   float zb = breakLine(x);
   vec2 atBreak = vec2(x, zb);
-  float env = setEnv(rayS(atBreak), tEmit);
+  float env = setEnvAt(atBreak, tEmit);
   float activity = env*env*reefWindow(x)*breakMask(x);
   float plunge = plungeAt(x);
   return activity*(0.18 + 0.82*plunge)*foamSizeAt(x);
@@ -1349,7 +1465,10 @@ float breakerCausalGate(float ageS){
 float breakerLeadGate(float ageS, float phaseGrad){
   float w = 2.0*PI/u_T;
   float aheadM = max(u_T - ageS, 0.0) * w / max(phaseGrad, 1e-3);
-  return 1.0 - smoothstep(0.0, 0.12*LAM, aheadM);
+  float metricLead = 1.0 - smoothstep(0.0, 0.12*LAM, aheadM);
+  // Temporal safety lead prevents dSdx -> 0 closeout/inflection zeros from slicing narrow black slits
+  float timeLead = 1.0 - smoothstep(0.0, min(0.35, 0.04*u_T), max(u_T - ageS, 0.0));
+  return max(metricLead, timeLead);
 }
 
 // ---------- the crest clock, made continuous (2026-08-18) ----------
@@ -1419,7 +1538,7 @@ float crestClockS(float ageS){
 // cliff measurement can price that). u_birthRag jitters the ramp position
 // with a static world-space noise so the edge is not a level set of x.
 float birthWeight(float behindM, float lamLine, vec2 xz){
-  float W = max(u_birthW*LAM, 1e-3);
+  float W = min(max(u_birthW*LAM, 1e-3), 0.35*max(lamLine, 1e-3));
   float snapM = behindM - lamLine*step(0.5*lamLine, behindM);
   float jit = u_birthRag*W*(2.0*vnoise2(xz*0.13 + vec2(3.7, 1.3)) - 1.0);
   float wgt = smoothstep(-u_birthLead*W, (1.0 - u_birthLead)*W, snapM + jit);
@@ -1539,6 +1658,8 @@ float boreWedgeAt(vec2 xz, float t, float permission, out float ageB, out float 
   float zb = breakLine(xz.x);
   float thetaHere  = w*t - rayPhase(xz);
   float thetaBreak = w*t - rayPhase(vec2(xz.x, zb));
+  thetaHere  += crestPhaseWarp(xz, t);
+  thetaBreak += crestPhaseWarp(vec2(xz.x, zb), t);
   // Crests sit at theta = 2 pi m; theta falls shoreward, so the crest just
   // SEAWARD of this water is m = ceil(theta/2pi) and ph in [0, 2pi) measures
   // the phase run down its front face: 0 at that crest, pi at the trough,
@@ -1568,7 +1689,7 @@ float boreWedgeAt(vec2 xz, float t, float permission, out float ageB, out float 
   thB        -= skewB*mix(1.0 - cos(thB), sin(thB), u_pitchOdd);
   float c01B  = max(0.5 + 0.5*cos(thB), 0.0);
   fracB = (front ? 1.0 : -1.0) * (1.0 - pow(c01B, qB));
-  float env    = setEnv(rayS(vec2(xz.x, zb)), t);
+  float env    = setEnvAt(vec2(xz.x, zb), t);
   float birth  = smoothstep(0.18, BORE_BIRTH_S, ageB);
   float attach = smoothstep(-4.0, 2.0, xz.y - zb);
   float g = birth * attach * permission * env*env * exp(-max(ageB, 0.0)/BORE_TAU_S);
@@ -1701,6 +1822,72 @@ float crestShape(float phase, float q){
   return pow(c01, q) - 0.5/q;   // rough mean removal, visual only
 }
 
+#ifdef POCKET_SCOOP
+// ---- the pocket scoop (#scoop=1, review flag, default OFF) ----
+// lip-to-trough-curve. h is one height per (x, z): the phase skew above can
+// steepen the front face but cannot pull the lower face back under the crest.
+// The scoop is a HORIZONTAL slide of the lower front face back along the wave
+// ray (applied in choppyPos, shaders.js), so the face between the crest and
+// the trough becomes concave and the stretch below it eases the toe into the
+// flats. Pure functions of inputs ocean() already holds, so the JS twin
+// (model-js.js pocketScoopWindow / pocketScoopReach) is a transcription and
+// tests/pocket-scoop.test.js evaluates the two against each other.
+//
+// Window, in the SHAPE phase h was drawn at (front face only): u = 0 at the
+// crest, 1 at the trough centre, W = c*u^3*(1 - u)^6, peak 1 at u = 1/3. Zero
+// value AND zero slope at both ends, so the crest apex and the trough centre
+// do not move and nothing kinks where the window starts or stops; the back
+// face is untouched. The peak sits on the upper half of the drawn face (with
+// the near-line q of 3-3.6 the face above 0.12 of its height spans u ~ 0.1 to
+// 0.5), so the slide steepens the upper face and its stretching half runs
+// through the toe: the steepest point moves up toward the lip and the angle
+// falls steadily from there to the flats. The cubic start keeps the
+// compressive half (max at u = 0.17) off the crest itself, where the choppy
+// convergence is already compressing.
+//
+// Reach, world metres: SCOOP_S/k, scaled by the local steepness a*k against
+// SCOOP_AK_REF (a small wave gets a small scoop), by how close the station is
+// to breaking, and by regime (a spilling station keeps 0.55 of it). Because
+// the reach is a length in units of 1/k, the slide's own gradient along the
+// ray is bounded by gain*SCOOP_S*(1 + 0.8)*max|W'|/pi whatever the preset,
+// tide or swell: 0.8 is the skew clamp, the most the shape phase can stretch,
+// and max|W'| = 5.150. At gain 1 that is 0.74, at SCOOP_GAIN_MAX 0.96, under
+// the 1.0 at which the slide alone would fold the grid.
+//
+// SCOOP_FILLET_FRAC is the attached body's (BREAKING_BODY) front join run in
+// fracB, the face-height coordinate, used by choppyPos under #scoop.
+uniform float u_scoop;        // #scoop=<gain>: 0 = no slide (the flag's off arm)
+const float SCOOP_S           = 0.25;
+const float SCOOP_AK_REF      = 0.15;
+const float SCOOP_GAIN_MAX    = 1.3;
+const float SCOOP_W_NORM      = 307.546875;           // 1/((1/3)^3 * (2/3)^6)
+const float SCOOP_FILLET_FRAC = 0.45;
+const float SCOOP_FILLET_LEAD = 0.15;
+// Written by ocean() for the vertex that called it; choppyPos copies them
+// right after its first ocean() call, before the FD taps overwrite them.
+float g_scoopTheta;    // shape phase (after the skew), crest at 0, front < 0
+float g_scoopAmp;      // carrier amplitude, PHYSICAL metres
+float g_scoopExcess;   // breaking excess Hsh/Hlim
+
+float pocketScoopWindow(float shapePhase){
+  float p = mod(shapePhase + PI, 2.0*PI) - PI;
+  float u = clamp(-p/PI, 0.0, 1.0);
+  float v = 1.0 - u;
+  float v2 = v*v;
+  return SCOOP_W_NORM*u*u*u*v2*v2*v2;
+}
+
+float pocketScoopReach(float ampPhys, float k, float excess, float plunge, float gain){
+  float kk = max(k, 0.0001);
+  float steepR = clamp(ampPhys*kk/SCOOP_AK_REF, 0.0, 1.0);
+  float nearB = smoothstep(0.55, 1.0, excess);
+  float regime = 0.55 + 0.45*clamp(plunge, 0.0, 1.0);
+  float r = clamp(gain, 0.0, SCOOP_GAIN_MAX)*SCOOP_S*steepR*nearB*regime/kk;
+  if (!(r == r)) r = 0.0;   // NaN guard (house rule)
+  return r;
+}
+#endif
+
 // Height field + break bookkeeping packed together.
 // Returns h; outs: foam, pocket, brk (surf-zone mask), crest (unbroken crest lines),
 // carrierAmp (the CARRIER's own amplitude in DISPLAYED metres — see below).
@@ -1753,7 +1940,9 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   // the height field tell different stories. swellPhi()/setup stay on u_H0:
   // the crest field is a plane wave by construction and the setup is a
   // stage-mean term.
-  float Heff    = u_H0 * shelterAt(x);
+  float warpPhi, warpAmp;
+  crestWarpState(xz, t, warpPhi, warpAmp);
+  float Heff    = u_H0 * shelterAt(x) * warpAmp;
   float Hsh     = Heff * Ks;               // shoaled height if it never broke
   float Hlim    = GAMMA * dep;             // most height this depth can carry
   // Depth-limited breaking: past the limit a wave is a bore whose height is
@@ -1826,7 +2015,7 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   // rotated by the REFRACTED swell incidence (swellPhi). Under u_psiMix the
   // spacing between those lines compresses with the depth (M6 part 3) instead
   // of staying frozen at LAM.
-  float theta  = w*t - rayPhase(xz);
+  float theta  = w*t - (rayPhase(xz) - warpPhi);
   // ---- forward pitch (corrected 2026-08-18; the shipped term pitched nothing) ----
   // Real shoaling waves are asymmetric: steep front face, gentle back. The
   // mechanism is a phase map theta -> theta', and it has ONE structural
@@ -1881,13 +2070,18 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   float skew   = mix(0.0, clamp(excess*skewGain, 0.0, 0.8), u_depthMix);
   theta       -= skew*mix(1.0 - cos(theta), sin(theta), u_pitchOdd);
   float thetaL = mix(thetaC, theta, u_pitchOdd);   // locus phase
-  float env    = setEnv(rayS(xz), t);
+  float env    = setEnvAt(xz, t);
   float env2   = env*env;                  // lulls really disappear
   float qBase  = mix(2.2, 1.6, u_pitchOdd);
   float qGain  = mix(1.5, 3.2, u_pitchOdd);
   float q      = qBase + qGain*exp(-abs(d)/55.0)*(0.6 + 0.5*xiAt(x));
   float amp    = 0.5*Heff * grow * decay * env * shoreFade;
   float h      = amp * crestShape(-theta, q) * 2.0;
+#ifdef POCKET_SCOOP
+  g_scoopTheta  = theta;
+  g_scoopAmp    = amp;
+  g_scoopExcess = excess;
+#endif
   // The carrier's amplitude, displayed metres. crestShape carries a mean
   // removal and a factor 2, so this is the scale of the carrier rather than
   // its exact peak — which is what a cusp parameter wants. Guarded finite here
@@ -1950,21 +2144,15 @@ float ocean(vec2 xz, float t, out float foam, out float pocket, out float brk, o
   // GAP_FIX is a BUILD define (see SECTION_CURL above for why): the default
   // boot compiles the two shipped lines verbatim; u_gapFix is the live gate
   // inside a #gapfix boot.
-#ifdef GAP_FIX
+  // u_gapFix: pocket and crest honour breakMask inside section gaps (default 1; #gapfix=0 reverts)
   float gapKeep = mix(1.0, mask, u_gapFix);
   pocket = crestNear * mix(pocketLegacy, pocketCompact, clamp(u_breakShape, 0.0, 1.0))
          * env2 * reef * gapKeep;
   // unbroken crest lines (approaching swell stays legible from above). With
   // brk = 1 inside every gap (depth's permission) the gap drew neither a broken
-  // nor an unbroken crest; under #gapfix the crest passes through the gap
+  // nor an unbroken crest; with gapKeep the crest passes through the gap
   // unbroken, which is what MODEL.md 4.5 says happens there.
   crest = crestNear * (1.0 - brk*gapKeep) * env2;
-#else
-  pocket = crestNear * mix(pocketLegacy, pocketCompact, clamp(u_breakShape, 0.0, 1.0))
-         * env2 * reef;
-  // unbroken crest lines (approaching swell stays legible from above)
-  crest = crestNear * (1.0 - brk) * env2;
-#endif
 
   // Legacy keeps a static symmetric mound on the break line. Structural mode
   // transfers that mass into the shared lifecycle: a compact impact at the

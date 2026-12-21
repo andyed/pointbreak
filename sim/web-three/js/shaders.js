@@ -61,7 +61,7 @@ varying float vCurl;
 // Requires MODEL_GLSL spliced first (uses vnoise2, LAM, u_T, u_chop).
 // DETAIL_OCTAVES is the single perf knob — per spec, the first thing to drop
 // under load. 4 octaves from ~6 m down to ~0.6 m wavelength.
-const DETAIL_GLSL = `
+export const DETAIL_GLSL = `
 #define DETAIL_OCTAVES 4
 
 float detailH(vec2 p, float t){
@@ -107,16 +107,59 @@ uniform sampler2D u_fftSlope0, u_fftSlope1;
 uniform vec2 u_windDir;
 #define FFT_WIND u_windDir
 const float FFT_LEN0 = 211.0, FFT_LEN1 = 27.3;
+// 32-bit integer lattice hash + gust & warp fields (backported from mavericks/src/water.js).
+// Breaks up periodic 211 m / 27.3 m FFT tiling across the open sea into 40-120 m wind-gust patches.
+float seaHash(vec2 p){
+  uvec2 q = uvec2(ivec2(floor(p)));
+  uint h = (q.x * 0x9e3779b1u) ^ (q.y * 0x85ebca77u);
+  h = (h ^ (h >> 16u)) * 0x7feb352du;
+  h = (h ^ (h >> 15u)) * 0x846ca68bu;
+  return float((h ^ (h >> 16u)) >> 8u) / 16777216.0;
+}
+float seaNoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(seaHash(i), seaHash(i + vec2(1.0, 0.0)), u.x),
+    mix(seaHash(i + vec2(0.0, 1.0)), seaHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float seaGust(vec2 p, float t){
+  vec2 d = p - FFT_WIND * 2.5 * t;
+  float n = (seaNoise(d / 70.0) + 0.5 * seaNoise(d / 26.0 + vec2(5.2, 1.3))) / 1.5;
+  return 0.35 + 1.20 * smoothstep(0.2, 0.8, n);
+}
+vec2 seaWarpVec(vec2 p){
+  float wx = seaNoise(p / 38.0 + vec2(3.1, 7.7)) - 0.5;
+  float wz = seaNoise(p / 38.0 + vec2(11.4, 5.2)) - 0.5;
+  return vec2(wx, wz);
+}
 vec2 fftWindCoords(vec2 p){ return vec2(dot(p, FFT_WIND), dot(p, vec2(-FFT_WIND.y, FFT_WIND.x))); }
 vec2 fftTurn(vec2 v){ return FFT_WIND*v.x + vec2(-FFT_WIND.y, FFT_WIND.x)*v.y; }
+vec2 fftSlopeDamped(vec2 p, float kelpM){
+  vec2 warp = seaWarpVec(p);
+  vec2 w0 = fftWindCoords(p + warp * 28.0) / FFT_LEN0;
+  vec2 w1 = fftWindCoords(p + warp * 6.5 + vec2(7.3, 13.1)) / FFT_LEN1;
+  float gust = seaGust(p, u_time);
+  vec2 s0 = texture2D(u_fftSlope0, w0).xy * (0.55 + 0.45 * gust) * (1.0 - 0.68 * kelpM);
+  vec2 s1 = texture2D(u_fftSlope1, w1).xy * gust * (1.0 - 0.92 * kelpM);
+  return fftTurn(s0 + s1);
+}
 vec2 fftSlope(vec2 p){
-  vec2 w = fftWindCoords(p);
-  vec2 s = texture2D(u_fftSlope0, w / FFT_LEN0).xy + texture2D(u_fftSlope1, w / FFT_LEN1).xy;
-  return fftTurn(s);
+  return fftSlopeDamped(p, 0.0);
+}
+float fftHeightDamped(vec2 p, float kelpM){
+  vec2 warp = seaWarpVec(p);
+  vec2 w0 = fftWindCoords(p + warp * 28.0) / FFT_LEN0;
+  vec2 w1 = fftWindCoords(p + warp * 6.5 + vec2(7.3, 13.1)) / FFT_LEN1;
+  float gust = seaGust(p, u_time);
+  float h0 = texture2D(u_fftSlope0, w0).z * (0.55 + 0.45 * gust) * (1.0 - 0.68 * kelpM);
+  float h1 = texture2D(u_fftSlope1, w1).z * gust * (1.0 - 0.92 * kelpM);
+  return h0 + h1;
 }
 float fftHeight(vec2 p){
-  vec2 w = fftWindCoords(p);
-  return texture2D(u_fftSlope0, w / FFT_LEN0).z + texture2D(u_fftSlope1, w / FFT_LEN1).z;
+  return fftHeightDamped(p, 0.0);
 }
 `;
 
@@ -278,22 +321,30 @@ float skyNoise2(vec2 p){
 vec3 skyColor(vec3 rd, float t){
   // marine-layer haze: near-white horizon, soft grey-blue zenith (ref photos)
   float horiz = pow(1.0 - max(rd.y, 0.0), 2.2);
-  vec3 sky = mix(vec3(0.52, 0.62, 0.72), vec3(0.88, 0.90, 0.91), horiz);
+  vec3 daySky = mix(vec3(0.52, 0.62, 0.72), vec3(0.88, 0.90, 0.91), horiz);
+  vec3 duskSky = mix(vec3(0.075, 0.105, 0.165), vec3(0.165, 0.190, 0.235), horiz);
+  float dayAmt = clamp(u_sunUp, 0.0, 1.0);
+  // Subtle dawn/dusk horizon warmth when solar elevation is low; zero by midday.
+  float lowSun = smoothstep(0.32, 0.03, sunDir.y) * dayAmt;
+  vec2 rdH = vec2(rd.x, rd.z);
+  vec2 sdH = vec2(sunDir.x, sunDir.z);
+  float azAlign = dot(rdH, sdH) / max(length(rdH) * length(sdH), 1e-4);
+  float horizonGlow = horiz * lowSun * pow(max(azAlign, 0.0), 3.0);
+  vec3 sky = mix(duskSky, daySky, dayAmt);
+  sky = mix(sky, vec3(0.84, 0.64, 0.48) * (0.35 + 0.65 * dayAmt), 0.35 * horizonGlow);
   float sun = pow(max(dot(rd, sunDir), 0.0), 300.0);
   sky += vec3(0.9, 0.85, 0.75)*sun*0.8*u_sunUp;  // diffuse glow, no hard disc
   // thin high overcast rather than puffy cumulus
   if (rd.y > 0.02) {
     vec2 cp = rd.xz/(rd.y+0.08)*1.6 + vec2(t*0.004, 0.0);
     float cl = skyNoise2(cp)*0.6 + skyNoise2(cp*2.7)*0.3;
-    sky = mix(sky, vec3(0.93, 0.93, 0.92), smoothstep(0.5, 0.85, cl)*0.45*smoothstep(0.02,0.2,rd.y));
+    vec3 cloudCol = mix(vec3(0.15, 0.17, 0.22), vec3(0.93, 0.93, 0.92), dayAmt);
+    sky = mix(sky, cloudCol, smoothstep(0.5, 0.85, cl)*0.45*smoothstep(0.02,0.2,rd.y));
   }
-  // socked-in blend (see u_fogAmt above): zenith, sun glow and cloud texture
-  // all flatten into one tone. That tone is LUMINOUS, not gloomy ("max fog is
-  // too dark", live verdict 2026-08-27): a marine layer scatters the sun into
-  // the sheet, so a thick day is bright flat grey and a maxed dial heads for
-  // white-out rather than deeper overcast.
-  vec3 sockTone = mix(vec3(0.90, 0.915, 0.925), vec3(0.965),
-                      smoothstep(4.0, 8.0, u_fogAmt));
+  // socked-in blend (see u_fogAmt above): scaled with solar visibility so thick twilight stays coherent.
+  vec3 sockDay = mix(vec3(0.90, 0.915, 0.925), vec3(0.965),
+                     smoothstep(4.0, 8.0, u_fogAmt));
+  vec3 sockTone = mix(vec3(0.15, 0.175, 0.215), sockDay, dayAmt);
   sky = mix(sky, sockTone, smoothstep(1.5, 4.0, u_fogAmt));
   return sky;
 }
@@ -517,6 +568,17 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
 
   float carrierAmp;
   float h = ocean(xz0, t, foam, pocket, brk, crest, carrierAmp);
+#ifdef POCKET_SCOOP
+  // ocean() leaves these for the vertex it just drew; the oceanH taps below
+  // overwrite them, so copy now (see pocketScoopWindow in model-glsl.js).
+  float scoopTheta  = g_scoopTheta;
+  float scoopAmp    = g_scoopAmp;
+  float scoopExcess = g_scoopExcess;
+  // Weight of the attached body's compaction at this vertex (BREAKING_BODY
+  // builds set it). The body owns those points and its fillet owns its toe;
+  // the ray slide below stands aside there so the two do not compound.
+  float scoopHold = 0.0;
+#endif
 
   // horizontal height gradient by central FD. e = 2 m: well under LAM/8 so
   // the carrier slope is resolved, but above the finest bore/chop noise so
@@ -677,7 +739,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   float aheadCut = 1.0, bendOnset = 1.0;
   if (u_onset > 0.5) {
     float wOn  = 2.0*PI/u_T;
-    float ageB = mod(wOn*t - rayPhase(vec2(xz0.x, breakLine(xz0.x))), 2.0*PI)/wOn;
+    float ageB = mod(wOn*t - wavePhaseAt(vec2(xz0.x, breakLine(xz0.x)), t), 2.0*PI)/wOn;
     aheadCut = 1.0 - smoothstep(0.72*u_T, 0.90*u_T, ageB);
     float devRamp = smoothstep(0.0, 0.20*u_T, ageB + 0.05*u_T);
     bendOnset = aheadCut * breakerCurlCycle(ageB);
@@ -700,7 +762,8 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // cusp parameter is capped just short of the vertical tangent below. The
   // ribbon (tube.js) owns everything past the cusp; ahead of the head and
   // after the bore handoff the shipped release had the bend at zero anyway.
-  float tubeChar = clamp(u_tube, 0.0, 1.0) * breakerProfileWeight(CRASH_PEAK_S, xiAt(xz0.x));
+  float tubeChar = clamp(u_tube, 0.0, 1.0) * breakerProfileWeight(CRASH_PEAK_S, xiAt(xz0.x))
+                 * smoothstep(0.18, 0.42, plunge);
   bendOnset *= 1.0 - tubeChar;
   // The handover window on the ribbon's own clock: in over the first 0.2 s of
   // this station's lifecycle (~1-3 m along the line at Sewers' peel speeds),
@@ -709,7 +772,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // sharpening is untouched. ageT is the same clock as choppyPos's ageB and
   // breakerLandingFrameAt (one rayPhase read, reused by the aeration key).
   float wT   = 2.0*PI/u_T;
-  float ageT = mod(wT*t - rayPhase(vec2(xz0.x, breakLine(xz0.x))), 2.0*PI)/wT;
+  float ageT = mod(wT*t - wavePhaseAt(vec2(xz0.x, breakLine(xz0.x)), t), 2.0*PI)/wT;
   float tubeGate = tubeChar * smoothstep(0.0, 0.20, ageT) * (1.0 - smoothstep(0.90, 1.40, ageT));
 #endif
   // u_sScale: INSTRUMENT for the 2026-08-22 S re-derivation. With the honest
@@ -763,9 +826,21 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // residual fold of a few metres remains (TUBE_MESH_2026-09-24.md).
   S = min(S, mix(1.0, clamp(u_tubeS, 0.05, 1.0), tubeGate));
 #endif
+  vec2 phaseGrad = vec2(
+    wavePhaseAt(xz0 + vec2(e, 0.0), t) - wavePhaseAt(xz0 - vec2(e, 0.0), t),
+    wavePhaseAt(xz0 + vec2(0.0, e), t) - wavePhaseAt(xz0 - vec2(0.0, e), t)) / (2.0*e);
+  float pgLen = length(phaseGrad);
+  vec2 waveDir = pgLen > 1e-4 ? (phaseGrad / pgLen) : vec2(0.0, 1.0);
+  float thetaRaw = 2.0*PI/u_T*t - wavePhaseAt(xz0, t);
   float lam    = S / (aEst * kk * kk);
 
   vec2 off = lam * grad;
+  if (u_carrierAmp > 0.5) {
+    // Non-inverting carrier-phase horizontal convergence prevents oceanH()
+    // steep-face curvature and chop/mound spikes from folding into Z-layers.
+    float sChop = min(S, mix(0.76, 0.88, plunge));
+    off = (sChop / max(kk, 1e-4)) * sin(thetaRaw) * waveDir;
+  }
 
   // The classic bend needs a coherent shoulder to turn over. Applying
   // lam*grad to oceanH also amplifies the foam mound and chop gradients;
@@ -776,12 +851,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // stay authoritative. The bend below remains the owner of the overhang.
   // Blend by plunging character: pure spillers and #curl=0 remain identical.
   if (u_classicWave > 0.5 && u_curl > 0.5 && plunge > 0.0) {
-    vec2 phaseGrad = vec2(
-      rayPhase(xz0 + vec2(e, 0.0)) - rayPhase(xz0 - vec2(e, 0.0)),
-      rayPhase(xz0 + vec2(0.0, e)) - rayPhase(xz0 - vec2(0.0, e))) / (2.0*e);
-    vec2 waveDir = phaseGrad / max(length(phaseGrad), 1e-4);
-    float phase = 2.0*PI/u_T*t - rayPhase(xz0);
-    vec2 carrierOff = (S / max(kk, 1e-4))*sin(phase)*waveDir;
+    vec2 carrierOff = (S / max(kk, 1e-4))*sin(thetaRaw)*waveDir;
     off = mix(off, carrierOff, smoothstep(0.0, 0.45, plunge));
   }
 
@@ -789,7 +859,6 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // pull the face down into a concavity before throwing the crest ribbon over
   // it. This negative space is the cliff-scale barrel cue; simply increasing
   // the whole wave would leave the old rounded mound.
-  float thetaRaw = 2.0*PI/u_T*t - rayPhase(xz0);
   float frontPhase = smoothstep(0.02, 0.78, -sin(thetaRaw))
                    * smoothstep(-0.35, 0.82, cos(thetaRaw));
   float hingeSigma = mix(9.0, 16.0, connectedLook);
@@ -1077,7 +1146,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
     // Widen the opening without lifting the crest. This authored ellipse
     // stretches the circular arc horizontally; it does not preserve arc length.
     // The existing wave-derived offset bound below still limits the mesh.
-    off.y += dyB*cTh*(1.0 + 0.35*classicLip);
+    off += waveDir * (dyB*cTh*(1.0 + 0.35*classicLip));
     h      = yBend + dyB*sTh;
     curl   = th/PI;   // hook for the lip-aeration path: turns of overturn
   }
@@ -1111,7 +1180,7 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
     // at 0.05 hC so a zero-reach spiller (weight 0 anyway) divides by nothing.
     float cT     = wT/max(kk, 1e-4);
     float reachT = max(bpReach(u_xi, hCT/VIS, cT)*VIS, 0.05*hCT);
-    float ceilF  = max(1.03 - 1.4*sqrt(max(dzCT, 0.0)*CURT_REACH/reachT), 0.35);
+    float ceilF  = max(1.03 - 1.4*(sqrt(max(dzCT, 0.0)*CURT_REACH/reachT + 0.0004) - 0.02), 0.35);
     float kneeF = ceilF - 0.08;
     float overT = max(h/hCT - kneeF, 0.0);
     float e2T   = exp(-2.0*overT/0.08);                    // tanh, written out (GLSL ES has none)
@@ -1417,9 +1486,34 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
       // Match the narrow aerated back edge too. Extending compaction into
       // the dark rear shoulder reversed the displaced grid as its blend
       // crossed the existing choppy projection (GPU transect regression).
+#ifdef POCKET_SCOOP
+      // #scoop: the lower join becomes a FILLET (lip-to-trough-curve). GPU
+      // transects at Sewers found the right angle here: ~12 m of source face
+      // compacted into ~3 m, then a 0.19 fracB join released the next metre
+      // of source to its choppy position at a 3.9x stretch -- a vertical
+      // shoulder standing on a 4-5 deg lower face. Below the toe the release
+      // follows a quarter-circle in the face-height coordinate instead:
+      // m(s) = 1 - sqrt(1 - (0.95 s)^2), normalised, s the fraction of the
+      // fillet run below the toe. m'(0) = 0 keeps the drop leaving the toe
+      // vertical (continuous with the circle's base) and m' grows smoothly,
+      // so the face turns from the shoulder toward the flats over the whole
+      // lower face rather than in the first few centimetres, which is what a
+      // smoothstep release does once the setback is several times the
+      // height it has to cover. 0.95 keeps m' finite at the far end (a
+      // stretch on the flat water near the trough, never a compression).
+      // Only the front side; the rear edge keeps its measured narrow join.
+      float jFront = 1.0 - smoothstep(depth - 0.03, depth + 0.16, bodyFrac);
+      float sF = clamp((bodyFrac - depth + SCOOP_FILLET_LEAD)/(SCOOP_FILLET_FRAC + SCOOP_FILLET_LEAD), 0.0, 1.0);
+      float mF = (1.0 - sqrt(max(1.0 - 0.9025*sF*sF, 0.0)))/(1.0 - sqrt(1.0 - 0.9025));
+      jFront = mix(jFront, 1.0 - mF, clamp(u_scoop, 0.0, 1.0));
+      join *= bodyPhase >= 0.0
+            ? jFront
+            : 1.0 - smoothstep(0.025, 0.085, -bodyFrac);
+#else
       join *= bodyPhase >= 0.0
             ? 1.0 - smoothstep(depth - 0.03, depth + 0.16, bodyFrac)
             : 1.0 - smoothstep(0.025, 0.085, -bodyFrac);
+#endif
       // Established aerated water has a compact body, even on a smaller set.
       // The same finite onset establishes its opaque material. Raw gain
       // still controls physical relief/amplitude; applying it again here
@@ -1434,6 +1528,33 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
       // Jacobian negative even where each z transect remained monotone.
       off.x = mix(off.x, 0.0, compact);
       off.y = mix(off.y, targetZ - xz0.y, compact);
+#ifdef POCKET_SCOOP
+      scoopHold = compact;
+#endif
+    }
+  }
+#endif
+
+#ifdef POCKET_SCOOP
+  // ---- the pocket scoop (#scoop=1, lip-to-trough-curve; default OFF) ----
+  // Slide the lower front face back toward the crest along the local wave
+  // ray: the face goes concave under the head and the stretch below the
+  // window's peak eases the toe into the flats. Window and reach live in
+  // model-glsl.js beside their derivation (fold bound included); the ray is
+  // the gradient of the same rayPhase the crest lines are drawn from, so the
+  // slide follows refraction and the contour bow. Applied after every other
+  // horizontal term so it composes with the choppy convergence, the bend and
+  // the attached body rather than replacing any of them.
+  if (u_scoop > 0.0) {
+    float eR = 2.0;
+    vec2 gPh = vec2(rayPhase(xz0 + vec2(eR, 0.0)) - rayPhase(xz0 - vec2(eR, 0.0)),
+                    rayPhase(xz0 + vec2(0.0, eR)) - rayPhase(xz0 - vec2(0.0, eR))) / (2.0*eR);
+    float gLen = length(gPh);
+    if (gLen > 1e-5) {
+      float reach = pocketScoopReach(scoopAmp, kk, scoopExcess, plunge, u_scoop);
+      vec2 scoopOff = -(gPh/gLen) * reach * pocketScoopWindow(scoopTheta)
+                    * (1.0 - clamp(scoopHold, 0.0, 1.0));
+      if (dot(scoopOff, scoopOff) == dot(scoopOff, scoopOff)) off += scoopOff;
     }
   }
 #endif
@@ -1641,12 +1762,11 @@ void main() {
   // detailGrad (which reads vWorldPos.xz) stay the same field.
   float fade = farFadeAt(xz);
   float vAmp = 0.16 * (0.5 + 0.5*u_chop)
-             * (1.0 - 0.85*clamp(foam, 0.0, 1.0)) * (1.0 - 0.9*boil)
-             * (1.0 - 0.55*kelp);
+             * (1.0 - 0.85*clamp(foam, 0.0, 1.0)) * (1.0 - 0.9*boil);
   // FFT height is in metres (rms ~0.16 m in the wind band); x2.0 puts its
   // vertex bump a little above the noise's ~2 cm rms so the near field has
-  // some real relief. The fragment slope carries the full field regardless.
-  float bump = mix(detailH(P.xz, u_time), fftHeight(P.xz) * 2.0, u_fft);
+  // some real relief. Kelp damps short capillary waves cleanly while long swells pass through.
+  float bump = mix(detailH(P.xz, u_time) * (1.0 - 0.85*kelp), fftHeightDamped(P.xz, kelp) * 2.0, u_fft);
   P.y += bump * vAmp * fade * (1.0 - land);  // sand doesn't ripple
   // 10-component directional Gerstner sea (backported from mavericks/src/water.js
   // commit e428339; #sea=0 reverts). Adds multi-directional cross-swell diamond
@@ -1709,6 +1829,55 @@ uniform float u_cliff;      // 1 = Santa Cruz Purisima mudstone cliff face; #cli
 uniform float u_froth;      // 1 = lumpy foam normal/crevices, matte broken-water spec kill, foam AA, face streaks; #froth=0 reverts
 uniform float u_fpf;        // 1 = foam noise octaves fade with pixel footprint; #fpf=0 reverts
 uniform float u_churn;      // head churn gain (2026-09-10): the live head boils at ~3 Hz; #churn=0 reverts
+uniform float u_sea;        // open-sea directional Gerstner gain (#sea=0 reverts)
+uniform sampler2D u_foamFieldTex;   // persistent 256x256 GPU OceanFoamField (fresh, web, energy)
+uniform vec4 u_foamFieldBounds;     // xMin, zMin, width, depth in stage metres
+uniform float u_foamFieldMix;       // 1 = persistent OceanFoamField carpet; #foamfield=0 reverts
+
+// Gradient noise, cellular Voronoi edge (F2 - F1), and footprint-antialiased fbm/lineAA
+// backported from mavericks/src/water.js for crisp foam lace and artifact-free face streaks.
+vec2 ggrad(vec2 i){
+  float a = 6.2831853 * hash21(i);
+  return vec2(cos(a), sin(a));
+}
+float gnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return 0.5 + 0.75 * mix(
+    mix(dot(ggrad(i), f), dot(ggrad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),
+    mix(dot(ggrad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), dot(ggrad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float cellEdge(vec2 p, float t){
+  vec2 i = floor(p), f = fract(p);
+  float f1 = 8.0, f2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 h = vec2(hash21(i + g), hash21(i + g + vec2(19.31, 7.13)));
+      vec2 d = g + 0.5 + 0.42 * sin(t + 6.2831 * h) - f;
+      float dd = dot(d, d);
+      if (dd < f1) { f2 = f1; f1 = dd; }
+      else if (dd < f2) { f2 = dd; }
+    }
+  }
+  return sqrt(f2) - sqrt(f1);
+}
+float fbmAA(vec2 p, float foot){
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 4; i++) {
+    s += a * mix(0.5, vnoise2(p), 1.0 - smoothstep(0.25, 0.50, foot));
+    p = p * 2.03 + vec2(17.1, 17.1);
+    a *= 0.5;
+    foot *= 2.03;
+  }
+  return s;
+}
+float lineAA(float lo, float hi, float d, float fw){
+  float hi2 = max(hi, lo + fw);
+  return (1.0 - smoothstep(lo, hi2, d)) * (lo + hi) / max(lo + hi2, 1e-6);
+}
 
 // ---- modeled-domain provenance ----
 // 1 where the model has authority, ramping to 0 where it does not: outside
@@ -1787,7 +1956,14 @@ void main() {
   // lighting, fog and fine surface-normal detail are Eulerian and use worldXZ.
   vec2 sourceXZ = vSourceXZ;
   vec2 worldXZ = vWorldPos.xz;
+  float fpS = footprintM(sourceXZ);
+  float fpW = footprintM(worldXZ);
+  float frothMpp = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
+  vec3 ngDx = dFdx(vNormal), ngDy = dFdy(vNormal);
+  float ngVar = dot(ngDx, ngDx) + dot(ngDy, ngDy);
   float t = u_time;
+  float dayDim = 0.26 + 0.74 * clamp(u_sunUp, 0.0, 1.0);
+  float foamDay = 0.30 + 0.70 * clamp(u_sunUp, 0.0, 1.0);
   vec3 V = normalize(u_camStage - vWorldPos);
   float dist = length(u_camStage - vWorldPos);
   float boil  = clamp(vBoil, 0.0, 1.0);
@@ -1812,6 +1988,7 @@ void main() {
   // the set rhythm, and thresholding on still water here would pin the
   // visible line and erase the breathe the vertex geometry already performs.
   float bedYf = mix(-999.0, bedElevM(worldXZ) - u_waterLevel - VIS*setupLiftM(worldXZ, t), u_depthMix);
+  float bedFoot = fwidth(bedYf);
   float landF = smoothstep(-0.22, 0.18, bedYf);   // swash band, ~0.4 m of elevation
   vec3 landCol = vec3(0.0);
   if (landF > 0.001) {
@@ -1922,7 +2099,7 @@ void main() {
     // 7 m DEM posts reading as evenly-shaded squares from the drone.
     float grain = vnoise2(worldXZ*1.7)*0.42 + vnoise2(worldXZ*0.42)*0.33 + vnoise2(worldXZ*6.1)*0.25;
     albedo *= mix(0.86 + 0.28*grain, 0.94 + 0.12*grain, cliffFace);
-    float lamL = 0.42 + 0.58*clamp(dot(Nl, sunDir), 0.0, 1.0);
+    float lamL = (0.42 + 0.58*clamp(dot(Nl, sunDir), 0.0, 1.0)) * dayDim;
     landCol = albedo * lamL;
     wetness = max(wetness, cliffWet * cliffFace);
     // WET SHEEN (2026-09-10, #sheen=0 reverts). Wetness so far only darkened
@@ -1955,7 +2132,7 @@ void main() {
     float provL = provenanceAt(worldXZ);
     if (provL < 1.0) {
       float lumaL = dot(landCol, vec3(0.299, 0.587, 0.114));
-      vec3 matteL = mix(vec3(lumaL), vec3(0.55, 0.60, 0.61), 0.4);
+      vec3 matteL = mix(vec3(lumaL), vec3(0.55, 0.60, 0.61) * dayDim, 0.4);
       // Land fades HARDER than water (pow pulls the ramp earlier, floor 0.0
       // rather than 0.22): we model surf, not the town — inland the fade
       // should finish, not hover at 22%. The wider DEM means this now lands
@@ -1968,13 +2145,15 @@ void main() {
       // held-plateau silhouette printed a faint straight seam against the sky.
       // Below prov 0.35 converge on one flat haze tone — texture, and with it
       // every seam it could draw, ends before the geometry does.
-      landCol = mix(vec3(0.60, 0.63, 0.64), landCol, smoothstep(0.0, 0.35, provL));
+      vec3 farToneL = mix(skyColor(vec3(-V.x, 0.0, -V.z), t), vec3(0.60, 0.63, 0.64), clamp(u_sunUp, 0.0, 1.0));
+      landCol = mix(farToneL, landCol, smoothstep(0.0, 0.35, provL));
     }
     float dyL = max(u_camStage.y - vWorldPos.y, 0.0);
     vec3 colL = mix(landCol, skyColor(-V, t), fogAmount(dist, dyL, worldXZ, t));
     // From under water the beach is behind water, not air: without this the
     // strip at the waterline printed as a white seam across the dive view.
     if (u_camUnder > 0.5) colL = underFog(landCol*0.45, dist, -V);
+    colL = pow(clamp(colL, 0.0, 1.0), vec3(0.92));
     gl_FragColor = vec4(colL, 1.0);
     return;
   }
@@ -1994,12 +2173,30 @@ void main() {
   // ocean()'s residue decays on (rayS comes with the spliced MODEL_GLSL), so
   // the fragment ages in lockstep with the model's own foam decay.
   float wA = 2.0*PI/u_T;
+  float rawPhaseAge = mod(wA*t - wavePhaseAt(sourceXZ, t), 2.0*PI)/wA;
   // crestClockS ramps the sawtooth across its wrap: ageK below is a 0/1 LOOK
   // flip (erosion amplitude, threshold width, and a 2x aftermath multiplier),
   // so the raw mod() drew the hardest edge in the frame along the crest line.
   // See crestClockS in model-glsl.js for the measurement; #wrap=0 reverts.
   float tSince = crestClockS(mod(wA*t - rayPhase(sourceXZ), 2.0*PI)/wA);
-  float ageK = smoothstep(1.2, 0.62*u_T, tSince);   // 0 fresh -> 1 aftermath
+  tSince = crestClockS(mod(wA*t - wavePhaseAt(sourceXZ, t), 2.0*PI)/wA);
+  vec4 lifeC = breakerLifecycleAtX(sourceXZ.x, t);
+  float eC = 2.0;
+  float wC = 2.0*PI/u_T;
+  float dSdxC = abs(wavePhaseAt(vec2(sourceXZ.x + eC, breakLine(sourceXZ.x + eC)), t)
+                  - wavePhaseAt(vec2(sourceXZ.x - eC, breakLine(sourceXZ.x - eC)), t)) / (2.0*eC);
+  float pocketGateF = max(breakerCausalGate(lifeC.x),
+                          breakerLeadGate(lifeC.x, dSdxC));
+  float foamPocketF = vPocket * pocketGateF;
+  // Active breaking front faces sit ahead of the crest (rawPhaseAge ~ T), so
+  // suppress ageK graying right below the lip and in the active impact/bore.
+  float frontBandF = exp(-0.5*pow((sourceXZ.y - lifeC.y)/max(2.8 + 0.90*lifeC.x, 2.8), 2.0));
+  float activeFrontF = clamp((lifeC.z + 0.85*lifeC.w) * frontBandF * 1.6, 0.0, 1.0);
+  float preCrestBreakF = smoothstep(u_T - 3.6, u_T - 1.4, rawPhaseAge)
+                       * clamp(max(vBrk * smoothstep(0.15, 0.65, vPocket + 0.7*vCrest), foamPocketF), 0.0, 1.0);
+  float freshFrontF = clamp(max(max(foamPocketF * 1.8, vAerLip * u_lipAer * 1.4),
+                                max(activeFrontF, preCrestBreakF)), 0.0, 1.0);
+  float ageK = smoothstep(1.2, 0.62*u_T, tSince) * (1.0 - freshFrontF);   // 0 fresh -> 1 aftermath
   float foamLook = step(0.5, u_fidelityLook);
   float fullLook = step(1.5, u_fidelityLook);
   // The folded grid is DoubleSide for the shipped renderer, but its underside
@@ -2028,9 +2225,44 @@ void main() {
   // seam is repainted before it can read.
   vec2 axz = sourceXZ - vec2(0.0, 1.1)*min(tSince, 7.0);
   // footprint of the LAGRANGIAN coordinate: the erosion rides sourceXZ
-  float fpS = footprintM(sourceXZ);
   float er = mix(0.5, vnoise2(axz*0.35 + vec2(t*0.08, -t*0.05)), octW(0.35, fpS))*0.65
            + mix(0.5, vnoise2(axz*0.90 + vec2(t*0.10, -t*0.07)), octW(0.90, fpS))*0.35;
+  // Dual-scale domain-warped Voronoi foam lace (mavericks cellEdge + lineAA/fbmAA):
+  // dense freshChurn at impact/roller opens cleanly into crisp cellular bubble webs as ageK advances.
+  float voroLace = 1.0;
+  float voroOpen = 0.0;
+  float voroWall = 1.0;
+  float voroPatch = 1.0;
+  if (u_froth > 0.0 && vFoam > 0.004) {
+    vec2 lp = mat2(0.80, -0.60, 0.60, 0.80) * axz;
+    vec2 warpC = vec2(fbmAA(lp * 0.085 + vec2(3.1, 1.7), fpS * 0.085),
+                      fbmAA(lp * 0.085 + vec2(8.7, 5.2), fpS * 0.085)) - 0.5;
+    vec2 cp = lp * 0.34 + warpC * 2.6;
+    // Bend walls at the cell's own scale so holes read as torn bubble lace, never straight polygons.
+    cp += (vec2(fbmAA(cp * 0.72 + vec2(1.7, 4.1), fpS * 0.24),
+                fbmAA(cp * 0.72 + vec2(6.3, 2.9), fpS * 0.24)) - 0.5) * 1.45;
+    float laceFoot = fpS * 0.34;
+    float roughV = fbmAA(cp * 4.1 + vec2(2.0, 5.1), laceFoot * 4.1) - 0.5;
+    float edgeC = cellEdge(cp, t * 0.18) + roughV * 0.24;
+    float edgeF = cellEdge(cp * 2.25 + vec2(5.0, 2.3), t * 0.28) + roughV * 0.14;
+    float patchN = fbmAA(lp * 0.12 + warpC * 1.3 + vec2(0.0, t * 0.02), fpS * 0.12);
+    float patchM = smoothstep(0.26, 0.64, patchN);
+    voroPatch = patchM;
+    float farK = smoothstep(100.0, 380.0, dist);
+    float vary = mix(0.65, 1.35, fbmAA(cp * 0.55 + vec2(7.1, 3.3), laceFoot * 0.55));
+    voroOpen = smoothstep(0.10, 0.76, ageK) * (1.0 - 0.78 * freshFrontF);
+    float w0 = mix(0.24, 0.040 + 0.045 * patchM, voroOpen) * vary;
+    float w1 = mix(0.42, 0.135 + 0.095 * patchM, voroOpen) * vary;
+    float fwE = 1.60 * laceFoot;
+    float wall = lineAA(w0, w1, edgeC, fwE);
+    float wallFine = lineAA(0.032, 0.115, edgeF, fwE * 2.25) * mix(0.90, 0.45, farK);
+    wall = max(wall, wallFine * (0.45 + 0.55 * patchM));
+    float cellVeil = 0.24 * smoothstep(0.36, 0.82, fbmAA(cp * 1.5 + vec2(9.0, 1.4), laceFoot * 1.5)) * patchM;
+    wall = max(wall, cellVeil * (1.0 - 0.45 * voroOpen));
+    wall = mix(wall, 0.22 + 0.58 * wall, 0.42 * farK);
+    voroWall = clamp(wall, 0.0, 1.0);
+    voroLace = mix(1.0, voroWall, voroOpen);
+  }
   // FIELD-VIDEO PROBE (2026-08-15): real whitewater is a perforated material,
   // not a smooth translucent blur. Domain-warp three isotropic scales into
   // clumps, cells and pores. Fresh foam keeps mostly connected white mass;
@@ -2080,14 +2312,14 @@ void main() {
   // they ride their crests and are tSince-fresh by construction, which is
   // why an ageK carve alone measured near-null — see the comet carve below).
   foamM *= mix(1.0, mix(0.70, 0.50, u_headRead), ageK);
-  vec4 lifeC = breakerLifecycleAtX(sourceXZ.x, t);
-  float eC = 2.0;
-  float wC = 2.0*PI/u_T;
-  float dSdxC = abs(rayPhase(vec2(sourceXZ.x + eC, breakLine(sourceXZ.x + eC)))
-                  - rayPhase(vec2(sourceXZ.x - eC, breakLine(sourceXZ.x - eC)))) / (2.0*eC);
-  float pocketGateF = max(breakerCausalGate(lifeC.x),
-                          breakerLeadGate(lifeC.x, dSdxC));
-  float foamPocketF = vPocket * pocketGateF;
+  // Carve aging bores and ragged outer whitewater fringes into cellular Voronoi foam lace,
+  // while leaving active impact/roller fronts opaque frothy churn.
+  if (u_froth > 0.0 && foamM > 0.005) {
+    float laceCore = clamp(voroWall * 0.82 + voroPatch * 0.28, 0.0, 1.0);
+    float fringeLace = (1.0 - smoothstep(0.42, 0.88, foamM)) * 0.72;
+    float laceMix = clamp(max(voroOpen, fringeLace) * (1.0 - 0.78 * freshFrontF), 0.0, 1.0);
+    foamM *= mix(1.0, mix(0.24, 1.06, laceCore), laceMix * u_froth);
+  }
   // ---- HEAD CHURN (2026-09-10, #churn=0 reverts) ----
   // Cliff verdict: the head read as "a little bug walking the wave tip". The
   // head's speed was measured on the GPU line (curlProbe pocket argmax, Second
@@ -2295,7 +2527,7 @@ void main() {
     float bodyHeight = mix(bodySynthetic,
                            min(bodyHeff*shoalingKsAt(bodyDep), GAMMA*bodyDep),
                            u_depthMix);
-    bodyHeight *= setEnv(rayS(sourceXZ), t)
+    bodyHeight *= setEnvAt(sourceXZ, t)
                 * postBreakHeightRetention(bodyRun,
                      2.0*PI/max(kLocalAt(sourceXZ), 1e-3), breakPermissionAt(sourceXZ, t));
     bodyMaterialHeight = clamp(bodyHeight, 0.35, 3.0);
@@ -2365,6 +2597,11 @@ void main() {
   boreM *= mix(1.0, hierarchy, fullLook);
   foamM = max(foamM, boreM);
 #endif
+  // Apply Voronoi cellular lace breakup to aging bores/aftermath while keeping active impact/roller dense.
+  if (u_froth > 0.0 && voroOpen > 0.005) {
+    float laceHold = clamp(max(foamPocketF * 1.6, activeFrontF), 0.0, 1.0);
+    foamM *= mix(1.0, 0.14 + 0.86 * voroLace, voroOpen * (1.0 - laceHold) * u_froth);
+  }
 
   // ---- 0.9 whitecaps on the open sea (wind.js; off unless a wind is set) ----
   // Short streaks of broken water lying across the wind, drifting with it,
@@ -2379,21 +2616,69 @@ void main() {
     if (cover > 1e-5 && seaward > 8.0) {
       vec2 wq = fftWindCoords(worldXZ);                           // x downwind, y across
       wq.x -= t*1.2;                                              // drift downwind
-      float crest  = vnoise2(vec2(wq.x*0.90, wq.y*0.22));         // ~1 m by ~4.5 m streaks
+      float crestN = vnoise2(vec2(wq.x*0.90, wq.y*0.22));         // ~1 m by ~4.5 m streaks
       float lifeN  = vnoise2(vec2(wq.x*0.90 + 17.0, wq.y*0.22) + vec2(0.0, t*0.35));  // each one comes and goes
-      float gustN  = vnoise2(wq*0.05 + vec2(t*0.02, 0.0));        // 20 m gust patches
-      float field  = 0.6*crest + 0.4*lifeN + 0.25*(gustN - 0.5);
-      float thresh = mix(0.93, 0.72, sqrt(clamp(cover/0.05, 0.0, 1.0)));
+      float gustM  = seaGust(worldXZ, t);                         // 40-120 m wind-gust patches [0.35..1.55]
+      float gustN  = clamp((gustM - 0.35) / 1.20, 0.0, 1.0);
+      float field  = 0.6*crestN + 0.4*lifeN + 0.28*(gustN - 0.5);
+      float thresh = mix(1.06, 0.76, sqrt(clamp(cover/0.05, 0.0, 1.0)));
       // Far out a streak is smaller than a pixel: fade to nothing instead of sparkling.
       float capDist = length(u_camStage - vWorldPos);
       float keep = 1.0 - smoothstep(600.0, 1800.0, capDist);
-      // A soft edge and a finer noise through the body: a whitecap is torn
-      // foam with water showing through, not a white tile (first renders
-      // 2026-12-10 read as confetti).
-      float lace = 0.55 + 0.45*vnoise2(wq*vec2(4.0, 2.2) + vec2(t*0.6, 0.0));
-      float capM = smoothstep(thresh, thresh + 0.11, field)*lace*keep
+      // Suppress isolated calm-wind confetti ticks and confine whitecaps to real gusts.
+      float capWindGate = smoothstep(0.0012, 0.0040, cover) * smoothstep(0.38, 0.78, gustN);
+      // Voronoi cellEdge lace inside whitecaps so patches read as torn foam webbing.
+      float capCell = cellEdge(wq * vec2(0.85, 0.55), t * 0.25);
+      float lace = 0.42 + 0.58 * lineAA(0.04, 0.18, capCell, 1.5 * fpW * 0.7);
+      float capM = smoothstep(thresh, thresh + 0.11, field)*lace*keep*capWindGate
                  * smoothstep(8.0, 40.0, seaward)*(1.0 - landF);
       foamM = max(foamM, 0.72*capM);
+    }
+  }
+
+  // ---- 0.95 persistent GPU OceanFoamField & webLace marbling (mavericks backport) ----
+  // Residual foam carpets survive across wave periods and lulls, and visibly lift up
+  // dark green incoming faces while clearing clean curling lips/crests (lipClear).
+  float ffWeb = 0.0;
+  float ffFresh = 0.0;
+  float foamMInstant = foamM;
+  if (u_foamFieldMix > 0.0 && landF < 0.997) {
+    vec2 ffUV = (worldXZ - u_foamFieldBounds.xy) / max(u_foamFieldBounds.zw, vec2(1.0));
+    if (all(greaterThan(ffUV, vec2(0.0))) && all(lessThan(ffUV, vec2(1.0)))) {
+      float ffEdge = smoothstep(0.0, 0.08, ffUV.x) * smoothstep(1.0, 0.92, ffUV.x)
+                   * smoothstep(0.0, 0.08, ffUV.y) * smoothstep(1.0, 0.92, ffUV.y);
+      vec3 ff = texture2D(u_foamFieldTex, ffUV).rgb;
+      ff.rg *= ffEdge * u_foamFieldMix;
+      float ffAmt = max(ff.r, ff.g);
+      if (ffAmt > 0.012) {
+        float lipClear = (1.0 - smoothstep(0.06, 0.30, vCurl))
+                       * (1.0 - 0.85 * smoothstep(0.08, 0.45, vAerLip * u_lipAer))
+                       * (1.0 - 0.65 * smoothstep(0.25, 0.75, vPocket))
+                       * (1.0 - 0.50 * smoothstep(0.55, 0.92, vCrest));
+        ff.rg *= lipClear;
+        float waveHNorm = clamp(vWorldPos.y / max(0.85 * u_H0 * VIS, 0.45), 0.0, 2.0);
+        ff.r *= 1.0 - (1.0 - clamp(vBrk, 0.0, 1.0)) * smoothstep(0.40, 1.35, waveHNorm);
+
+        vec2 fpM = worldXZ * vec2(0.068, 0.092) + vec2(0.01, -0.04) * t;
+        float fpMF = fpW * 0.080;
+        vec2 warpM = vec2(fbmAA(fpM + vec2(1.7, 9.2), fpMF), fbmAA(fpM + vec2(8.3, 2.8), fpMF)) - 0.5;
+        float n1 = fbmAA(fpM * 2.1 + warpM * 2.6, fpMF * 2.1);
+        float n2 = fbmAA(fpM * 4.8 - warpM * 2.0 + vec2(3.1, 5.7), fpMF * 4.8);
+        float ridge = pow(clamp(1.0 - abs(n1 * 2.0 - 1.0), 0.0, 1.0), 2.1);
+        float ridgeFine = pow(clamp(1.0 - abs(n2 * 2.0 - 1.0), 0.0, 1.0), 2.5);
+        // Strongly domain-bent cellular breakup (zero straight stained-glass Voronoi lines).
+        vec2 cpM = worldXZ * 0.30 + warpM * 2.4 + vec2(n1 - 0.5, n2 - 0.5) * 1.45 + vec2(0.015, -0.045) * t;
+        float roughM = fbmAA(cpM * 3.8 + vec2(4.2, 1.9), fpW * 0.30 * 3.8) - 0.5;
+        float edgeM = cellEdge(cpM, t * 0.14) + roughM * 0.24;
+        float voroM = lineAA(0.03, 0.135, edgeM, 1.7 * fpW * 0.30) * (1.0 - smoothstep(100.0, 260.0, dist));
+        float wisp = smoothstep(0.30, 0.72, n2 * 0.65 + fbmAA(worldXZ * 0.35 + warpM, fpW * 0.35) * 0.45);
+        float patchMask = smoothstep(0.20, 0.66, fbmAA(fpM * 0.95 + warpM * 1.25, fpMF * 0.95));
+        float webLace = mix(clamp(ridge * 0.68 + ridgeFine * 0.26 + voroM * 0.22 + wisp * 0.36, 0.0, 1.0) * patchMask,
+                            0.26 * patchMask, smoothstep(125.0, 275.0, dist));
+        ffWeb = ff.g * (0.12 * patchMask + 0.88 * webLace);
+        ffFresh = ff.r * (0.45 + 0.55 * wisp);
+        foamM = max(foamM, clamp(ffWeb * 0.64 + ffFresh * 0.56, 0.0, 0.88));
+      }
     }
   }
 
@@ -2411,33 +2696,56 @@ void main() {
   // Computed once here and reused by the colour code below, so the mask costs
   // nothing beyond the vDepth varying the vertex stage already interpolates.
   float kelpM  = kelpMask(worldXZ, vDepth);
-  float damp = (1.0 - 0.85*foamM) * (1.0 - 0.9*boil) * (1.0 - 0.55*kelpM);
-  // FFT path: no detailVis — the slope texture's mips average the far field
-  // toward the mean normal, which is the physically right fade (see fft-sea.js).
-  // Gain 2.0 puts the FFT slope energy near the noise's so u_chop and the
-  // glitter lobes keep their calibration.
-  vec2 gNoise = detailGrad(worldXZ, t) * detailVis;
-  vec2 gFft   = fftSlope(worldXZ) * u_fftGain;
-  vec2 g = mix(gNoise, gFft, u_fft) * (0.55 + 0.55*u_chop) * damp;
+  float dampBase = (1.0 - 0.85*foamM) * (1.0 - 0.9*boil);
+  // Split FFT cascades for kelp: strong damping on short capillary ripples (27.3 m)
+  // and gentler damping on coarse swells (211 m) for glassy Santa Cruz kelp lanes.
+  vec2 gNoise = detailGrad(worldXZ, t) * detailVis * (1.0 - 0.85*kelpM) * (0.55 + 0.45*seaGust(worldXZ, t));
+  vec2 gFft   = fftSlopeDamped(worldXZ, kelpM) * u_fftGain;
+  vec2 g = mix(gNoise, gFft, u_fft) * (0.55 + 0.55*u_chop) * dampBase;
   // M2's folded lip shows its underside (material is DoubleSide); flip the
   // geometric normal for back faces so the curl shades as a surface, not a hole
   vec3 Ng = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);   // wave-scale normal
   vec3 N = normalize(vec3(Ng.x - g.x, Ng.y, Ng.z - g.y)); // + ripple detail
-  // Track 5: how steeply this water stands, gated to the RAISED part of the
-  // wave so chop ripple over flat water cannot trip it. Drives the face
-  // darkening below (VISUAL_GROUND_TRUTH: the face must darken as it
-  // steepens) — unblocked by #psi landing, since tuning this against
-  // under-steepened geometry would have baked in a compensation.
-  // FRONT FACES ONLY, and faded out of the pocket: current/foam retain M2's
-  // authored folded lip, while full narrows it geometrically above. Darkening
-  // flipped steep normals would still paint any remaining underside as a
-  // camera-dependent black polygon, so the face cue stays on the front face.
-  float pocketSteepGate = mix(1.0 - clamp(vPocket*1.2, 0.0, 1.0),
+  // Wave-aligned tangent frame (T along crest, B downhill) for steep-face gnoise ripples & streaks.
+  float ePG = 2.0;
+  vec2 pgFace = vec2(
+    wavePhaseAt(sourceXZ + vec2(ePG, 0.0), t) - wavePhaseAt(sourceXZ - vec2(ePG, 0.0), t),
+    wavePhaseAt(sourceXZ + vec2(0.0, ePG), t) - wavePhaseAt(sourceXZ - vec2(0.0, ePG), t)
+  ) / (2.0 * ePG);
+  vec2 waveDirF = length(pgFace) > 1e-4 ? normalize(pgFace) : vec2(0.0, 1.0);
+  vec2 crestHoriz = vec2(-waveDirF.y, waveDirF.x);
+  float uCrest = dot(sourceXZ, crestHoriz);
+  float facePhase = mod(wA * t - wavePhaseAt(sourceXZ, t) + PI, 2.0 * PI) - PI;
+  float faceArc = (-facePhase) * (LAM / (2.0 * PI));
+  float flatWater = smoothstep(0.76, 0.96, abs(Ng.y));
+  float faceRippleK = u_froth * (1.0 - flatWater) * (1.0 - clamp(foamM, 0.0, 1.0)) * detailVis;
+  if (faceRippleK > 0.01 && frothMpp < 0.55) {
+    vec3 Tf = vec3(crestHoriz.x, 0.0, crestHoriz.y);
+    Tf -= Ng * dot(Tf, Ng);
+    Tf = dot(Tf, Tf) > 1e-6 ? normalize(Tf) : normalize(vec3(1.0, 0.0, 0.0) - Ng * Ng.x);
+    vec3 Bf = cross(Ng, Tf);
+    if (Bf.y > 0.0) Bf = -Bf;
+    float stretchFR = 1.0 + 1.5 * (1.0 - abs(Ng.y));
+    vec2 fq = vec2(uCrest * 0.58 + t * 0.18, faceArc * 0.48 / stretchFR - t * 0.36);
+    float eFR = 0.12;
+    float f0 = gnoise(fq);
+    float fu = gnoise(fq + vec2(eFR, 0.0));
+    float fv = gnoise(fq + vec2(0.0, eFR));
+    float fadeFR = 1.0 - smoothstep(0.14, 0.55, frothMpp);
+    vec3 faceRipple = fadeFR * 0.74 * ((f0 - fu) * Tf + (f0 - fv) / stretchFR * Bf) / eFR * 0.14;
+    N = normalize(mix(N, normalize(Ng + faceRipple), 0.78 * faceRippleK));
+  }
+  float pocketSteepGate = mix(1.0 - 0.35*clamp(vPocket, 0.0, 1.0),
                               1.0 - 0.25*clamp(vPocket, 0.0, 1.0), fullLook);
-  float steepF = clamp((1.0 - Ng.y) * mix(5.0, 6.2, fullLook), 0.0, 1.0)
-               * smoothstep(0.4, 1.6, vWorldPos.y) * u_crestRead
+  float wallRise = smoothstep(-0.04, 0.52, vWorldPos.y / max(0.65 * u_H0 * VIS, 0.28));
+  float frontFace = smoothstep(-0.06, 0.26, Ng.z);
+  float slopeSin = smoothstep(0.06, mix(0.42, 0.36, fullLook), length(Ng.xz));
+  float steepF = slopeSin * wallRise * frontFace * u_crestRead
                * (gl_FrontFacing ? 1.0 : 0.0)
                * pocketSteepGate;
+  float shoreView = (1.0 - smoothstep(0.28, 0.68, abs(V.y)))
+                  * smoothstep(-0.06, 0.25, V.z);
+  float faceDark = steepF * shoreView;
 
   // foam roughness normal (used for foam's own lighting below); influence kept
   // low — foam under a marine layer is lit mostly ambiently, strong normal
@@ -2453,7 +2761,6 @@ void main() {
   // Lumpy dual-plane foam normal, crevice shading, and sub-pixel foam AA
   // (backported from mavericks/src/water.js uFoamFroth + uFoamAA; #froth=0 reverts).
   // Derivatives are taken here in uniform control flow.
-  float frothMpp = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
   float foamEdgeW = fwidth(foamM);
   float frothCrevice = 1.0;
   if (u_froth > 0.0 && foamM > 0.01) {
@@ -2501,7 +2808,8 @@ void main() {
   vec3 shelf = vec3(0.075, 0.145, 0.155);
   vec3 inner = vec3(0.135, 0.195, 0.185);
   vec3 base  = mix(deep, mix(shelf, inner, smoothstep(0.5, 1.0, shoreT)), shoreT);
-  base += vec3(0.03, 0.10, 0.10) * clamp(vWorldPos.y*0.35, 0.0, 1.2);
+  float hLift = clamp(vWorldPos.y / max(0.85 * u_H0 * VIS, 0.45) * 0.45, 0.0, 1.2);
+  base += vec3(0.025, 0.085, 0.085) * hLift * (1.0 - 0.85 * faceDark);
 
   // ---- bottom showing through ----
   // Beer-Lambert up-and-back through vDepth metres of water, over the same
@@ -2575,16 +2883,15 @@ void main() {
   vec3 bedAlb = mix(laneAlb, vec3(0.035, 0.062, 0.048), kelp);
   vec3 bottomLit = bedAlb * (0.35 + 0.45*clamp(dot(Ng, sunDir), 0.0, 1.0));
   vec3 through = bottomLit * exp(-kExt * pathM);
-  base = mix(base, base + through, u_depthMix * (1.0 - 0.85*foamM));
+  base = mix(base, base + through * (1.0 - 0.88 * faceDark), u_depthMix * (1.0 - 0.85*foamM));
   base *= mix(vec3(1.0), vec3(0.44, 0.52, 0.58), kelp);
   base += vec3(0.018, 0.026, 0.012) * kelp;   // olive canopy near the surface
 
   float lam = clamp(dot(N, sunDir), 0.0, 1.0);
-  base *= 0.62 + 0.50*lam;   // gentle slope shading so faces still read
-  // Track 5 face darkening, part 2: the water body itself — a steep face is
-  // lit by less sky (it sees the horizon, not the zenith dome) and its
-  // volume backscatter drops with the grazing illumination.
-  base *= 1.0 - mix(0.30, 0.40, fullLook)*steepF;
+  base *= (0.62 + 0.50*lam) * dayDim;   // gentle slope shading + solar visibility
+  // Track 5 face darkening, part 2: steep front faces read strongly from shoreward
+  // angles without painting dark charcoal stripes or grid-aliased ticks on drone/seaward crests.
+  base *= 1.0 - mix(0.26, 0.34, fullLook) * faceDark;
   // ---- 2. fresnel + glitter ----
   // Schlick, F0 ~ 0.02: near-black looking straight down, mirror at grazing.
   // cosV comes from the GEOMETRIC normal: the ripple perturbation saturates
@@ -2595,14 +2902,17 @@ void main() {
   // Foam kills fresnel and glitter locally — bubbles scatter, they don't reflect.
   float cosV = max(dot(Ng, V), 0.0);
   float fres = 0.02 + 0.98*pow(1.0 - cosV, 5.0);
-  // Drawn-water streaks on steep unbroken faces (backported from mavericks/src/water.js uFaceStreaks).
+  // Drawn-water streaks on steep unbroken faces using gradient noise (zero lattice blocks)
+  // in the wave-aligned tangent frame (uCrest, faceArc).
   float drawnFace = steepF * (1.0 - foamM) * detailVis * u_froth;
+  drawnFace *= shoreView * (1.0 - smoothstep(0.14, 0.48, frothMpp));
   if (drawnFace > 0.01) {
-    float st = vnoise2(vec2(sourceXZ.x * 0.7, sourceXZ.y * 0.18 - t * 0.15)) * 0.65
-             + vnoise2(vec2(sourceXZ.x * 2.1 + 3.7, sourceXZ.y * 0.42 - t * 0.25)) * 0.35;
+    float stretchD = 1.0 + 1.5 * (1.0 - abs(Ng.y));
+    float st = gnoise(vec2(uCrest * 0.72, faceArc * 0.32 / stretchD - t * 0.18)) * 0.65
+             + gnoise(vec2(uCrest * 2.10 + 3.7, faceArc * 0.72 / stretchD - t * 0.28)) * 0.35;
     st = smoothstep(0.32, 0.68, st);
-    base *= 1.0 + drawnFace * (st - 0.5) * 0.55;
-    fres *= 1.0 + drawnFace * (st - 0.5) * 0.40;
+    base *= 1.0 + drawnFace * (st - 0.5) * 0.78;
+    fres *= 1.0 + drawnFace * (st - 0.5) * 0.48;
   }
   float specKill = 1.0 - 0.95*foamM;
   // Dense fresh whitewater is matte: kill remaining specular glitter bleeding through foam.
@@ -2614,50 +2924,89 @@ void main() {
   // lifting the whole far field to within a stop of the sky itself, so the
   // horizon read as one band. Real wave-slope masking keeps water a full stop
   // darker than what it reflects; sky stays untouched and therefore distinct.
-  vec3 refl = skyColor(reflect(-V, Ng), t) * 0.74;
+  vec3 reflRay = reflect(-V, Ng);
+  vec3 refl = skyColor(reflRay, t) * 0.74;
+  if (u_depthMix > 0.5 && reflRay.z > 0.02 && cosV > 0.08) {
+    float rH = max(length(reflRay.xz), 1e-4);
+    float raySlope = reflRay.y / rH;
+    if (raySlope > -0.02) {
+      vec2 dir2 = reflRay.xz / rH;
+      float bluffZ0 = -coastCurve(worldXZ.x) + 55.0;
+      float f0 = worldXZ.y - bluffZ0;
+      float dfDs = dir2.y + coastCurveSlope(worldXZ.x) * dir2.x;
+      if (f0 < 0.0 && dfDs > 0.02) {
+        float dShore = clamp(-f0 / dfDs, 4.0, 600.0);
+        vec2 hitXZ = worldXZ + dShore * dir2;
+        float demH = bedElevM(hitXZ) - u_waterLevel;
+        if (demH < 4.0) {
+          float d2 = clamp(dShore + 60.0 / max(dfDs, 0.2), 4.0, 600.0);
+          vec2 hit2 = worldXZ + d2 * dir2;
+          float dem2 = bedElevM(hit2) - u_waterLevel;
+          if (dem2 > demH) { dShore = d2; hitXZ = hit2; demH = dem2; }
+        }
+        float hasBluff = smoothstep(2.5, 8.5, demH);
+        float treeN = smoothstep(0.38, 0.72, vnoise2(hitXZ * 0.045 + vec2(3.1, 7.7)));
+        float bluffTop = max(demH, 0.0) + 4.8 * treeN;
+        float bluffSlope = bluffTop / max(dShore, 4.0);
+        // Confine bluff reflection to nearshore upward water reflections; exclude grazing
+        // crest rims (cosV -> 0, raySlope <= 0) so offshore crests keep clean Fresnel edges.
+        float occ = (1.0 - smoothstep(bluffSlope * 0.45, bluffSlope * 1.45 + 0.04, raySlope))
+                  * smoothstep(-0.02, 0.05, raySlope)
+                  * smoothstep(0.08, 0.34, cosV)
+                  * smoothstep(-2.0, 14.0, -f0)
+                  * smoothstep(0.02, 0.14, dfDs)
+                  * (1.0 - smoothstep(180.0, 440.0, dShore))
+                  * hasBluff;
+        vec3 rockTone = mix(vec3(0.16, 0.145, 0.11), vec3(0.24, 0.215, 0.16), vnoise2(hitXZ * 0.08));
+        vec3 cypTone  = mix(rockTone, vec3(0.085, 0.115, 0.075), treeN);
+        vec3 bluffCol = cypTone * dayDim * 0.74;
+        float fogB = fogAmount(dShore, 0.0, hitXZ, t);
+        bluffCol = mix(bluffCol, refl, fogB);
+        refl = mix(refl, bluffCol, occ);
+      }
+    }
+  }
+  refl *= 1.0 - 0.34 * steepF * shoreView * (1.0 - foamM);
   vec3 col = mix(base, refl, clamp(fres * specKill, 0.0, 1.0));
-  // broad sheen = the diffuse marine-layer light; tight glitter = sun hits on
-  // the detail normals — thousands of sub-pixel sparkles in motion. As detail
-  // fades with distance its slope variance transfers into a wider lobe
-  // (exponent 750 -> ~90, gain eased down), so the far field carries a
-  // coherent glitter path toward the sun instead of shot noise.
+  // LEAN / Toksvig slope-variance specular roughness filtering:
+  // Unresolved capillary FFT/noise slope variance + gusty wind chop + Gerstner
+  // normal divergence widen the sun lobe and dim metallic glint cones, while
+  // viscous kelp canopies and upwelling boils remain tight and oil-glassy.
   float RdotV = max(dot(reflect(-sunDir, N), V), 0.0);
-  float glitExp  = mix(90.0, 750.0, detailVis);
-  float glitGain = mix(0.9,  2.60,  detailVis);
-  col += vec3(0.90, 0.88, 0.84) * pow(RdotV, 40.0)    * 0.30 * specKill * u_sunUp;
-  col += vec3(1.00, 0.96, 0.86) * pow(RdotV, glitExp) * glitGain * specKill * u_sunUp;
+  float gustS = seaGust(worldXZ, t);
+  float calmMask = (1.0 - 0.88 * kelpM) * (1.0 - 0.90 * boil);
+  float capUnres = mix(1.0 - detailVis, smoothstep(0.05, 0.65, fpW) * 0.80 + 0.20 * (1.0 - detailVis), u_fft);
+  float capVar = (0.002 + 0.024 * (0.25 + 0.75 * u_chop) * (0.45 + 0.55 * gustS)) * capUnres * calmMask;
+  float seaMacroVar = u_sea * 0.011 * (0.45 + 0.55 * smoothstep(80.0, 520.0, dist)) * (1.0 - 0.50 * kelpM);
+  vec3 nDx = dFdx(N), nDy = dFdy(N);
+  float pixelSlopeVar = 0.28 * ngVar + 0.14 * (dot(nDx, nDx) + dot(nDy, nDy));
+  float slopeVar = 0.0014 + capVar + seaMacroVar + pixelSlopeVar;
+  float glitExp  = clamp(2.0 / max(slopeVar, 1e-4), 22.0, 1400.0);
+  float lobeNorm = clamp((glitExp + 2.0) / 360.0, 0.08, 1.35);
+  float glitGain = lobeNorm * mix(0.65, 1.45, detailVis) * (1.0 - 0.78 * kelpM) * (1.0 - 0.60 * boil);
+  float broadExp = clamp(glitExp * 0.24, 10.0, 90.0);
+  float broadGain = 0.14 * clamp(broadExp / 40.0, 0.25, 1.0) * (1.0 - 0.65 * kelpM) * (1.0 - 0.45 * boil);
+  col += vec3(0.90, 0.88, 0.84) * pow(RdotV, broadExp) * broadGain * specKill * u_sunUp;
+  col += vec3(1.00, 0.96, 0.86) * pow(RdotV, glitExp)  * glitGain  * specKill * u_sunUp;
 
   // ---- 3. subsurface transmission ----
-  // backlit thin water glows green-teal; crest lines are thin, the pocket is
-  // the thinnest (the Pleasure Point money cue). heightAboveMean because only
-  // the raised part of the wave has sky behind it to transmit. Gated by
-  // geometry: only sun-shadowed faces transmit (dot(V,-sunDir) alone is
-  // per-view nearly constant, which painted every crest with the same stripe,
-  // critique #2), and crest thinness is weighted toward the pocket so the
-  // glow concentrates where the spec says it should be strongest.
+  // backlit thin water glows olive-jade; normalize height against u_H0*VIS so vis=1 crests glow cleanly
   float back  = max(dot(V, -sunDir), 0.0);
   float trans = clamp(dot(-sunDir, Ng), 0.0, 1.0);
   float pocketW = 0.25 + 0.75*clamp(vPocket*1.6, 0.0, 1.0);
   float thin  = clamp(vCrest*pocketW + 1.4*vPocket, 0.0, 1.5);
-  // SIZE_AUDIT item 6: dividing by u_H0*VIS was INVERTED — a taller face
-  // normalized its own height away, so the crest glow got DIMMER as H0 rose.
-  // Height enters in metres now. 4.8 = 1.5*VIS: the H0 = 1.5 m model-card
-  // day calibration, so the 1.5 m day renders exactly as before and bigger
-  // faces saturate the clamp instead of dividing themselves dark.
-  float hMean = clamp(vWorldPos.y / 4.8, 0.0, 1.0);
-  float sss   = pow(back, 3.0) * thin * hMean * trans;
-  col += vec3(0.16, 0.42, 0.38) * sss * 1.5;
+  float hMean = clamp(vWorldPos.y / max(0.85 * u_H0 * VIS, 0.45), 0.0, 1.0);
+  float sss   = pow(back, 3.0) * thin * hMean * trans * (0.14 + 0.86 * clamp(u_sunUp, 0.0, 1.0));
+  col += vec3(0.15, 0.41, 0.33) * sss * 1.5;
 
   // pocket tint (reduced vs M0 — fresnel+sss now carry the pocket) and
   // thrown-lip spray for plunging waves, both kept from web/
-  vec3 pocketCol = mix(vec3(0.15, 0.38, 0.36), vec3(0.10, 0.30, 0.33), clamp(xiAt(sourceXZ.x)*0.4, 0.0, 1.0));
+  vec3 pocketCol = mix(vec3(0.15, 0.38, 0.36), vec3(0.10, 0.30, 0.33), clamp(xiAt(sourceXZ.x)*0.4, 0.0, 1.0)) * dayDim;
   col = mix(col, pocketCol, clamp(vPocket*1.4, 0.0, 0.55));
   // Pocket tint happens after the base face lighting, so re-establish the
-  // field-reference value structure here: one dark sloping front, followed
-  // immediately by one fine white lip. This is front-face only because full
-  // has already rejected the opaque underside above.
+  // dark sloping front wall across vis=1 and fullLook before drawing the crisp lip.
   float facePocket = fullLook * steepF;
-  col *= 1.0 - 0.44*facePocket;
+  col *= 1.0 - mix(0.22, 0.34, fullLook) * faceDark;
 #ifdef BREAKING_BODY
   // The field footage keeps the upper unbroken wall dark right up to the
   // whitewater. Shape from the canonical crest, not world height or a new
@@ -2683,7 +3032,7 @@ void main() {
                * (0.42 + 0.58*exp(-lifeC.x/3.0));
   }
   float lipMask = lip * lipTexture;
-  col = mix(col, vec3(0.98), clamp(lipMask, 0.0, mix(0.9, 0.96, fullLook)));
+  col = mix(col, vec3(0.98) * foamDay, clamp(lipMask, 0.0, mix(0.9, 0.96, fullLook)));
 
   // ---- 4. foam IN the surface ----
   // web/'s two-octave clump texture, but lit mostly ambiently: under a marine
@@ -2699,7 +3048,7 @@ void main() {
   // from 0.93 as part of the value-range stretch); with age it grades to a
   // thin blue-grey film that lets the darkened water body read through — the
   // bright->filmy gradient the aftermath was missing.
-  vec3 foamCol = vec3(0.97, 0.98, 0.99) * (0.82 + 0.18*ftex) * (0.86 + 0.14*lamF) * frothCrevice;
+  vec3 foamCol = vec3(0.97, 0.98, 0.99) * foamDay * (0.82 + 0.18*ftex) * (0.86 + 0.14*lamF) * frothCrevice;
   foamCol *= mix(1.0, 0.88 + 0.22 * vnoise2(vWorldPos.xz * 0.21 + vec2(vWorldPos.y * 0.17, -t * 0.2)), u_froth * (1.0 - 0.5 * ageK));
   foamCol *= mix(1.0, 0.68 + 0.46*churn, churnZone);   // head churn: interior boils
   // plate breaker (ice-floe critique, second half): exactly where the mask
@@ -2725,11 +3074,13 @@ void main() {
 #ifdef ROLLER
   if (u_roller > 0.0) freshCore = max(freshCore, rollerM * u_crestRead * smoothstep(0.55, 0.90, foamM));
 #endif
-  foamCol = mix(foamCol, vec3(1.0), 0.6*freshCore);
-  vec3 filmCol = mix(base, vec3(0.60, 0.68, 0.70), 0.6);
-  // deeper film with #head: the aged tail grades toward water so the fresh
-  // head owns the stripe's brightness (comet read, same A/B as the tail carve)
-  foamCol = mix(foamCol, filmCol, (0.55 + 0.13*u_headRead)*ageK);
+  float isPersistentWeb = clamp(ffWeb * 1.45 * (1.0 - clamp(foamMInstant * 1.85, 0.0, 1.0)), 0.0, 1.0);
+  foamCol = mix(foamCol, vec3(1.0) * foamDay, 0.6*freshCore*(1.0 - isPersistentWeb));
+  vec3 filmCol = mix(base, vec3(0.60, 0.68, 0.70) * foamDay, 0.6);
+  // Keep Voronoi lace bubble walls crisp white while filming only thin interstitial haze.
+  float laceFilmHold = 1.0 - 0.58 * voroWall * voroOpen * u_froth;
+  foamCol = mix(foamCol, filmCol, (0.55 + 0.13*u_headRead)*ageK*laceFilmHold*(1.0 - isPersistentWeb));
+  foamCol = mix(foamCol, vec3(0.88, 0.93, 0.94) * foamDay * (0.80 + 0.20 * lamF), 0.82 * isPersistentWeb);
   // ---- roller shading (#roller=, default OFF) ----
   // Placed AFTER the film mix on purpose: the roller is fresh aerated mass
   // wherever it is and never films with tSince (the lace around it does, which
@@ -2807,7 +3158,14 @@ void main() {
   // off. Floor 0.40: a curling crest a tail-length behind the head is still
   // aerated water, just not the subject.
   if (u_lipAer > 0.5) {
-    float lipFresh = 0.40 + 0.60*exp(-behindC/85.0);
+    float lipTail = exp(-behindC/85.0);
+    if (u_birthW > 0.0) {
+      float lamLineL = 2.0*PI / max(dSdxC, 1e-3);
+      float behindRawL = lifeClk * wC / max(dSdxC, 1e-3);
+      float wgtL = birthWeight(behindRawL, lamLineL, sourceXZ);
+      lipTail = mix(lipTail, birthAge(behindRawL, lamLineL, 85.0, wgtL), frontS);
+    }
+    float lipFresh = 0.40 + 0.60*lipTail;
     float aerM = clamp(vAerLip, 0.0, 1.0) * lipFresh;
 #ifdef BREAKING_BODY
     // Aeration describes the falling sheet until it joins the body. Once
@@ -2816,7 +3174,7 @@ void main() {
     aerM *= 1.0 - smoothstep(0.08, 0.55, boreM);
 #endif
     // ftex modulation keeps the curtain aerated water, not paper white
-    vec3 aerCol = vec3(0.97, 0.985, 1.0) * (0.88 + 0.12*ftex);
+    vec3 aerCol = vec3(0.97, 0.985, 1.0) * foamDay * (0.88 + 0.12*ftex);
     col = mix(col, aerCol, clamp(aerM, 0.0, 0.95));
   }
 
@@ -2825,6 +3183,34 @@ void main() {
   // both sides so the haze applies once to the mixed result.
   col = mix(col, landCol, landF);
 
+  // ---- 4.5b foreshore swash-terminus foam rim ----
+  // Thin lacy whitewater edge where bores terminate on the wet sand/reef shelf
+  // (bedYf ~ -0.22 .. +0.05 m), modulated by setupLiftM phase & organic Voronoi lace.
+  if (u_depthMix > 0.5 && u_froth > 0.0 && u_camUnder < 0.5 && bedYf > -0.32 && bedYf < 0.10) {
+    float swashFoot = max(bedFoot, 0.008);
+    float swashBreak = (gnoise(worldXZ * 0.09 + vec2(0.0, -t * 0.16)) - 0.5) * 0.13
+                     + (gnoise(worldXZ * 0.32 + vec2(t * 0.06, -t * 0.22)) - 0.5) * 0.07;
+    float swashPhase = 0.05 * cos(wA * t - wavePhaseAt(sourceXZ, t));
+    float swashZ = bedYf + swashBreak + swashPhase;
+    float rimLo = smoothstep(-0.22 - swashFoot, -0.05, swashZ);
+    float rimHi = 1.0 - smoothstep(-0.01, 0.045 + swashFoot, swashZ);
+    float rimBand = rimLo * rimHi;
+    if (rimBand > 0.01) {
+      vec2 swP = worldXZ * 0.54 + vec2(0.02, -0.18) * t;
+      float swFoot = fpW * 0.54;
+      vec2 swWarp = vec2(fbmAA(swP * 0.6 + vec2(1.3, 4.1), swFoot * 0.6),
+                         fbmAA(swP * 0.6 + vec2(6.9, 2.4), swFoot * 0.6)) - 0.5;
+      float swRough = fbmAA(swP * 2.4 + vec2(2.7, 5.1), swFoot * 2.4) - 0.5;
+      float swEdge = cellEdge(swP + swWarp * 1.4 + vec2(swashBreak * 4.0, 0.0), t * 0.14) + swRough * 0.22;
+      float swLace = lineAA(0.04, 0.17, swEdge, 1.5 * swFoot);
+      float swRagged = smoothstep(0.26, 0.72, fbmAA(swP * 1.4 + swWarp, swFoot * 1.4));
+      float swAlpha = rimBand * mix(0.28, 0.92, swLace) * (0.45 + 0.55 * swRagged)
+                    * smoothstep(0.05, 0.35, shoreT) * (1.0 - 0.65 * smoothstep(260.0, 620.0, dist));
+      vec3 swCol = vec3(0.95, 0.97, 0.98) * foamDay * (0.88 + 0.12 * lamF);
+      col = mix(col, swCol, clamp(swAlpha * 0.80, 0.0, 0.84));
+    }
+  }
+
   // ---- 4.6 modeled-domain matte ----
   // Pre-fog, same rule as the land blend: haze applies once to the matted
   // result. Structure stays visible but stops asserting — desaturated toward
@@ -2832,14 +3218,15 @@ void main() {
   float prov = provenanceAt(worldXZ);
   if (prov < 1.0) {
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    vec3 matte = mix(vec3(luma), vec3(0.55, 0.60, 0.61), 0.4);
+    vec3 matte = mix(vec3(luma), vec3(0.55, 0.60, 0.61) * dayDim, 0.4);
     col = mix(matte, col, mix(0.22, 1.0, prov));
     // Same hard finish as the land path, same constant. Without it, beyond
     // the patch the rim's land/water boundary extrudes as a dead-straight
     // shoreline where flat-toned land met fresnel-toned water — the diagonal
     // seam in the down-coast view. Both sides of a boundary we do not model
     // must converge on ONE tone; then no unmodeled edge can draw a line.
-    col = mix(vec3(0.60, 0.63, 0.64), col, smoothstep(0.0, 0.35, prov));
+    vec3 farTone = mix(skyColor(vec3(-V.x, 0.0, -V.z), t), vec3(0.60, 0.63, 0.64), clamp(u_sunUp, 0.0, 1.0));
+    col = mix(farTone, col, smoothstep(0.0, 0.35, prov));
   }
 
   // ---- 5. aerial perspective ----
@@ -3001,9 +3388,12 @@ void main(){
                        * (0.55 + 0.45*plunge)*(1.0 - 0.25*u01);
   float filamentWidth = breakScale*(0.004 + 0.006*seedZ)
                       * (1.0 - 0.35*u01);
-  mv.xy += along*(0.5*filamentLength*position.x)
-         + across*(0.5*filamentWidth*position.y);
-  vSprayUV = position.xy*0.5 + 0.5;
+  // Derive quad corner from gl_VertexID (indices 0,1,2,0,2,3 -> unit square)
+  // because headless ANGLE/Metal reads InstancedBufferGeometry position as zero.
+  vec2 corner0 = vec2((gl_VertexID == 1 || gl_VertexID == 2) ? 1.0 : -1.0, (gl_VertexID >= 2) ? 1.0 : -1.0);
+  mv.xy += along*(0.5*filamentLength*corner0.x)
+         + across*(0.5*filamentWidth*corner0.y);
+  vSprayUV = corner0*0.5 + 0.5;
 
   float grain = 0.40 + 0.60*smoothstep(0.08, 0.98, h1);
   // launch-window weight: droplets only leave while the crash is actually
@@ -3092,7 +3482,7 @@ void main(){
   float zb     = breakLine(x0);
   float w      = 2.0*PI/u_T;
   float kk     = kLocalAt(vec2(x0, zb));
-  float thetaB = w*u_time - rayPhase(vec2(x0, zb));
+  float thetaB = w*u_time - wavePhaseAt(vec2(x0, zb), u_time);
   float thetaW = mod(thetaB + PI, 2.0*PI) - PI;
   float kz     = max(kk*cos(swellPhi()), 0.25*kk);
   float zc     = zb + thetaW/kz;
@@ -3214,6 +3604,7 @@ export const CURTAIN_FRAG = `
 varying float vCurtA;
 varying vec2  vCurtUV;
 uniform float u_time;
+uniform float u_sunUp;
 
 // Local value noise: MODEL_GLSL's vnoise2 lives in the vertex stage's prelude
 // and is not spliced here; the curtain needs one octave, so it carries its
@@ -3231,7 +3622,7 @@ void main(){
   float alpha = vCurtA * (0.80 + 0.20*streak);
   if (alpha < 0.02) discard;
   vec3 foamCol = mix(vec3(0.76, 0.80, 0.79), vec3(0.97), 0.35 + 0.65*streak);
-  foamCol *= 1.0 - 0.18*vCurtUV.y;   // entrains darker toward the landing
+  foamCol *= (1.0 - 0.18*vCurtUV.y) * (0.24 + 0.76 * clamp(u_sunUp, 0.0, 1.0));   // entrains darker toward landing + twilight coherence
   gl_FragColor = vec4(foamCol, alpha);
 }
 `;
@@ -3462,7 +3853,7 @@ void main(){
   float zb     = breakLine(x0);
   float w      = 2.0*PI/u_T;
   float kk     = kLocalAt(vec2(x0, zb));
-  float thetaB = w*u_time - rayPhase(vec2(x0, zb));
+  float thetaB = w*u_time - wavePhaseAt(vec2(x0, zb), u_time);
   float thetaW = mod(thetaB + PI, 2.0*PI) - PI;
   float kz     = max(kk*cos(swellPhi()), 0.25*kk);
   float zcNow  = zb + thetaW/kz;
@@ -3474,8 +3865,8 @@ void main(){
   // reach is bpReach in physical metres (horizontal metres are not VIS-scaled),
   // level is the profile's landing y = 0, i.e. one ceiling under the lip.
   float e  = 2.0;
-  vec2  pg = vec2(rayPhase(vec2(x0 + e, zcNow)) - rayPhase(vec2(x0 - e, zcNow)),
-                  rayPhase(vec2(x0, zcNow + e)) - rayPhase(vec2(x0, zcNow - e)))/(2.0*e);
+  vec2  pg = vec2(wavePhaseAt(vec2(x0 + e, zcNow), u_time) - wavePhaseAt(vec2(x0 - e, zcNow), u_time),
+                  wavePhaseAt(vec2(x0, zcNow + e), u_time) - wavePhaseAt(vec2(x0, zcNow - e), u_time))/(2.0*e);
   vec2  dir = pg/max(length(pg), 1e-4);
   if (!(dir.y > 0.3)) dir = vec2(0.0, 1.0);
   float cPh = w/max(kk, 1e-4);
@@ -3587,6 +3978,7 @@ export const SPRAY_FRAG = `
 varying float vSprayAlpha;
 varying float vSprayShade;
 varying vec2 vSprayUV;
+uniform float u_sunUp;
 
 void main(){
   vec2 q = vSprayUV*2.0 - 1.0;
@@ -3597,7 +3989,7 @@ void main(){
   float sideFade = 1.0 - smoothstep(0.20, 1.0, abs(q.y));
   float alpha = vSprayAlpha*endFade*sideFade;
   if (alpha < 0.012) discard;
-  vec3 foam = mix(vec3(0.76, 0.80, 0.79), vec3(0.98), vSprayShade);
+  vec3 foam = mix(vec3(0.76, 0.80, 0.79), vec3(0.98), vSprayShade) * (0.30 + 0.70 * clamp(u_sunUp, 0.0, 1.0));
   gl_FragColor = vec4(foam, alpha);
 }
 `;
@@ -3857,7 +4249,7 @@ void main(){
   }
 
   float sight = length(u_camStage - vBedPos);
-  vec3 col = albedo * lam * lightAtBed;
+  vec3 col = albedo * lam * lightAtBed * (0.26 + 0.74 * clamp(u_sunUp, 0.0, 1.0));
   vec3 murk = vec3(0.05, 0.12, 0.13);
   col = mix(col, murk, 1.0 - exp(-0.028 * sight));   // e-fold ~36 m
 
@@ -3931,6 +4323,7 @@ void main(){
   // toward the top; a slower lean rides on it so neighbours do not move as one.
   float w = 2.0*PI/u_T;
   float ph = w*u_time - rayPhase(xz);
+  ph += crestPhaseWarp(xz, u_time);
   float reach = (0.35 + 0.10*depth)*pow(v, 1.6);
   vec2 lean = vec2(0.25*sin(u_time*0.21 + r2*31.0), sin(ph) + 0.35*sin(u_time*0.33 + r1*17.0))*reach;
   vec3 P = vec3(xz.x + lean.x, bedY + v*h, xz.y + lean.y);

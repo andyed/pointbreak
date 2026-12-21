@@ -80,8 +80,12 @@ export function coastCurve(x, P) {
   const synthetic = xx * xx / 5000;
   const stageStart = P.stageStart ?? -110, stageEnd = P.stageEnd ?? 290;
   const gx = clamp(x, stageStart, stageEnd);
-  const measured = (P.contourX2 ?? 1 / 5000) * gx * gx
-                 + (P.contourX3 ?? 0) * gx * gx * gx;
+  const dx = x - gx;
+  const c0 = (P.contourX2 ?? 1 / 5000) * gx * gx
+           + (P.contourX3 ?? 0) * gx * gx * gx;
+  const s0 = 2 * (P.contourX2 ?? 1 / 5000) * gx
+           + 3 * (P.contourX3 ?? 0) * gx * gx;
+  const measured = c0 + s0 * dx / (1 + Math.abs(dx) / 150);
   return mix(synthetic, measured, geoWeight(P));
 }
 
@@ -90,9 +94,12 @@ export function coastCurveSlope(x, P) {
   const xx = mix(x, Math.abs(x), aframe);
   const synthetic = 2 * xx / 5000 * (aframe >= 0.5 ? Math.sign(x) : 1);
   const stageStart = P.stageStart ?? -110, stageEnd = P.stageEnd ?? 290;
-  const measured = x >= stageStart && x <= stageEnd
-    ? 2 * (P.contourX2 ?? 1 / 5000) * x + 3 * (P.contourX3 ?? 0) * x * x
-    : 0;
+  const gx = clamp(x, stageStart, stageEnd);
+  const dx = x - gx;
+  const s0 = 2 * (P.contourX2 ?? 1 / 5000) * gx
+           + 3 * (P.contourX3 ?? 0) * gx * gx;
+  const denom = 1 + Math.abs(dx) / 150;
+  const measured = s0 / (denom * denom);
   return mix(synthetic, measured, geoWeight(P));
 }
 
@@ -128,6 +135,40 @@ export function rayS(x, z, P) {
 // always used. Same injection contract as m4RideSolve's zbFn.
 export function rayPhase(x, z, P) {
   return P.phaseFn ? P.phaseFn(x, z) : (2 * PI / LAM) * rayS(x, z, P);
+}
+
+// MODEL-TWIN of model-glsl.js crestWarpState(): narrow-band directional spread
+// crest peak-and-saddle bowls & non-inverting phase warble. Defaults off (0)
+// when P.crestWarp is omitted so standalone unit tests stay deterministic;
+// main.js passes u_crestWarp.value (default 1).
+export function crestWarpState(x, z, t, P) {
+  const warp = Math.min(Math.max(P.crestWarp ?? 0, 0), 1.5);
+  if (!(warp > 0.001) || !(P.T > 0)) return { phaseDelta: 0, ampScale: 1 };
+  const w = 2 * PI / P.T;
+  const phi = swellPhi(P);
+  const cp = Math.cos(phi), sp = Math.sin(phi);
+  const xx = mix(x, Math.abs(x), P.aframe);
+  const xc = xx * cp - z * sp;
+  const zc = xx * sp + z * cp;
+  const a1 = 0.25 * warp;
+  const a2 = 0.18 * warp;
+  const a3 = 0.13 * warp;
+  const p1 =  0.085 * w * t - 0.0195 * xc - 0.0045 * zc + 0.70;
+  const p2 = -0.075 * w * t + 0.0255 * xc + 0.0038 * zc + 2.40;
+  const p3 =  0.130 * w * t - 0.0410 * xc - 0.0068 * zc + 4.90;
+  const C = 1 + a1 * Math.cos(p1) + a2 * Math.cos(p2) + a3 * Math.cos(p3);
+  const S =     a1 * Math.sin(p1) + a2 * Math.sin(p2) + a3 * Math.sin(p3);
+  const rmsNorm = 1 / Math.sqrt(1 + a1 * a1 + a2 * a2 + a3 * a3);
+  const phaseDelta = Math.atan2(S, Math.max(C, 0.30));
+  const ampScale = Math.hypot(C, S) * rmsNorm;
+  return {
+    phaseDelta: Number.isFinite(phaseDelta) ? phaseDelta : 0,
+    ampScale: Number.isFinite(ampScale) ? ampScale : 1,
+  };
+}
+
+export function wavePhaseAt(x, z, t, P) {
+  return rayPhase(x, z, P) - crestWarpState(x, z, t, P).phaseDelta;
 }
 
 // Realized peel angle at station x, radians (diagnostic — HUD and docs).
@@ -193,14 +234,75 @@ export function setEnv(s, t, P) {
   return (1 - m) + m * Math.cos(2 * PI * P.dF * (t - tRef - s / cg));
 }
 
+// MODEL-TWIN of GLSL setPhaseAt/setEnvAt: finite-depth group travel time via n(kh)
+// using integrated phase travel time relative to the break-line phase anchor.
+export function setEnvAt(x, z, t, P) {
+  if (!P.phaseFn || !P.depthFn || P.cgLegacy || !P.setAnchor || !(P.T > 0)) {
+    return setEnv(rayS(x, z, P), t, P);
+  }
+  const w = 2 * PI / P.T;
+  const dep = Math.max(P.depthFn(x, z), 0.25);
+  // Guo explicit dispersion approximation matching GLSL groupRatioAt
+  const X = Math.max(w * Math.sqrt(dep / G), 1e-4);
+  const b = X * X / Math.max(1 - Math.exp(-Math.pow(X, 2.4908)), 1e-6);
+  const kk = Math.sqrt(b) / dep;
+  const kh = Math.min(Math.max(kk * dep, 0.01), 8.0);
+  const e2 = 2 * kh;
+  const sh = 0.5 * (Math.exp(e2) - Math.exp(-e2));
+  const nLoc = Math.min(Math.max(0.5 * (1 + e2 / Math.max(sh, 1e-4)), 0.5), 1.0);
+  const tauP = rayPhase(x, z, P) / w;
+  const tauPRef = (P.setRefPhase ?? 0) / w;
+  const dTauP = tauP - tauPRef;
+  const nRef = 0.88;
+  const invN = dTauP >= 0
+    ? 0.5 * (1 / nRef + 1 / nLoc)
+    : (1 / nRef) + ((1 / nLoc) - (1 / nRef)) * 0.65;
+  const tauG = SET_ANCHOR_S + dTauP * Math.min(Math.max(invN, 1.0), 2.0);
+  const m = P.setDepth ?? SET_DEPTH_LEGACY;
+  return (1 - m) + m * Math.cos(2 * PI * P.dF * (t - tauG));
+}
+
 function crestShape(phase, q) {
   const c01 = Math.max(0.5 + 0.5 * Math.cos(phase), 0);   // pow(neg, frac) guard
   return Math.pow(c01, q) - 0.5 / q;
 }
 
+// ---------- the pocket scoop (MODEL-TWIN of model-glsl.js, #scoop=1) ----------
+// lip-to-trough-curve review flag, default OFF. The two functions below are a
+// transcription of pocketScoopWindow / pocketScoopReach in shared/model-glsl.js
+// (constants included); tests/pocket-scoop.test.js translates the GLSL text to
+// JS and evaluates both over a grid, so the transcription cannot drift. The
+// derivation, the window's shape and the fold bound are documented there.
+export const SCOOP_S = 0.25;
+export const SCOOP_AK_REF = 0.15;
+export const SCOOP_GAIN_MAX = 1.3;
+export const SCOOP_W_NORM = 307.546875;
+const glslMod = (x, y) => x - y * Math.floor(x / y);   // GLSL mod(), not JS %
+
+export function pocketScoopWindow(shapePhase) {
+  const p = glslMod(shapePhase + PI, 2 * PI) - PI;
+  const u = clamp(-p / PI, 0, 1);
+  const v = 1 - u;
+  const v2 = v * v;
+  return SCOOP_W_NORM * u * u * u * v2 * v2 * v2;
+}
+
+export function pocketScoopReach(ampPhys, k, excess, plunge, gain) {
+  const kk = Math.max(k, 0.0001);
+  const steepR = clamp(ampPhys * kk / SCOOP_AK_REF, 0, 1);
+  const nearB = smoothstep(0.55, 1.0, excess);
+  const regime = 0.55 + 0.45 * clamp(plunge, 0, 1);
+  let r = clamp(gain, 0, SCOOP_GAIN_MAX) * SCOOP_S * steepR * nearB * regime / kk;
+  if (!(r === r)) r = 0;   // NaN guard (house rule)
+  return r;
+}
+
 // ---------- ocean height (MODEL-TWIN of ocean()'s h path only) ----------
-export function oceanH(x, z, t, P) {
-  const k = 2 * PI / LAM, w = 2 * PI / P.T;
+// The carrier phase and amplitude, factored out of oceanH so the scoop in
+// surfaceAt reads the same two numbers the height was drawn from (the GLSL
+// side hands ocean()'s own theta/amp to choppyPos the same way).
+function carrierAt(x, z, t, P) {
+  const w = 2 * PI / P.T;
   const zb = breakLine(x, P);
   const d  = zb - z;                          // >0 seaward of break line
   const reef = reefWindow(x, P);
@@ -213,8 +315,9 @@ export function oceanH(x, z, t, P) {
   // Crest phase follows rayPhase (shoals under P.phaseFn). setEnv stays on the
   // metric ray coordinate but now runs the physical cg = gT/4pi, mirroring
   // the shader (2026-08-13 group-speed unification).
-  const theta = w * t - rayPhase(x, z, P);
-  const env   = setEnv(s, t, P), env2 = env * env;
+  const warp  = crestWarpState(x, z, t, P);
+  const theta = w * t - (rayPhase(x, z, P) - warp.phaseDelta);
+  const env   = setEnvAt(x, z, t, P), env2 = env * env;
   // MODEL-TWIN of the GLSL q schedule (flattened 2026-08-18 with the forward-
   // pitch correction; P.pitchOdd mirrors u_pitchOdd for the #pitch=0 A/B).
   // The pitch term itself has no twin here BY CONSTRUCTION: `skew` is
@@ -224,7 +327,12 @@ export function oceanH(x, z, t, P) {
   // comment for why an odd one is symmetric no matter what it is scaled by.
   const q     = (P.pitchOdd ? 1.6 : 2.2)
               + (P.pitchOdd ? 3.2 : 1.5) * Math.exp(-Math.abs(d) / 55) * (0.6 + 0.5 * P.xi);
-  const amp   = 0.5 * P.H0 * grow * decay * env;
+  const amp   = 0.5 * (P.H0 * warp.ampScale) * grow * decay * env;
+  return { zb, brk, theta, env2, q, amp };
+}
+
+export function oceanH(x, z, t, P) {
+  const { zb, brk, theta, env2, q, amp } = carrierAt(x, z, t, P);
   let h = amp * crestShape(-theta, q) * 2;
 
   // the boil beside the takeoff (glassy dome, kinks the surface slightly)
@@ -283,6 +391,27 @@ export function surfaceAt(x, z, t, P) {
   const len = Math.hypot(ox, oz);
   if (len > 20) { ox *= 20 / len; oz *= 20 / len; }   // same 20 m clamp as the shader
   if (!Number.isFinite(ox) || !Number.isFinite(oz)) { ox = 0; oz = 0; }
+
+  // MODEL-TWIN of choppyPos's pocket scoop (#scoop=1, P.scoop = u_scoop). The
+  // slide moves the standable lower face, so unlike the fold terms it is
+  // mirrored. Inputs are this twin's own: its unskewed theta (it has no skew
+  // by construction, see carrierAt), its synthetic amplitude, and excess = 1
+  // (it has no depth path, so the near-breaking gate reads fully on). The
+  // authoritative rider surface is the GPU query, which compiles the shader
+  // term itself; this is the #ridersurface=legacy fallback.
+  if ((P.scoop ?? 0) > 0) {
+    const c = carrierAt(x, z, t, P);
+    const eR = 2.0;
+    const gpx = (rayPhase(x + eR, z, P) - rayPhase(x - eR, z, P)) / (2 * eR);
+    const gpz = (rayPhase(x, z + eR, P) - rayPhase(x, z - eR, P)) / (2 * eR);
+    const gLen = Math.hypot(gpx, gpz);
+    if (gLen > 1e-5) {
+      const reach = pocketScoopReach(c.amp, gLen, 1, plunge, P.scoop);
+      const wS = pocketScoopWindow(c.theta);
+      const sx = -(gpx / gLen) * reach * wS, sz = -(gpz / gLen) * reach * wS;
+      if (Number.isFinite(sx) && Number.isFinite(sz)) { ox += sx; oz += sz; }
+    }
+  }
 
   let nx = hmx - hpx, ny = 2 * e, nz = hmz - hpz;
   const nl = Math.hypot(nx, ny, nz);
@@ -531,7 +660,7 @@ export function m4RideSolve(t, P, zbFn, st) {
   const xHi = (P.stageEnd ?? 290) - RIDE_EDGE;
   if (!(xHi > xLo) || !(P.T > 0)) return null;
   // S here is the CREST LABEL along the break line, now in radians.
-  const S = (x) => rayPhase(x, zbFn(x), P);
+  const S = (x) => wavePhaseAt(x, zbFn(x), t, P);
   const targetOf = (n) => w * t - 2 * PI * n;
 
   // The takeoff is where a crest FIRST meets the line: the minimum of S over

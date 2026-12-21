@@ -328,6 +328,7 @@ void main() {
   float lam = 0.45 + 0.55 * clamp(dot(N, sunDir), 0.0, 1.0);
   vec3 col = vColor * lam;
   col += vec3(0.02, 0.03, 0.025) * clamp(N.y, 0.0, 1.0);
+  col *= 0.26 + 0.74 * clamp(u_sunUp, 0.0, 1.0);
 
   vec3 toEye = u_camStage - vStagePos;
   float dist = length(toEye);

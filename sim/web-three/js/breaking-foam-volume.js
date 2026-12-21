@@ -57,13 +57,13 @@ void main(){
   float turn=foamTurn(arc);
   if(turn<0.001||arc>=1.0)return;
   float zb=breakLine(x);
-  float theta=2.0*PI*u_time/max(u_T,0.001)-rayPhase(vec2(x,zb));
-  float targetPhase=rayPhase(vec2(x,zb))+mod(theta,2.0*PI);
+  float theta=2.0*PI*u_time/max(u_T,0.001)-wavePhaseAt(vec2(x,zb),u_time);
+  float targetPhase=wavePhaseAt(vec2(x,zb),u_time)+mod(theta,2.0*PI);
   float crestLo=zb,crestHi=min(u_refrZ.y-coastCurve(x),zb+2.0*PI/max(kLocalAt(vec2(x,zb))*cos(swellPhi()),0.01));
-  if(crestHi<=crestLo||targetPhase>rayPhase(vec2(x,crestHi)))return;
+  if(crestHi<=crestLo||targetPhase>wavePhaseAt(vec2(x,crestHi),u_time))return;
   for(int i=0;i<10;i++){
     float m=0.5*(crestLo+crestHi);
-    if(rayPhase(vec2(x,m))<targetPhase)crestLo=m;else crestHi=m;
+    if(wavePhaseAt(vec2(x,m),u_time)<targetPhase)crestLo=m;else crestHi=m;
   }
   float crestZ=0.5*(crestLo+crestHi);
   float kz=max(kLocalAt(vec2(x,crestZ))*cos(swellPhi()),0.01);

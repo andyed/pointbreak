@@ -467,16 +467,22 @@ class OrbitControls extends Controls {
 					_ray.origin.copy( this.object.position );
 					_ray.direction.set( 0, 0, - 1 ).transformDirection( this.object.matrix );
 
-					// if the camera is 20 degrees above the horizon then don't adjust the focus target to avoid
-					// extremely large values
-					if ( Math.abs( this.object.up.dot( _ray.direction ) ) < _TILT_LIMIT ) {
+					_plane.setFromNormalAndCoplanarPoint( this.object.up, this.target );
+					const hit = _ray.intersectPlane( _plane, _v );
+					const hitDist = hit ? hit.distanceTo( this.object.position ) : Infinity;
 
-						this.object.lookAt( this.target );
+					if ( hit && hitDist > 0 && hitDist <= Math.min( this.maxDistance, newRadius * 3 ) ) {
+
+						this.target.copy( hit );
 
 					} else {
 
-						_plane.setFromNormalAndCoplanarPoint( this.object.up, this.target );
-						_ray.intersectPlane( _plane, this.target );
+						// Nearly horizontal or upward gaze: place target along forward ray at newRadius
+						// instead of snapping back to the unshifted target.
+						this.target.set( 0, 0, - 1 )
+							.transformDirection( this.object.matrix )
+							.multiplyScalar( newRadius )
+							.add( this.object.position );
 
 					}
 
@@ -691,7 +697,7 @@ class OrbitControls extends Controls {
 
 	_handleMouseDownDolly( event ) {
 
-		this._updateZoomParameters( event.clientX, event.clientX );
+		this._updateZoomParameters( event.clientX, event.clientY );
 		this._dollyStart.set( event.clientX, event.clientY );
 
 	}
@@ -758,15 +764,25 @@ class OrbitControls extends Controls {
 
 	_handleMouseWheel( event ) {
 
-		this._updateZoomParameters( event.clientX, event.clientY );
+		if ( this.enablePan && Math.abs( event.deltaX ) > 0 ) {
 
-		if ( event.deltaY < 0 ) {
+			this._pan( - event.deltaX * this.panSpeed * 0.6, 0 );
 
-			this._dollyIn( this._getZoomScale( event.deltaY ) );
+		}
 
-		} else if ( event.deltaY > 0 ) {
+		if ( this.enableZoom && Math.abs( event.deltaY ) > 0 ) {
 
-			this._dollyOut( this._getZoomScale( event.deltaY ) );
+			this._updateZoomParameters( event.clientX, event.clientY );
+
+			if ( event.deltaY < 0 ) {
+
+				this._dollyIn( this._getZoomScale( event.deltaY ) );
+
+			} else if ( event.deltaY > 0 ) {
+
+				this._dollyOut( this._getZoomScale( event.deltaY ) );
+
+			}
 
 		}
 
@@ -1080,32 +1096,41 @@ class OrbitControls extends Controls {
 	_customWheelEvent( event ) {
 
 		const mode = event.deltaMode;
+		const isPinch = event.ctrlKey && ! this._controlActive;
 
 		// minimal wheel event altered to meet delta-zoom demand
 		const newEvent = {
 			clientX: event.clientX,
 			clientY: event.clientY,
+			deltaX: isPinch ? 0 : ( event.deltaX || 0 ),
 			deltaY: event.deltaY,
 		};
 
 		switch ( mode ) {
 
 			case 1: // LINE_MODE
+				newEvent.deltaX *= 16;
 				newEvent.deltaY *= 16;
 				break;
 
 			case 2: // PAGE_MODE
+				newEvent.deltaX *= 100;
 				newEvent.deltaY *= 100;
 				break;
 
 		}
 
-		// detect if event was triggered by pinching
-		if ( event.ctrlKey && ! this._controlActive ) {
+		// detect if event was triggered by pinching (macOS trackpad pinch sends ctrlKey + small deltaY;
+		// replace Three.js 10x explosion with a smooth 2.4x multiplier)
+		if ( isPinch ) {
 
-			newEvent.deltaY *= 10;
+			newEvent.deltaY *= 2.4;
 
 		}
+
+		// clamp single-event spikes so trackpad momentum bursts never jump
+		newEvent.deltaX = Math.max( - 180, Math.min( 180, newEvent.deltaX ) );
+		newEvent.deltaY = Math.max( - 180, Math.min( 180, newEvent.deltaY ) );
 
 		return newEvent;
 
@@ -1326,7 +1351,7 @@ function onMouseMove( event ) {
 
 function onMouseWheel( event ) {
 
-	if ( this.enabled === false || this.enableZoom === false || this.state !== _STATE.NONE ) return;
+	if ( this.enabled === false || ( this.enableZoom === false && this.enablePan === false ) || this.state !== _STATE.NONE ) return;
 
 	event.preventDefault();
 

@@ -24,8 +24,8 @@ import { createPathsLayer } from './paths.js';
 import { createTreesLayer } from './trees.js';
 import { setAudioEnabled, toggleAudio, isAudioEnabled, updateAudio } from './sound.js';
 import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contourZ, rayPhase,
-         rayS, oceanH as oceanHJS, surferState as surferStateJS,
-         SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, reefWindow, sectionShift,
+         wavePhaseAt, rayS, oceanH as oceanHJS, surferState as surferStateJS,
+         SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, setEnvAt, reefWindow, sectionShift,
          setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
 import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
@@ -36,13 +36,14 @@ import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, 
          setReefAmp, setReefFlank, getReefShape, reefAudit, setReefFitMode,
          setShelter, getShelter, setDensityLine, breakCandidates,
          breakExcessProfile, setOnsetMerge, getOnsetMerge,
-         cameraFloorY, UNMAPPED_DIP_M, bedElevAt } from './bed.js';
+         cameraFloorY, UNMAPPED_DIP_M, bedElevAt, bedReefAnomalyAt } from './bed.js';
 import { makeSection, sectionProfile } from './section.js';
 import { installEssayBridge } from './essay-bridge.js';
 import { derivedOceanForcing, describeForcing } from './forcing.js';
 import { applyConditionDay, nextGoodDay, CONDITION_DAYS } from './conditions.js';
 import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
+import { createFoamField } from './foam-field.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
 import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
          nightLightAmount, litDirection } from './clock.js';
@@ -50,10 +51,21 @@ import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
 import { coverScale, clearStation } from './camera-framing.js';
 import { createGestureTracker } from './saver-gestures.js';
+import {
+  FLY_SPRINT_MULT, GLIDE_DURATION_S, FOLLOW_ZOOM_MIN, FOLLOW_ZOOM_MAX,
+  ORBIT_MIN_DISTANCE, ORBIT_MAX_DISTANCE, REGION_BOUNDS,
+  quinticSmootherstep, flyBaseSpeed, classifyFlyKey, shouldYieldToSurferTrim,
+  computeFlyAxes, stepFlyVelocity, clearOrbitMomentum, applySphericalOrbitOffset,
+  stepZoomMultiplier, intersectWaterOrBed, resolveMaxPolarAngle,
+  resolveRegionBounds, clampTargetToRegion, clampEyeToRegion,
+  stepBoundedFlyMotion, enforceOrbitRegionBounds,
+} from './camera-controls.js';
 import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, ROUND_TRIP_PARAMS,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
+import { ORIGINAL_INTENT, waterIntentFromParams, waterIntentToParams, resolveWaterIntent,
+         isOriginalWater, waterIntentLabel } from './water-detail.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
 import { PP_GEO_DATA } from '../../data/model/pp_geo_profiles.js';
 import {
@@ -167,15 +179,26 @@ const TUBE_BUILD = readHashParams().get('tube') === '1';
 // independently addressable. The fragment is boot-only and survives UI edits.
 const BREAKING_BUILD = readHashParams().get('breaking') === '1';
 const SECTION_CURL_BUILD = BREAKING_BUILD || readHashParams().get('sectioncurl') === '1';
-const GAP_FIX_BUILD = BREAKING_BUILD || readHashParams().get('gapfix') === '1';
+const GAP_FIX_BUILD = BREAKING_BUILD || readHashParams().get('gapfix') !== '0';
 // Every material that compiles the model text takes the same pair, so the
 // grid, the spray, the curtain, the ribbon, the thrown sheet, the plume and
 // the instrument all read one surface. Standalone section/tube experiments
 // retain the historical rider-query flags; the breaking bundle also passes
 // these defines to the rider so it reads the compact body it is riding.
+// #scoop=1 (lip-to-trough-curve review flag, default OFF) is a BUILD flag for
+// the same reason: the pocket scoop (model-glsl pocketScoopWindow/Reach, the
+// slide in choppyPos) sits under `#ifdef POCKET_SCOOP`, so a default boot
+// compiles the shipped text. `#scoop=<g>` takes a gain in (0, 1.3]; u_scoop
+// is the live gain inside a scoop build (__pointbreak.setScoop), 0 = no slide.
+const SCOOP_BUILD = (() => {
+  const v = parseFloat(readHashParams().get('scoop'));
+  return Number.isFinite(v) && v > 0;
+})();
+const SCOOP_DEFINES = SCOOP_BUILD ? { POCKET_SCOOP: 1 } : {};
 const SECTION_DEFINES = Object.assign({}, SECTION_CURL_BUILD ? { SECTION_CURL: 1 } : {},
                                           GAP_FIX_BUILD ? { GAP_FIX: 1 } : {},
-                                          BREAKING_BUILD ? { BREAKING_BODY: 1, BORE: 1 } : {});
+                                          BREAKING_BUILD ? { BREAKING_BODY: 1, BORE: 1 } : {},
+                                          SCOOP_DEFINES);
 // #crash= (2026-09-24): the impact PLUME, a separate mesh + material
 // (shaders.js PLUME_VERT/FRAG). Same early read as #roller for the same
 // reason — the mesh is built before the full hash parse — but it is NOT a
@@ -341,6 +364,9 @@ const uniforms = {
   u_fftGain:    { value: 2.0 }, // FFT slope gain, #fftg= (look knob; 2.0 matched the noise's slope energy by eye)
   u_fftSlope0:  { value: fftSea.slope[0] },   // 211 m tile: (slope.x, slope.z, h)
   u_fftSlope1:  { value: fftSea.slope[1] },   // 27.3 m tile
+  u_foamFieldTex:    { value: null },         // populated right after foamField creation below
+  u_foamFieldBounds: { value: new THREE.Vector4(-420, -340, 840, 680) },
+  u_foamFieldMix:    { value: 1 },            // persistent OceanFoamField carpet; #foamfield=0 reverts
   // FD normal step = one CORE cell (the stretch leaves 80% of segments on the stage)
   u_cell:     { value: new THREE.Vector2(STAGE_W / (SEG_X * CORE), STAGE_D / (SEG_Z * CORE)) },
   u_T:        { value: state.T },
@@ -370,15 +396,16 @@ const uniforms = {
   u_rideOffset: { value: 0 },
   u_breakTex:   { value: EMPTY_BED },
   u_gapMask:    { value: 1 },   // section-gap masking ON; #gap=0 is the A/B revert
-  u_gapFix:     { value: 0 },   // #gapfix=1: the pocket/crest honour the gap mask too (SECTION_CURL_2026-09-24); default byte-identical
+  u_gapFix:     { value: 1 },   // pocket/crest honour the gap mask; #gapfix=0 reverts
   u_sectionCurl:{ value: 0 },   // #sectioncurl=1: xi is local — spilling head, plunging where a section shuts
+  u_scoop:      { value: 0 },   // #scoop=<g>: pocket-scoop gain; only a POCKET_SCOOP build reads it
   u_sectionXi:  { value: 0.95 },// #sectionxi=: the xi a shutting section rises to (plunge 0.68; see model-glsl xiAt)
   u_headRead:   { value: 1 },   // comet-head aging ON — the first "#head=0 way better" verdict was
                                 // judged on a drifted OrbitControls camera; the clean-load rematch
                                 // (2026-08-14 night) went to #head=1. #head=0 stays the A/B revert.
   u_pockSize:   { value: 1 },
   u_hump:       { value: 0 },   // head hump gain (EXPERIMENT 2026-09-10); #hump=<0..3> arms it
-  u_moundH:     { value: 0.5 }, // structural mound height; 0.5 shipped 2026-09-10 (cliff verdict), #moundh=1 is the pre-fix A/B
+  u_moundH:     { value: 0 },   // retired backward-walking crest mound by default; #moundh=0.5|1 restores
   u_frontW:     { value: 1 },   // structural front band width multiplier, #frontw= (EXPERIMENT 2026-09-10)   // pocket footprint ~ H_eff ON; #pock=0 is the A/B revert
   u_lipSize:    { value: 1 },   // pocket->whitewater path carries the foam field's own size
                                 // factor (model-glsl foamSizeAt): lipFoam and GRID_FRAG's
@@ -432,13 +459,11 @@ const uniforms = {
   u_vis:          { value: DEFAULT_VIS },
   u_brow:         { value: 0 },
   u_browPlateauM: { value: 11.0 },
-  // Birth ramp (EXPERIMENT 2026-09-01, #birth=): whitewater deposit develops
-  // over a fraction of LAM behind the zipper head, so the lifecycle clock's
-  // x = x_head snap stops printing a shore-normal straight edge in plan view.
-  // All three 0 = the shipped frame, bit-identical (see model-glsl birthWeight).
-  u_birthW:     { value: 0 },
-  u_birthLead:  { value: 0 },
-  u_birthRag:   { value: 0 },
+  // Birth ramp: whitewater develops smoothly behind the zipper head so the
+  // lifecycle x = x_head wrap stops slicing drone plan views vertically; #birth=0 reverts.
+  u_birthW:     { value: 0.32 },
+  u_birthLead:  { value: 0.14 },
+  u_birthRag:   { value: 0.55 },
   // Marine-layer fog dial (shaders.js FOG_GLSL/SKY_GLSL): u_fogAmt scales the
   // shipped density (1 = the pre-knob image, exactly — x1.0 is exact in IEEE),
   // u_fogBank arms drifting density banks (0 = uniform layer). state.fog /
@@ -464,6 +489,8 @@ const uniforms = {
   u_matte:      { value: 1 },
   u_wwArea:     { value: 1 },  // 4a' whitewater-area coupling; #wwarea=0 is the pre-fix A/B
   u_cgLegacy:   { value: 0 },  // 6a group-speed A/B; #cg=0 re-arms the retired 0.5*LAM/T envelope speed
+  u_crestWarp:  { value: 1 },  // Phase 3: directional swell spread crest bowls + 2D reef-finger wrap (#warp=0 reverts)
+  u_setRefPhase:{ value: 0 },  // stage-median rayPhase at break line (for finite-depth cg travel time)
   u_crestRead:  { value: 1 },  // Track 5 crest-first read (face darkening + fresh core); #crest=0 reverts
   u_kelpDark:   { value: 1 },  // kelp wedge dark over the reef (NAIP polarity); #kelp=0 reverts
   // Forward pitch: the EVEN phase-skew map + its retuned q schedule (the
@@ -489,6 +516,11 @@ const uniforms = {
   u_tube:       { value: 0 }, // #tube=1: swept breaker ribbon owns the overturn (TUBE builds only)
   u_tubeS:      { value: 0.3 }, // cusp cap under the ribbon: the probe's sweep read 10.8 -> 4.4 m of fold at 0.3 (JS-only)
   u_tubeLook:   { value: 1 },   // ribbon material: 1 aerated (tube.js), 0 the 2026-09-24 glass ribbon (#tubelook=0). TUBE_FRAG only.
+  u_backdrop:   { value: null }, // single-copy FramebufferTexture for thin-lip screen-space refraction
+  u_backdropSize: { value: new THREE.Vector2(0, 0) },
+  u_tubeRefract:{ value: 1 },   // 1 = normal-refracted backdrop + Beer-Lambert extinction (#tuberefract=0 reverts)
+  u_refractSigma:{ value: new THREE.Vector3(1.45, 0.85, 1.08) }, // Monterey Bay olive-kelp spectral extinction (/m)
+  u_zSign:      { value: Z_SIGN },
   // #earn=0 reverts: inside the #curl bend, over-ceiling breaking water earns
   // the arc angle that returns its apex to the ceiling (the head-block fix and
   // the "reference height, not a clamp" decision — see choppyPos). Ships ON as
@@ -575,7 +607,7 @@ const uniforms = {
   // invalidates the thresholds tuned to it, and accuracy drops. Re-tune S
   // against the honest 'a', THEN flip this. The plumbing and the number stay
   // available in the meantime.
-  u_carrierAmp: { value: 0 },
+  u_carrierAmp: { value: 1 },
   // Instrument for the S re-derivation sweep (shaders.js choppyPos). Scales
   // the cusp parameter as one number so the mis-scaling introduced by the
   // honest carrier amplitude can be READ OFF the fold statistics rather than
@@ -600,6 +632,10 @@ const uniforms = {
   u_landSkipM:  { value: 6.0 },
 };
 applyBed(uniforms, state.geoSpot, state.tide || 0, state.bedShape || 0);
+// Persistent GPU OceanFoamField ping-pong FBO (256x256, seek-safe 48-step pre-warm).
+const foamField = createFoamField(renderer, uniforms, SECTION_DEFINES);
+uniforms.u_foamFieldTex.value = foamField.texture;
+uniforms.u_foamFieldBounds.value.copy(foamField.bounds);
 
 // Wrap-ramp width spec from the hash (#wrapw / #wrapl); null = shipped width.
 let wrapWidthSpec = null;
@@ -828,7 +864,34 @@ world.add(curtainMesh);
 // in applyHashParams) and the grid stops overturning under it (shaders.js
 // `#ifdef TUBE`). Under #mirror it hangs under `world` like everything else.
 let tubeMesh = null;
+let tubeBackdrop = null;
+const _tubeBackdropSize = new THREE.Vector2();
+let _tubeBackdropW = 0, _tubeBackdropH = 0;
+let _tubeBackdropFrame = -1, _tubeFrameNo = 0;
+function syncTubeBackdrop() {
+  if (!tubeBackdrop) return;
+  const sz = renderer.getDrawingBufferSize(_tubeBackdropSize);
+  const w = Math.floor(sz.x), h = Math.floor(sz.y);
+  if (!(w > 0 && h > 0)) return;
+  if (_tubeBackdropW !== w || _tubeBackdropH !== h) {
+    tubeBackdrop.dispose();
+    tubeBackdrop = new THREE.FramebufferTexture(w, h);
+    tubeBackdrop.minFilter = THREE.LinearFilter;
+    tubeBackdrop.magFilter = THREE.LinearFilter;
+    tubeBackdrop.generateMipmaps = false;
+    uniforms.u_backdrop.value = tubeBackdrop;
+    _tubeBackdropW = w;
+    _tubeBackdropH = h;
+    _tubeBackdropFrame = -1;
+  }
+  _tubeFrameNo++;
+}
 if (TUBE_BUILD) {
+  tubeBackdrop = new THREE.FramebufferTexture(1, 1);
+  tubeBackdrop.minFilter = THREE.LinearFilter;
+  tubeBackdrop.magFilter = THREE.LinearFilter;
+  tubeBackdrop.generateMipmaps = false;
+  uniforms.u_backdrop.value = tubeBackdrop;
   const tubeMat = new THREE.ShaderMaterial({
     vertexShader: TUBE_VERT,
     fragmentShader: TUBE_FRAG,
@@ -843,6 +906,16 @@ if (TUBE_BUILD) {
   // only a few metres long, and its zero-weight vertices are nearly free.
   tubeMesh = new THREE.Mesh(new THREE.PlaneGeometry(TUBE_SPAN_M, 1, TUBE_SEG_X, TUBE_SEG_U), tubeMat);
   tubeMesh.frustumCulled = false;  // positions are shader-authored
+  tubeMesh.renderOrder = 1;        // draw after opaque waterMesh & spray so backdrop includes them
+  tubeMesh.onBeforeRender = (r) => {
+    if (!(uniforms.u_tube.value > 0) || !(uniforms.u_tubeRefract.value > 0) || !tubeMesh.visible) return;
+    if (_tubeBackdropFrame === _tubeFrameNo || r.getRenderTarget() !== null) return;
+    if (!(_tubeBackdropW > 0 && _tubeBackdropH > 0)) syncTubeBackdrop();
+    if (!tubeBackdrop || !(_tubeBackdropW > 0 && _tubeBackdropH > 0)) return;
+    _tubeBackdropFrame = _tubeFrameNo;
+    r.copyFramebufferToTexture(tubeBackdrop);
+    uniforms.u_backdropSize.value.set(_tubeBackdropW, _tubeBackdropH);
+  };
   world.add(tubeMesh);
 }
 
@@ -1004,8 +1077,9 @@ world.add(surferGroup);
 // screensaver/default free view pays nothing.
 // Same compile-time flags as the water material: the query stands in for the
 // mesh, so a #roller boot's mound must displace both or the rider floats.
+// The scoop moves the standable face, so a #scoop boot's query carries it too.
 const surfaceQuery = makeSurfaceQuery(renderer, uniforms, Object.assign(ROLLER_BUILD ? { ROLLER: 1 } : {},
-  BREAKING_BUILD ? SECTION_DEFINES : {}));
+  BREAKING_BUILD ? SECTION_DEFINES : {}, SCOOP_DEFINES));
 let riderSurfaceAuthoritative = true;
 let lastRiderSurface = null;
 // A1/A2: the rider's board speed, m/s. 0 / null = OFF, which is the shipped
@@ -1019,6 +1093,14 @@ let riderGapFn = null;
 // rides into closeouts he could have seen — a legitimate skill level, not a
 // broken one. With it he pulls off the back instead of being pitched.
 let riderLookaheadM = 0;
+// Breaking water (docs/BREAKING_WATER_SPEC.md): the viewer's requested look,
+// kept as intent (profile + differences). The fragment is its only store.
+// Nothing draws from it yet; the effects land one channel at a time and each
+// must leave the image untouched while its requested value is zero.
+let waterIntent = ORIGINAL_INTENT;
+// A fragment with no valid water key means Original, so deleting the keys
+// from the URL returns to the shipped image rather than keeping a stale look.
+function setWaterIntentFromHash(h) { waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT; }
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
 // pocket. null until someone actually steers, so the rider keeps his automatic
 // pump and every default-path behaviour stays exactly as it was.
@@ -1087,10 +1169,21 @@ function modelP() {
     // Forward-pitch A/B (#pitch=0): the twin has no skew (depthMix = 0 path)
     // but DOES carry the q schedule, so it has to revert with the shader.
     pitchOdd: uniforms.u_pitchOdd.value > 0.5,
+    // #scoop: the legacy CPU surface (surfaceAt) mirrors the pocket scoop.
+    // 0 outside a scoop build, so every default twin call is unchanged.
+    scoop: SCOOP_BUILD ? uniforms.u_scoop.value : 0,
     // Set-envelope anchor: the uniforms are the one source (updated in the
     // frame sync below), so twin heights and GPU foam agree about when the
     // set is on the line. See model-js setEnv.
     setRef: uniforms.u_setRef.value, setAnchor: uniforms.u_setAnchor.value,
+    setRefPhase: uniforms.u_setRefPhase.value,
+    crestWarp: uniforms.u_crestWarp.value,
+    depthFn: state.geoSpot
+      ? (x, z) => {
+          const fy = cameraFloorY(state.geoSpot, x, z, state.bedShape || 0, uniforms.u_waterLevel.value);
+          return fy === null ? 99 : Math.max(-fy, 0.35);
+        }
+      : null,
     // Set-envelope modulation depth (#env). Same one-source rule: the twin
     // heights, the audio voice envelope and the GPU surface must share a floor.
     setDepth: uniforms.u_setDepth.value,
@@ -1106,7 +1199,12 @@ function breakLineJS(x) {
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
-controls.maxDistance = 2000;
+controls.dampingFactor = 0.08;
+controls.zoomToCursor = true;
+controls.screenSpacePanning = false;
+controls.minDistance = ORBIT_MIN_DISTANCE;
+controls.maxDistance = ORBIT_MAX_DISTANCE;
+controls.maxPolarAngle = resolveMaxPolarAngle({ camName: 'Free', camUnder: false });
 
 // ---------- camera aim: the BAKED line owns "where to look" ----------
 // TODO Track 2 cheap partial. The rigs aimed via authored breakLineJS while
@@ -1183,11 +1281,11 @@ function bakedCoverAim() {
     if (breakGapAt(x, lastBaked.x0, lastBaked.x1)) continue;
     const zb = breakZAt(x, lastBaked.x0, lastBaked.x1) + sectionShift(x, P);
     if (!Number.isFinite(zb)) continue;
-    const theta = w * SET_ANCHOR_S - rayPhase(x, zb, P);
+    const theta = w * SET_ANCHOR_S - wavePhaseAt(x, zb, SET_ANCHOR_S, P);
     // crestNear, as model-glsl writes it: smoothstep(0.55, 0.98, cos(theta))
     const u = Math.min(Math.max((Math.cos(theta) - 0.55) / (0.98 - 0.55), 0), 1);
     const near = u * u * (3 - 2 * u);
-    const env = setEnv(rayS(x, zb, P), SET_ANCHOR_S, P);
+    const env = setEnvAt(x, zb, SET_ANCHOR_S, P);
     const score = near * env * env * reefWindow(x, P);
     if (Number.isFinite(score) && score > bestScore) { bestScore = score; best = { x, z: zb }; }
   }
@@ -1462,7 +1560,67 @@ const povState = {
 // Aim tracking stops the moment the user grabs the orbit and stays off until
 // the next explicit camera choice: the reader's framing outranks the rig's.
 let userOrbited = false;
-controls.addEventListener('start', () => { userOrbited = true; });
+let customSetViewActive = false;
+let activeLookoutBounds = null;
+const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
+let activeGlide = null;
+let camBeforeWaterToggle = null;
+let coverSubmergedByUser = false;
+let pendingSpotReframe = null;
+let spotFreePose = null;
+let spotPointPose = null;
+let followYawOffset = 0;
+let followPitchOffset = 0;
+let followZoomMul = 1;
+let tourYawOffset = 0;
+let tourPitchOffset = 0;
+const tourBasePos = new THREE.Vector3();
+const tourBaseTarget = new THREE.Vector3();
+const _prevOrbitTarget = new THREE.Vector3();
+const flyKeysHeld = new Set();
+let shiftHeld = false;
+const flyVel = new THREE.Vector3();
+const _flyFwd = new THREE.Vector3();
+const _flyRight = new THREE.Vector3();
+const _flyMove = new THREE.Vector3();
+const _flyDesired = new THREE.Vector3();
+const _glidePos = new THREE.Vector3();
+const _glideTarget = new THREE.Vector3();
+const _dblRaycaster = new THREE.Raycaster();
+const _dblNdc = new THREE.Vector2();
+
+function canSmoothGlide() {
+  return hashSyncReady && !screensaverOn && state.speed > 0 && !REDUCED_MOTION.matches;
+}
+
+function resetFlyMotion() {
+  flyVel.set(0, 0, 0);
+}
+
+function syncPolarLimit(camUnderOverride = null) {
+  const camName = CAM_PRESETS[camIdx]?.name;
+  const camUnder = camUnderOverride !== null ? camUnderOverride : (uniforms?.u_camUnder?.value > 0.5);
+  controls.maxPolarAngle = resolveMaxPolarAngle({ camName, camUnder });
+}
+
+function activeRegionBounds() {
+  return activeLookoutBounds || REGION_BOUNDS;
+}
+
+function presetStagePose(p) {
+  if (p.name === 'Free' && spotFreePose) return { pos: spotFreePose.pos, target: spotFreePose.target };
+  if (p.name === 'Point' && spotPointPose) return { pos: spotPointPose.pos, target: spotPointPose.target };
+  return { pos: p.pos(), target: p.target() };
+}
+
+controls.addEventListener('start', () => {
+  userOrbited = true;
+  customSetViewActive = false;
+  if (activeGlide) {
+    activeGlide = null;
+    clearOrbitMomentum(controls);
+  }
+});
 // The shots that follow the aim point per frame while the user has not taken
 // over. Follow is deliberately absent — it tracks the rider, who already rides
 // the baked line (m4RideSolve), so it aims off the bake by construction.
@@ -1486,33 +1644,106 @@ function diveEyeY(x, z) {
 function coverK() { return coverScale(state.H0, getVis()); }
 function coverEyeM() { return Math.max(0.55, coverK()*COVER_EYE_M); }
 
-function applyCam(i) {
+function applyCam(i, { instant = false, fromQuickToggle = false, forceReset = false } = {}) {
+  if (!fromQuickToggle) camBeforeWaterToggle = null;
   camIdx = i;
   userOrbited = false;
+  customSetViewActive = false;
+  coverSubmergedByUser = false;
+  resetFlyMotion();
+  followYawOffset = 0;
+  followPitchOffset = 0;
+  followZoomMul = 1;
+  tourYawOffset = 0;
+  tourPitchOffset = 0;
+  if (forceReset) {
+    spotFreePose = null;
+    spotPointPose = null;
+  }
+  camera.up.set(0, 1, 0);
   const p = CAM_PRESETS[i];
-  camera.position.set(...toWorld(p.pos()));
-  controls.target.set(...toWorld(p.target()));
+  activeLookoutBounds = p.name === 'Lookout'
+    ? resolveRegionBounds({ camName: 'Lookout', posStage: p.pos(), targetStage: p.target() })
+    : null;
   // Follow, POV and Tour own the camera every frame; OrbitControls would fight the
   // track. Leaving them restores free orbiting and the wide field of view.
   const scripted = p.name === 'Follow' || p.name === 'POV' || p.name === 'Tour';
   controls.enabled = !scripted;
-  camera.near = p.near || 0.5;
-  if (!scripted || p.name === 'POV') {
-    camera.fov = p.fov || BASE_FOV;
-    camera.updateProjectionMatrix();
-  }
   if (p.name === 'POV') povState.ready = false;
   if (p.name === 'Tour') tourLeg = -1;   // re-entering always cuts immediately
-  controls.update();
+  syncPolarLimit(p.name === 'Dive' ? true : false);
+
+  const shouldGlide = !instant && canSmoothGlide() && p.name !== 'POV' && p.name !== 'Tour';
+  if (!shouldGlide) {
+    activeGlide = null;
+    if (p.name === 'Free' && spotFreePose) {
+      camera.position.set(...toWorld(spotFreePose.pos));
+      controls.target.set(...toWorld(spotFreePose.target));
+    } else if (p.name === 'Point' && spotPointPose) {
+      camera.position.set(...toWorld(spotPointPose.pos));
+      controls.target.set(...toWorld(spotPointPose.target));
+    } else {
+      camera.position.set(...toWorld(p.pos()));
+      controls.target.set(...toWorld(p.target()));
+    }
+    camera.near = p.near || 0.5;
+    if (!scripted || p.name === 'POV') {
+      camera.fov = p.fov || BASE_FOV;
+      camera.updateProjectionMatrix();
+    }
+    if (!scripted) clearOrbitMomentum(controls);
+    else camera.lookAt(controls.target);
+  } else {
+    if (!scripted) clearOrbitMomentum(controls);
+    const toNear = p.near || 0.5;
+    const initialPose = presetStagePose(p);
+    camera.near = Math.min(camera.near, toNear);
+    camera.updateProjectionMatrix();
+    activeGlide = {
+      elapsed: 0,
+      duration: GLIDE_DURATION_S,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      fromFov: camera.fov,
+      toPos: new THREE.Vector3(...toWorld(initialPose.pos)),
+      toTarget: new THREE.Vector3(...toWorld(initialPose.target)),
+      toFov: p.fov || BASE_FOV,
+      toNear,
+      follow: p.name === 'Follow',
+      getPose: p.name === 'Follow'
+        ? null
+        : () => {
+            const pose = presetStagePose(p);
+            return {
+              pos: _glidePos.set(...toWorld(pose.pos)),
+              target: _glideTarget.set(...toWorld(pose.target)),
+              fov: p.fov || BASE_FOV,
+            };
+          },
+    };
+  }
   refreshHUD();
 }
 
 // hard cut to a named shot (Tour legs reuse the presets' own framing)
 function cutToShot(name) {
   userOrbited = false;
+  customSetViewActive = false;
+  coverSubmergedByUser = false;
+  tourYawOffset = 0;
+  tourPitchOffset = 0;
+  followYawOffset = 0;
+  followPitchOffset = 0;
+  camera.up.set(0, 1, 0);
   const p = CAM_PRESETS.find((c) => c.name === name);
+  activeLookoutBounds = p?.name === 'Lookout'
+    ? resolveRegionBounds({ camName: 'Lookout', posStage: p.pos(), targetStage: p.target() })
+    : null;
   camera.position.set(...toWorld(p.pos()));
   controls.target.set(...toWorld(p.target()));
+  tourBasePos.copy(camera.position);
+  tourBaseTarget.copy(controls.target);
+  camera.near = p.near || 0.5;
   camera.fov = p.fov || BASE_FOV;
   camera.updateProjectionMatrix();
   camera.lookAt(controls.target);
@@ -1521,19 +1752,36 @@ function cutToShot(name) {
 // per-frame Follow update: telephoto tracking, zoom ∝ 1/distance (web/ parity:
 // zoom factor clamp(1500/dist, 2, 6.5); fov = 2*atan(1/zoom) is the same
 // mapping web/'s ray basis rd = fw*zoom + ... encodes)
-function updateFollowCam(sWorld) {
+const _followPos = new THREE.Vector3();
+const _followTarget = new THREE.Vector3();
+function computeFollowPose(sWorld) {
   // Stand where the Cliff preset stands — the comment above CAM_PRESETS always
   // said Follow was on the real cliff, but this hardcoded an offset off the old
   // tilted break line instead, which put it out to sea once the line moved.
   const [cx, cy, cz] = cliffStation(cliffStationX());
-  camera.position.set(cx, cy, cz * Z_SIGN);
+  _followPos.set(cx, cy, cz * Z_SIGN);
+  _followTarget.set(sWorld.x, 2.0, sWorld.z * Z_SIGN);   // web/ aims at (x, 2, z)
+  const touring = CAM_PRESETS[camIdx]?.name === 'Tour';
+  const yawOff = touring ? tourYawOffset : followYawOffset;
+  const pitchOff = touring ? tourPitchOffset : followPitchOffset;
+  const zoomMul = touring ? tourZoom : followZoomMul;
+  applySphericalOrbitOffset(_followPos, _followTarget, yawOff, pitchOff);
   // sWorld is the rider group's position, i.e. STAGE coordinates (the group
   // lives under `world`); the camera alone is in world space.
   const dist = Math.hypot(sWorld.x - cx, sWorld.z - cz);
-  const zoom = Math.min(Math.max(1500 / Math.max(dist, 40), 2.0), 6.5);
-  camera.fov = 2 * Math.atan(1 / zoom) * 180 / Math.PI;
-  camera.updateProjectionMatrix();
-  controls.target.set(sWorld.x, 2.0, sWorld.z * Z_SIGN);   // web/ aims at (x, 2, z)
+  const baseZoom = Math.min(Math.max(1500 / Math.max(dist, 40), 2.0), 6.5);
+  const zoom = Math.min(Math.max(baseZoom * zoomMul, 0.7), 16.0);
+  const fov = Math.min(Math.max(2 * Math.atan(1 / zoom) * 180 / Math.PI, 6), 88);
+  return { pos: _followPos, target: _followTarget, fov };
+}
+function updateFollowCam(sWorld) {
+  const { pos, target, fov } = computeFollowPose(sWorld);
+  camera.position.copy(pos);
+  controls.target.copy(target);
+  if (Math.abs(camera.fov - fov) > 1e-4) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
   camera.lookAt(controls.target);
 }
 
@@ -2366,6 +2614,18 @@ function selectPreset(key) {
   explicitHeight = false;
   activeClamp = null;   // applyPreset restored the card ocean; nothing is clamped
   clearActiveMonth();
+  // Clear user orbit and queue re-framing once the frame loop bakes the new break.
+  userOrbited = false;
+  coverSubmergedByUser = false;
+  resetFlyMotion();
+  followYawOffset = 0;
+  followPitchOffset = 0;
+  followZoomMul = 1;
+  tourYawOffset = 0;
+  tourPitchOffset = 0;
+  if (!screensaverOn && CAM_PRESETS[camIdx]?.name !== 'Tour') {
+    pendingSpotReframe = { glide: canSmoothGlide() };
+  }
   // A break change keeps Live. Recompute the peel floor for the new reef
   // and invalidate any in-flight reading for the previous selection.
   if (keepLive) startLiveOcean(liveOceanRevision);
@@ -2503,9 +2763,141 @@ document.addEventListener('fullscreenchange', () => {
 // The wheel zooms the tour's lens (the donor's tour zoom); each entry starts at 1.
 window.addEventListener('wheel', (e) => {
   if (!screensaverOn) return;
-  tourZoom = Math.min(2.5, Math.max(0.5, tourZoom * Math.exp(-e.deltaY * 0.0015)));
+  tourZoom = stepZoomMultiplier(tourZoom, e.deltaY, { ctrlKey: e.ctrlKey });
   e.preventDefault();
 }, { passive: false });
+
+// Interactive Follow & Tour orbit/zoom and canvas double-click focus.
+const scriptedPointers = new Map();
+canvas.addEventListener('pointerdown', (e) => {
+  if (screensaverOn) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName !== 'Follow' && camName !== 'Tour') return;
+  if (e.button !== 0 && e.pointerType !== 'touch') return;
+  if (activeGlide) activeGlide = null;
+  scriptedPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore unsupported */ }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (screensaverOn || !scriptedPointers.has(e.pointerId)) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName !== 'Follow' && camName !== 'Tour') return;
+  const prev = scriptedPointers.get(e.pointerId);
+  if (scriptedPointers.size === 1) {
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
+    const h = Math.max(canvas.clientHeight, 1);
+    const dYaw = -(2 * Math.PI * dx) / h;
+    const dPitch = (2 * Math.PI * dy) / h;
+    if (camName === 'Follow') {
+      followYawOffset += dYaw;
+      followPitchOffset = Math.min(1.15, Math.max(-0.55, followPitchOffset + dPitch));
+    } else {
+      tourYawOffset += dYaw;
+      tourPitchOffset = Math.min(1.15, Math.max(-0.55, tourPitchOffset + dPitch));
+    }
+  } else if (scriptedPointers.size >= 2) {
+    const pts = [...scriptedPointers.entries()];
+    const other = pts.find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const oldDist = Math.hypot(prev.x - other.x, prev.y - other.y);
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+      const newDist = Math.hypot(prev.x - other.x, prev.y - other.y);
+      if (oldDist > 2 && newDist > 2) {
+        const factor = newDist / oldDist;
+        if (camName === 'Follow') {
+          followZoomMul = Math.min(FOLLOW_ZOOM_MAX, Math.max(FOLLOW_ZOOM_MIN, followZoomMul * factor));
+        } else {
+          tourZoom = Math.min(FOLLOW_ZOOM_MAX, Math.max(FOLLOW_ZOOM_MIN, tourZoom * factor));
+        }
+      }
+    }
+  }
+});
+function endScriptedPointer(e) {
+  scriptedPointers.delete(e.pointerId);
+}
+canvas.addEventListener('pointerup', endScriptedPointer);
+canvas.addEventListener('pointercancel', endScriptedPointer);
+canvas.addEventListener('wheel', (e) => {
+  if (screensaverOn) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName === 'Follow') {
+    followZoomMul = stepZoomMultiplier(followZoomMul, e.deltaY, { ctrlKey: e.ctrlKey });
+    e.preventDefault();
+  } else if (camName === 'Tour') {
+    tourZoom = stepZoomMultiplier(tourZoom, e.deltaY, { ctrlKey: e.ctrlKey });
+    e.preventDefault();
+  }
+}, { passive: false });
+
+canvas.addEventListener('dblclick', (e) => {
+  if (screensaverOn || e.button !== 0) return;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName === 'Follow' || camName === 'POV' || camName === 'Tour') return;
+  const rect = canvas.getBoundingClientRect();
+  if (!(rect.width > 0 && rect.height > 0)) return;
+  _dblNdc.set(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  _dblRaycaster.setFromCamera(_dblNdc, camera);
+  const hit = intersectWaterOrBed(_dblRaycaster.ray.origin, _dblRaycaster.ray.direction, {
+    zSign: Z_SIGN,
+    maxReachX: 640,
+    maxReachZ: 520,
+    groundAtStageY: state.geoSpot
+      ? (sx, sz) => cameraFloorY(state.geoSpot, sx, sz, state.bedShape || 0, uniforms.u_waterLevel.value)
+      : null,
+  });
+  if (!hit) return;
+  userOrbited = true;
+  customSetViewActive = false;
+  resetFlyMotion();
+  const bounds = activeRegionBounds();
+  const toTarget = new THREE.Vector3(hit.x, hit.y, hit.z);
+  if (!noclipEnabled) clampTargetToRegion(toTarget, { zSign: Z_SIGN, bounds });
+  const toPos = camera.position.clone();
+  const dist = toPos.distanceTo(toTarget);
+  if (dist > 80) {
+    const newDist = Math.min(ORBIT_MAX_DISTANCE, Math.max(40, dist * 0.65));
+    toPos.sub(toTarget).normalize().multiplyScalar(newDist).add(toTarget);
+    const floor = cameraFloorY(state.geoSpot, toPos.x, toPos.z * Z_SIGN, state.bedShape || 0, uniforms.u_waterLevel.value);
+    toPos.y = Math.max(toPos.y, (floor ?? -UNMAPPED_DIP_M) + 1.0);
+  }
+  if (!noclipEnabled) {
+    clampEyeToRegion(toPos, { zSign: Z_SIGN, bounds });
+    if (toPos.distanceTo(toTarget) > ORBIT_MAX_DISTANCE) {
+      toPos.sub(toTarget).setLength(ORBIT_MAX_DISTANCE).add(toTarget);
+      clampEyeToRegion(toPos, { zSign: Z_SIGN, bounds });
+    }
+  }
+  if (!canSmoothGlide()) {
+    activeGlide = null;
+    camera.position.copy(toPos);
+    controls.target.copy(toTarget);
+    syncPolarLimit();
+    clearOrbitMomentum(controls);
+  } else {
+    clearOrbitMomentum(controls);
+    activeGlide = {
+      elapsed: 0,
+      duration: GLIDE_DURATION_S,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      fromFov: camera.fov,
+      toPos,
+      toTarget,
+      toFov: camera.fov,
+      toNear: camera.near,
+      follow: false,
+      getPose: null,
+    };
+  }
+});
 
 function setSectionVisible(visible) {
   showSection = Boolean(visible);
@@ -2525,14 +2917,37 @@ function setMenuOpen(open) {
   }
 }
 
-function runShortcut(key) {
+function toggleQuickWaterView() {
+  const povIdx = CAM_PRESETS.findIndex((c) => c.name === 'POV');
+  const coverIdx = CAM_PRESETS.findIndex((c) => c.name === 'Cover');
+  const waterIdx = state.surfer === 1 && povIdx >= 0 ? povIdx : coverIdx;
+  const inWaterView = camIdx === povIdx || camIdx === coverIdx;
+  if (inWaterView) {
+    const restore = Number.isInteger(camBeforeWaterToggle) && camBeforeWaterToggle !== camIdx
+      ? camBeforeWaterToggle : 0;
+    camBeforeWaterToggle = null;
+    applyCam(restore, { fromQuickToggle: true });
+  } else if (waterIdx >= 0) {
+    camBeforeWaterToggle = camIdx;
+    applyCam(waterIdx, { fromQuickToggle: true });
+  }
+}
+
+function runShortcut(key, { shiftKey = false } = {}) {
   const normalized = key.length === 1 ? key.toLowerCase() : key;
   const n = parseInt(normalized, 10);
   if (n >= 1 && n <= presetKeys.length) {
     selectPreset(presetKeys[n - 1]);
     return true;
   }
-  if (normalized === 'v') applyCam((camIdx + 1) % CAM_PRESETS.length);
+  if (normalized === 'v') {
+    const step = shiftKey ? -1 : 1;
+    applyCam((camIdx + step + CAM_PRESETS.length) % CAM_PRESETS.length);
+  }
+  else if (normalized === 'prev-cam') applyCam((camIdx - 1 + CAM_PRESETS.length) % CAM_PRESETS.length);
+  else if (normalized === 'x') toggleQuickWaterView();
+  else if (normalized === '0' || normalized === 'f') applyCam(0, { forceReset: true });
+  else if (normalized === 'r') applyCam(camIdx, { forceReset: true });
   else if (normalized === 's') { state.surfer = 1 - state.surfer; refreshHUD(); }
   else if (normalized === ' ') { state.paused = !state.paused; refreshHUD(); }
   else if (normalized === 'h') {
@@ -2561,20 +2976,65 @@ function runShortcut(key) {
 
 // ---------- keyboard (parity with web/) ----------
 const presetKeys = Object.keys(PRESETS);
-// A4 steering. Only while a board speed is declared, so #board=0 leaves the
-// arrow keys to whatever else wants them.
+function isTypingTarget(target) {
+  return Boolean(target?.closest?.('input, select, textarea, [contenteditable]'));
+}
+function isMenuNavTarget(target) {
+  return Boolean(target?.closest?.('.fisheye-menubar, .fisheye-panel'));
+}
+// A4 steering. Yields W/S/ArrowUp/ArrowDown to surfer trim ONLY when surfer is
+// enabled and actively riding in Follow or POV with #board > 0.
 function trimKey(e, down) {
-  if (!(riderBoardMps > 0)) return false;
-  if (e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (!down) {
+    if (!trimKeyUp && !trimKeyDown) return false;
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { trimKeyUp = false; return true; }
+    if (k === 'ArrowDown' || k === 's' || k === 'S') { trimKeyDown = false; return true; }
+    return false;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return false;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  const tourLegName = camName === 'Tour' ? TOUR_SHOTS[tourLeg] : null;
+  if (!shouldYieldToSurferTrim({
+    boardMps: riderBoardMps,
+    surferOn: state.surfer === 1,
+    camName,
+    tourLegName,
+  })) return false;
   const k = e.key;
-  if (k === 'ArrowUp' || k === 'w' || k === 'W') { trimKeyUp = down; return true; }
-  if (k === 'ArrowDown' || k === 's' || k === 'S') { trimKeyDown = down; return true; }
+  if (k === 'ArrowUp' || k === 'w' || k === 'W') { trimKeyUp = true; return true; }
+  if (k === 'ArrowDown' || k === 's' || k === 'S') { trimKeyDown = true; return true; }
   return false;
 }
-window.addEventListener('keyup', (e) => { if (trimKey(e, false)) e.preventDefault(); });
-window.addEventListener('blur', () => { trimKeyUp = false; trimKeyDown = false; });
+function flyKey(e, down) {
+  if (!down) {
+    const dir = classifyFlyKey(e.key);
+    return Boolean(dir && flyKeysHeld.delete(dir));
+  }
+  if (screensaverOn || e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (e.defaultPrevented || isTypingTarget(e.target) || isMenuNavTarget(e.target)) return false;
+  const camName = CAM_PRESETS[camIdx]?.name;
+  if (camName === 'Follow' || camName === 'POV' || camName === 'Tour') return false;
+  const dir = classifyFlyKey(e.key);
+  if (!dir) return false;
+  customSetViewActive = false;
+  flyKeysHeld.add(dir);
+  return true;
+}
+window.addEventListener('keyup', (e) => {
+  shiftHeld = Boolean(e.shiftKey);
+  if (trimKey(e, false)) e.preventDefault();
+  if (flyKey(e, false)) e.preventDefault();
+});
+window.addEventListener('blur', () => {
+  trimKeyUp = false;
+  trimKeyDown = false;
+  flyKeysHeld.clear();
+  shiftHeld = false;
+});
 
 window.addEventListener('keydown', (e) => {
+  shiftHeld = Boolean(e.shiftKey);
   // The screensaver owns the keyboard: left and right step the break, any
   // other key leaves. Modifier-only presses are not a decision to leave.
   if (screensaverOn) {
@@ -2585,6 +3045,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (trimKey(e, true)) { e.preventDefault(); return; }
+  if (flyKey(e, true)) { e.preventDefault(); return; }
   if (e.key === 'Escape' && document.body.classList.contains('menu-open')) {
     setMenuOpen(false);
     return;
@@ -2604,10 +3065,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  // Buttons own Space/letter input while the drawer is open. Without this,
-  // activating a visible control could also trigger its keyboard shortcut.
-  if (e.target.closest('button, summary, input, select, textarea')) return;
-  if (runShortcut(e.key) && e.key === ' ') e.preventDefault();
+  if (isTypingTarget(e.target)) return;
+  // Buttons/summaries own Space/Enter activation; letter/number camera shortcuts still work
+  // after closing the drawer (when menuToggle holds focus).
+  if (e.target.closest('button, summary') && (e.key === ' ' || e.key === 'Enter')) return;
+  if (runShortcut(e.key, { shiftKey: e.shiftKey }) && e.key === ' ') e.preventDefault();
 });
 
 // ---------- cross-section overlay ----------
@@ -2985,10 +3447,27 @@ function frame(now) {
   // the Psi path, which makes rayPhase() fall back to the frozen-LAM plane
   // wave. Captured against a P WITHOUT phaseFn (contourZ never reads it, but
   // building modelP() inside its own field would recurse).
+  const reefBendJS = (refr && (state.bedShape || 0) === 0 && !state.aframe && uniforms.u_crestWarp.value > 0)
+    ? (x, z) => {
+        const anom = bedReefAnomalyAt(state.geoSpot, x, z, state.bedShape || 0);
+        const fy = cameraFloorY(state.geoSpot, x, z, state.bedShape || 0, uniforms.u_waterLevel.value);
+        const dep = Math.max(fy === null ? 99 : -fy, 0.8);
+        const tS = Math.min(Math.max((26.0 - dep) / (26.0 - 4.5), 0), 1);
+        const wD = Math.min(Math.max((dep - 0.35) / (1.4 - 0.35), 0), 1);
+        const shoalW = (tS * tS * (3 - 2 * tS)) * (wD * wD * (3 - 2 * wD));
+        if (shoalW <= 0 || Math.abs(anom) < 1e-5) return 0;
+        const w = 2 * Math.PI / state.T;
+        const X = Math.max(w * Math.sqrt(dep / 9.81), 1e-4);
+        const kk = Math.sqrt(X * X / Math.max(1 - Math.exp(-Math.pow(X, 2.4908)), 1e-6)) / dep;
+        const rel = Math.min(Math.max(anom / Math.max(dep, 1.8), -0.50), 0.55);
+        const raw = 0.5 * kk * rel * 36.0 * shoalW * Math.min(Math.max(uniforms.u_crestWarp.value, 0), 1.5);
+        return Number.isFinite(raw) ? 0.90 * raw / (0.90 + Math.abs(raw)) : 0;
+      }
+    : null;
   psiPhaseFn = refr
     ? (x, z) => {
         const xx = state.aframe ? Math.abs(x) : x;
-        return refr.kappa * xx + psiAt(contourZ(x, z, geoP));
+        return refr.kappa * xx + psiAt(contourZ(x, z, geoP)) + (reefBendJS ? reefBendJS(x, z) : 0);
       }
     : null;
   if (refr) {
@@ -3061,15 +3540,21 @@ function frame(now) {
   if (baked) {
     const refP = modelP();
     const rLo = (state.stageStart ?? -110) + 10, rHi = (state.stageEnd ?? 290) - 10;
-    const ss = [];
+    const ss = [], ps = [];
     for (let x = rLo; x <= rHi; x += 8) {
-      const sRay = rayS(x, breakZAt(x, baked.x0, baked.x1), refP);
+      const zb = breakZAt(x, baked.x0, baked.x1);
+      const sRay = rayS(x, zb, refP);
       if (Number.isFinite(sRay)) ss.push(sRay);
+      const pRay = rayPhase(x, zb, refP);
+      if (Number.isFinite(pRay)) ps.push(pRay);
     }
     ss.sort((a, b) => a - b);
+    ps.sort((a, b) => a - b);
     uniforms.u_setRef.value = ss.length ? ss[Math.floor(ss.length / 2)] : 0;
+    uniforms.u_setRefPhase.value = ps.length ? ps[Math.floor(ps.length / 2)] : 0;
   } else {
     uniforms.u_setRef.value = 0;
+    uniforms.u_setRefPhase.value = 0;
   }
   // Camera aim runs AFTER the phase field (psiPhaseFn above) and the set anchor
   // (u_setRef just above) are current for this frame: bakedCoverAim reads
@@ -3079,6 +3564,17 @@ function frame(now) {
   // of twelve baked cells (measure_cover_aim.mjs, 2026-09-01). The centroid is
   // insensitive to the order; the Cover point is not.
   updateAim((!state.paused && Number.isFinite(dt)) ? dt * state.speed : 0);
+  if (pendingSpotReframe) {
+    const reframeGlide = pendingSpotReframe.glide;
+    pendingSpotReframe = null;
+    if (!screensaverOn && CAM_PRESETS[camIdx]?.name !== 'Tour') {
+      const tx = aimOn() ? aimState.x : 0;
+      const tz = aimOn() ? aimState.z : breakLineJS(0);
+      spotFreePose = { pos: [tx - 180, 55, tz - 270], target: [tx, 0, tz] };
+      spotPointPose = { pos: [tx, 560, tz + 100], target: [tx, 0, tz + 40] };
+      applyCam(camIdx, { instant: !reframeGlide });
+    }
+  }
   // Underwater is a camera state, not a fragment test: sample the JS twin's
   // surface height under the eye. gl_FrontFacing would conflate "below the
   // water" with "under M2's folded lip", which is a different thing entirely.
@@ -3148,7 +3644,16 @@ function frame(now) {
       const poseTime = authoritative?.meta?.time ?? simTime;
       const sWorld = updateSurfer(surferGroup, poseTime, riderP,
         { ride: poseRide, surface: authoritative });
-      if (following) updateFollowCam(sWorld);
+      if (following) {
+        if (activeGlide && activeGlide.follow) {
+          const fp = computeFollowPose(sWorld);
+          activeGlide.toPos.copy(fp.pos);
+          activeGlide.toTarget.copy(fp.target);
+          activeGlide.toFov = fp.fov;
+        } else {
+          updateFollowCam(sWorld);
+        }
+      }
       if (pov && authoritative) {
         updatePovCam(sWorld, poseRide, authoritative,
           (!state.paused && Number.isFinite(dt)) ? dt * state.speed : 0);
@@ -3165,6 +3670,79 @@ function frame(now) {
     lastRiderSurface = null;
   }
 
+  // ---------- 6-DoF free-fly navigation (WASD / Arrows + E/Q/Z + Shift) ----------
+  if (!following && !pov && !touring) {
+    const axes = computeFlyAxes(flyKeysHeld);
+    if (axes.active) {
+      if (activeGlide) activeGlide = null;
+      if (!userOrbited) {
+        userOrbited = true;
+        clearOrbitMomentum(controls);
+      }
+      camera.getWorldDirection(_flyFwd).normalize();
+      _flyRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      _flyRight.y = 0;
+      if (_flyRight.lengthSq() > 1e-6) _flyRight.normalize();
+      else _flyRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      _flyMove.set(0, 0, 0)
+        .addScaledVector(_flyFwd, axes.f)
+        .addScaledVector(_flyRight, axes.r)
+        .addScaledVector(_worldUp, axes.lift);
+      if (_flyMove.lengthSq() > 1) _flyMove.normalize();
+      const flyDist = camera.position.distanceTo(controls.target);
+      const speed = flyBaseSpeed(flyDist) * (shiftHeld ? FLY_SPRINT_MULT : 1);
+      _flyDesired.copy(_flyMove).multiplyScalar(speed);
+    } else {
+      _flyDesired.set(0, 0, 0);
+    }
+    stepFlyVelocity(flyVel, _flyDesired, dt);
+    if (flyVel.lengthSq() > 0) {
+      if (!noclipEnabled) {
+        stepBoundedFlyMotion(camera.position, controls.target, flyVel, dt, {
+          zSign: Z_SIGN,
+          bounds: activeRegionBounds(),
+        });
+      } else {
+        camera.position.addScaledVector(flyVel, dt);
+        controls.target.addScaledVector(flyVel, dt);
+      }
+      if (CAM_PRESETS[camIdx]?.name === 'Cover' && (axes.lift < 0 || flyVel.y < -0.5)) {
+        const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+        if (Number.isFinite(s) && camera.position.y < s) coverSubmergedByUser = true;
+      }
+    }
+  } else {
+    resetFlyMotion();
+  }
+
+  // ---------- smooth quintic camera glide ----------
+  if (activeGlide) {
+    activeGlide.elapsed += dt;
+    const u = Math.min(1, activeGlide.elapsed / Math.max(activeGlide.duration, 1e-4));
+    const k = quinticSmootherstep(u);
+    const dest = activeGlide.getPose ? activeGlide.getPose() : null;
+    const toPos = dest ? dest.pos : activeGlide.toPos;
+    const toTarget = dest ? dest.target : activeGlide.toTarget;
+    const toFov = dest ? dest.fov : activeGlide.toFov;
+    camera.position.lerpVectors(activeGlide.fromPos, toPos, k);
+    controls.target.lerpVectors(activeGlide.fromTarget, toTarget, k);
+    const nextFov = THREE.MathUtils.lerp(activeGlide.fromFov, toFov, k);
+    if (Math.abs(camera.fov - nextFov) > 1e-4) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(controls.target);
+    if (u >= 1) {
+      camera.near = activeGlide.toNear;
+      camera.updateProjectionMatrix();
+      activeGlide = null;
+      if (!following && !pov && !touring) {
+        syncPolarLimit();
+        clearOrbitMomentum(controls);
+      }
+    }
+  }
+
   // ---------- aim tracking (see "camera aim" above) ----------
   // The active aim-driven shot re-poses from its own closures every frame, so
   // a tide-moved bake GLIDES the frame (the closures read the smoothed aim
@@ -3172,34 +3750,60 @@ function frame(now) {
   // Stops for good once the user grabs the orbit; Follow frames are excluded
   // (the rider track owns them); with #aim=0 or no bake, aimOn() is false and
   // the rigs keep their set-once authored framing exactly as before.
-  if (!following && !pov && aimOn() && !userOrbited) {
+  if (!following && !pov && !activeGlide && aimOn() && !userOrbited) {
     const shot = touring ? TOUR_SHOTS[tourLeg] : CAM_PRESETS[camIdx].name;
     if (AIM_SHOTS.has(shot)) {
       const p = CAM_PRESETS.find((c) => c.name === shot);
       camera.position.set(...toWorld(p.pos()));
       controls.target.set(...toWorld(p.target()));
-      // Tour skips controls.update() below, so orient explicitly there.
-      if (touring) camera.lookAt(controls.target);
+      if (touring) {
+        tourBasePos.copy(camera.position);
+        tourBaseTarget.copy(controls.target);
+      }
     }
+  }
+  if (touring && !following) {
+    if (tourYawOffset || tourPitchOffset) {
+      camera.position.copy(tourBasePos);
+      controls.target.copy(tourBaseTarget);
+      applySphericalOrbitOffset(camera.position, controls.target, tourYawOffset, tourPitchOffset);
+    }
+    camera.lookAt(controls.target);
   }
 
   // OrbitControls.update() re-derives position from its spherical state and
   // would undo the follow/tour track (enabled=false only blocks input, not
   // update)
-  if (!following && !pov && !touring) controls.update();
+  if (!following && !pov && !touring && !activeGlide) {
+    if (customSetViewActive) {
+      camera.lookAt(controls.target);
+    } else {
+      const curSurf = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+      const underNow = uniforms.u_camUnder.value > 0.5
+        || (Number.isFinite(curSurf) && camera.position.y < curSurf);
+      syncPolarLimit(underNow);
+      _prevOrbitTarget.copy(controls.target);
+      const prevOrbitDist = camera.position.distanceTo(controls.target);
+      controls.update();
+      if (!noclipEnabled) {
+        const regRes = enforceOrbitRegionBounds(
+          camera.position,
+          controls.target,
+          _prevOrbitTarget,
+          prevOrbitDist,
+          { zSign: Z_SIGN, bounds: activeRegionBounds() },
+        );
+        if (regRes.adjusted) camera.lookAt(controls.target);
+      }
+    }
+  }
   // ---------- world-collision clamp (#noclip=1 disables) ----------
   // Going under WATER is a feature (Snell's window pass); going under the BED
-  // or out into the skirt void is not. Eased, not snapped, so a clamped drag
-  // never jolts; runs after controls/tour/follow so it is the last word on
-  // the eye each frame. Target is clamped too — a target buried under the
-  // terrain is what makes orbits go feral.
+  // is not. Hard floor clamp runs after controls/tour/follow so it is the last
+  // word on bed clearance each frame; horizontal/ceiling region bounds for
+  // interactive views are enforced above so __pointbreak.setView() stays exact.
   if (!noclipEnabled) {
     const clampEye = (v, isTarget) => {
-      // stay inside the neighborhood the model claims (stage + margin);
-      // beyond it there is only skirt and, past 4 km, the void under it
-      v.x = Math.min(Math.max(v.x, -1200), 1200);
-      v.z = Math.min(Math.max(v.z, -1000), 1000);
-      if (!isTarget) v.y = Math.min(v.y, 900);
       // The floor is in WORLD units and comes back null where there is no bed
       // to stand on. bedElevBlended used to be read here directly, which was
       // wrong twice over: it is NAVD88 rather than water-relative, and with no
@@ -3227,8 +3831,14 @@ function frame(now) {
       // was wanted, without leaving the violation standing.
       if (v.y < floorY) v.y = floorY;
     };
+    const prevPosY = camera.position.y;
+    const prevTgtY = controls.target.y;
     clampEye(camera.position, false);
     if (!following && !pov && !touring) clampEye(controls.target, true);
+    if (!following && !pov && !touring && !activeGlide && !customSetViewActive
+        && (camera.position.y !== prevPosY || controls.target.y !== prevTgtY)) {
+      camera.lookAt(controls.target);
+    }
   }
   // The close-up floats. At physical scale its eye is well under a metre off
   // still water and every crest that passes would put the lens under (six of
@@ -3240,9 +3850,16 @@ function frame(now) {
     const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
     if (Number.isFinite(s)) camera.position.y = Math.min(camera.position.y, s - DIVE_UNDER_M);
   }
-  if (!userOrbited && CAM_PRESETS[camIdx].name === 'Cover') {
+  if (CAM_PRESETS[camIdx].name === 'Cover') {
     const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
-    if (Number.isFinite(s)) camera.position.y = Math.max(camera.position.y, s + COVER_FLOAT_M);
+    if (Number.isFinite(s)) {
+      if (coverSubmergedByUser && camera.position.y >= s + COVER_FLOAT_M + 0.25) {
+        coverSubmergedByUser = false;
+      }
+      if (!coverSubmergedByUser) {
+        camera.position.y = Math.max(camera.position.y, s + COVER_FLOAT_M);
+      }
+    }
   }
   // Read submersion AFTER scripted cameras have moved. POV already owns an
   // authoritative surface sample at its source; other cameras retain the
@@ -3251,6 +3868,7 @@ function frame(now) {
     ? lastRiderSurface.position.y
     : oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
   uniforms.u_camUnder.value = camera.position.y < camSurfaceY ? 1 : 0;
+  syncPolarLimit();
   kelpForest.visible = uniforms.u_camUnder.value > 0.5 && uniforms.u_depthMix.value > 0.5;
   // The dome sits under `world`, so its position is the eye in STAGE
   // coordinates; the same vector is the fragment shaders' eye (u_camStage).
@@ -3270,7 +3888,12 @@ function frame(now) {
   // the FFT sea is a pure function of sim time, so it advances only when the
   // clock does and costs nothing on a paused frame
   if (uniforms.u_fft.value > 0 && simTime !== fftLastT) { fftSea.update(simTime); fftLastT = simTime; }
+  if (uniforms.u_foamFieldMix.value > 0) {
+    foamField.update(simTime);
+    uniforms.u_foamFieldTex.value = foamField.texture;
+  }
   if (breakingFoamVolume?.mesh.visible) breakingFoamVolume.update(renderer);
+  syncTubeBackdrop();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -3338,7 +3961,7 @@ function startLiveOcean(revision, typedH0 = NaN) {
     });
 }
 
-function applyLiveParams(h, { shapeChanged = false } = {}) {
+function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } = {}) {
   setVisualGain(h.get('vis'), { refresh: false });
   // A same-page permalink can replace a live reading without naming a
   // preset. Restore the reef's own period and height before applying it.
@@ -3352,6 +3975,7 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   explicitHeight = Number.isFinite(typedH0);
   setRiderBoard(h.has('board') ? h.get('board') : 0);
   setRiderLook(h.has('look') ? h.get('look') : 0);
+  setWaterIntentFromHash(h);
   const p = h.get('preset');
   if (p && PRESETS[p]) applyPreset(state, p);
   // No preset in the hash means applyPreset never re-ran applyBed, so the bed
@@ -3452,6 +4076,7 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   if (h.has('surfer')) state.surfer = h.get('surfer') === '1' ? 1 : 0;
   if (h.has('board')) setRiderBoard(h.get('board'));
   if (h.has('look')) setRiderLook(h.get('look'));
+  setWaterIntentFromHash(h);
   if (h.get('section') === '1') { showSection = true; section.el.style.display = ''; }
   if (h.get('audio') === '1') setAudioEnabled(true);   // needs a gesture; honoured once one lands
   if (h.has('h0')) {
@@ -3477,7 +4102,9 @@ function applyLiveParams(h, { shapeChanged = false } = {}) {
   // URL-owned clean mode is intentionally not recoverable from inside the
   // frame. The H shortcut still uses hidepanel alone and keeps Show controls.
   document.body.classList.toggle('controls-disabled', !controlsVisible);
-  applyCam(ci >= 0 ? ci : 0);
+  spotFreePose = null;
+  spotPointPose = null;
+  applyCam(ci >= 0 ? ci : 0, { instant: true });
   // The screensaver last: it takes over the camera, the clock and the controls
   // just set, and gives them back when it ends.
   const wantSaver = h.get('screensaver') === '1';
@@ -3589,6 +4216,7 @@ function applyHashParams() {
   if (h.get('sheen') === '0') uniforms.u_sheen.value = 0;
   if (h.get('cliff') === '0') uniforms.u_cliff.value = 0;
   if (h.get('froth') === '0') uniforms.u_froth.value = 0;
+  if (h.get('foamfield') === '0') uniforms.u_foamFieldMix.value = 0;
   if (h.get('sea') === '0')   uniforms.u_sea.value = 0;
   if (h.get('buildings') === '0') buildingsLayer.setEnabled(false);
   else if (h.get('buildings') === '1') buildingsLayer.setEnabled(true);
@@ -3616,9 +4244,13 @@ function applyHashParams() {
   // #gapfix=1 gates the pocket and the crest on the same mask; #sectioncurl=1
   // makes xi a station quantity — the steady head spills, a shutting section
   // plunges to #sectionxi (0.45..3, default 0.95)
-  if (GAP_FIX_BUILD) uniforms.u_gapFix.value = 1;
+  if (h.get('gapfix') === '0') uniforms.u_gapFix.value = 0;
+  else if (GAP_FIX_BUILD) uniforms.u_gapFix.value = 1;
   if (SECTION_CURL_BUILD) uniforms.u_sectionCurl.value = 1;
   if (h.has('sectionxi')) { const g = Number.parseFloat(h.get('sectionxi')); if (Number.isFinite(g) && g >= 0.45 && g <= 3) uniforms.u_sectionXi.value = g; }
+  // pocket scoop (lip-to-trough-curve review flag, default OFF): the gain of a
+  // POCKET_SCOOP build, clamped to the shader's SCOOP_GAIN_MAX
+  if (SCOOP_BUILD) uniforms.u_scoop.value = Math.min(Number.parseFloat(h.get('scoop')), 1.3);
   // comet-head whitewater aging defaults ON (clean-load verdict 2026-08-14);
   // #head=0 is the A/B revert
   if (h.get('head') === '0') uniforms.u_headRead.value = 0;
@@ -3669,7 +4301,7 @@ function applyHashParams() {
     uniforms.u_browPlateauM.value = browTopV;
   }
   const birthV = parseFloat(h.get('birth'));
-  if (h.has('birth') && Number.isFinite(birthV) && birthV > 0) {
+  if (h.has('birth') && Number.isFinite(birthV) && birthV >= 0) {
     uniforms.u_birthW.value = Math.min(birthV, 1);
   }
   const birthLeadV = parseFloat(h.get('birthlead'));
@@ -3748,9 +4380,9 @@ function applyHashParams() {
   // #lamcap=0 puts the flat 20 m ceiling back, for the A/B against the
   // wave-derived S/k one. Revert arm, not a feature flag.
   if (h.get('lamcap') === '0') uniforms.u_lamCap.value = 0;
-  // #amp=1 arms the carrier amplitude. Default OFF pending an S re-tune — see
-  // the uniform's note; the flag is a feature flag, not a revert arm.
-  if (h.get('amp') === '1') uniforms.u_carrierAmp.value = 1;
+  // #amp=0 reverts to the legacy abs(h) estimate; default 1 uses carrier amplitude & smooth phase convergence.
+  if (h.get('amp') === '0') uniforms.u_carrierAmp.value = 0;
+  else if (h.get('amp') === '1') uniforms.u_carrierAmp.value = 1;
   // #throwlen=1 arms the cusp-length throw. Default OFF pending calibration.
   if (h.get('throwlen') === '1') uniforms.u_throwLen.value = 1;
   // #sgrow=1 lets the size signal past the sizeGate/S clamps. Default OFF.
@@ -3765,6 +4397,8 @@ function applyHashParams() {
   // material alone (TUBE_FRAG reads it; nothing else does). Default aerated.
   if (h.get('tubelook') === '0') uniforms.u_tubeLook.value = 0;
   if (h.get('tubelook') === '2') uniforms.u_tubeLook.value = 2;   // instrument: (u, age, inside) false colour
+  if (h.get('tuberefract') === '0') uniforms.u_tubeRefract.value = 0;
+  if (h.get('warp') === '0') uniforms.u_crestWarp.value = 0;
   return h.has('sim') ? parseFloat(h.get('sim')) || 0 : 0;
 }
 
@@ -3819,6 +4453,7 @@ function currentHashSnapshot() {
     audio: isAudioEnabled() ? '1' : '0',
     speed: String(state.speed),
     controls: document.body.classList.contains('controls-disabled') ? '0' : null,
+    ...waterIntentToParams(waterIntent),
   };
 }
 
@@ -3857,7 +4492,7 @@ addEventListener('hashchange', (e) => {
   // needsReloadForHash. Removing a boot-only flag must reload too.
   const prev = new URL(e.oldURL, location.href).hash;
   if (needsReloadForHash(location.hash, prev)) { location.reload(); return; }
-  applyLiveParams(readSceneParams());
+  applyLiveParams(readSceneParams(), { instant: true });
   refreshHUD();
 });
 
@@ -3905,15 +4540,21 @@ window.__pointbreak = {
   // instruments: the FFT wind sea (fft-sea.js) and a free-camera setter so a
   // headless capture can stand anywhere without a CAM_PRESETS entry
   fftSea,
+  foamField,
+  setFoamField: (on) => { uniforms.u_foamFieldMix.value = on ? 1 : 0; },
   // setView takes STAGE coordinates, like every pos()/target() closure.
-  setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); controls.update(); },
+  setView: (pos, target) => { camera.position.set(...toWorld(pos)); controls.target.set(...toWorld(target)); activeGlide = null; resetFlyMotion(); userOrbited = true; customSetViewActive = true; camera.up.set(0, 1, 0); syncPolarLimit(); clearOrbitMomentum(controls, { preserveDistance: true }); },
   // The stage -> world sign (see MIRROR above). `camera` below is WORLD space;
   // instruments that want the eye in stage coordinates use toStage.
   mirror: MIRROR, zSign: Z_SIGN, toWorld, toStage,
   camera, controls, state, surferGroup, sprayPoints, uniforms,
   sim: () => simTime,
   setSim: (t) => {
-    if (Number.isFinite(t)) { simTime = t; povState.ready = false; }
+    if (Number.isFinite(t)) {
+      if (t !== simTime) foamField.reset();
+      simTime = t;
+      povState.ready = false;
+    }
   },
   riderSurfaceMode: () => riderSurfaceAuthoritative ? 'gpu' : 'legacy',
   setRiderSurfaceMode: (mode) => {
@@ -4019,6 +4660,12 @@ window.__pointbreak = {
   // perf A/B: set huge to disable the land-vertex skip, 6.0 to restore
   setLandSkip: (m) => { uniforms.u_landSkipM.value = m; },
   setFidelityLook: (look) => { uniforms.u_fidelityLook.value = parseFidelityLook(look); },
+  // Breaking water, for QA captures: what was asked for. Effective strengths
+  // and the calibration revision join this once a channel draws.
+  waterDetail: () => {
+    const requested = resolveWaterIntent(waterIntent);
+    return { intent: waterIntent, label: waterIntentLabel(waterIntent), requested, original: isOriginalWater(requested) };
+  },
   setCurl: (on) => { uniforms.u_curl.value = on ? 1 : 0; },
   // Birth ramp, for in-session A/B (MEASUREMENT_LESSONS 2): width fraction of
   // LAM, lead fraction, rag amplitude. Non-finite / negative inputs are ignored.
@@ -4074,6 +4721,10 @@ window.__pointbreak = {
   bore: () => uniforms.u_bore.value,
   boreBuild: BORE_BUILD,
   breakingBuild: BREAKING_BUILD,
+  // Pocket-scoop gain (mirrors #scoop=); 0 = no slide. Only a #scoop build reads it.
+  setScoop: (g) => { if (Number.isFinite(g) && g >= 0 && g <= 1.3) uniforms.u_scoop.value = g; },
+  scoop: () => uniforms.u_scoop.value,
+  scoopBuild: SCOOP_BUILD,
   setSGrow: (on) => { uniforms.u_sGrow.value = on ? 1 : 0; },
   // Instrument. Leaves the mesh unbounded — read numbers with it, never ship it.
   setOffUnbound: (on) => { uniforms.u_offUnbound.value = on ? 1 : 0; },

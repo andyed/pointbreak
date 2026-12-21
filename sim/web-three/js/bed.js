@@ -737,17 +737,102 @@ export function reefActivationH0(name, xRange, { T, tide = 0 } = {}) {
 }
 
 // ---------- GPU texture / CPU grid, both from the composite ----------
+// Smoothed 2D contour-relative seabed elevation anomaly (m) vs the x = 0 reference
+// transect used by the 1D Psi bake. Packed into u_bed's unused B channel so wave
+// fronts wrap naturally over real 2D reef fingers & flanking channels without
+// changing the 1D PEEL_FLOOR bake digests or elevGrid.
+const ANOM_MAX_M = 6.0;
+const ANOM_SIGMA_M = 24.0;
+const anomCache = new Map();
+function reefAnomalyGrid(name, withReef = false) {
+  const key = `${name}|${withReef ? 'reef' : 'raw'}`;
+  if (anomCache.has(key)) return anomCache.get(key);
+  const u16 = compositeU16(name, withReef);
+  if (!u16) return null;
+  const { x0, z0, x1, z1, nx, nz, elevMinM, elevMaxM } = PP_DEPTH_DATA.grid;
+  const elev = new Float32Array(nx * nz);
+  const sub = new Float32Array(nx * nz);
+  for (let i = 0; i < nx * nz; i++) {
+    const e = elevMinM + (u16[i] / 65535) * (elevMaxM - elevMinM);
+    elev[i] = e;
+    // Cap dry beach/bluff height so above-water terrain never biases submerged reef phase
+    sub[i] = Math.min(e, MSL_ABOVE_NAVD88 - 0.35);
+  }
+  const dx = (x1 - x0) / Math.max(nx - 1, 1);
+  const dz = (z1 - z0) / Math.max(nz - 1, 1);
+  const makeKernel = (cellM) => {
+    const sig = ANOM_SIGMA_M / Math.max(cellM, 0.5);
+    const rad = Math.min(10, Math.max(1, Math.ceil(sig * 2.5)));
+    const w = new Float32Array(2 * rad + 1);
+    let sum = 0;
+    for (let k = -rad; k <= rad; k++) {
+      const val = Math.exp(-0.5 * (k * k) / (sig * sig));
+      w[k + rad] = val;
+      sum += val;
+    }
+    for (let k = 0; k < w.length; k++) w[k] /= sum;
+    return { rad, w };
+  };
+  const kx = makeKernel(dx), kz = makeKernel(dz);
+  const tmp = new Float32Array(nx * nz);
+  const smooth = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    const row = j * nx;
+    for (let i = 0; i < nx; i++) {
+      let acc = 0;
+      for (let k = -kx.rad; k <= kx.rad; k++) {
+        const ii = Math.min(Math.max(i + k, 0), nx - 1);
+        acc += sub[row + ii] * kx.w[k + kx.rad];
+      }
+      tmp[row + i] = acc;
+    }
+  }
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      let acc = 0;
+      for (let k = -kz.rad; k <= kz.rad; k++) {
+        const jj = Math.min(Math.max(j + k, 0), nz - 1);
+        acc += tmp[jj * nx + i] * kz.w[k + kz.rad];
+      }
+      smooth[j * nx + i] = acc;
+    }
+  }
+  const cf = PP_GEO_DATA.profiles[name]?.usable ? PP_GEO_DATA.profiles[name].contourFit : null;
+  const cx2 = cf?.x2 ?? 0, cx3 = cf?.x3 ?? 0;
+  const out = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    const z = z0 + (j / Math.max(nz - 1, 1)) * (z1 - z0);
+    const edgeZ = smoothstepJS(z0, z0 + 25, z) * (1 - smoothstepJS(z1 - 25, z1, z));
+    for (let i = 0; i < nx; i++) {
+      const idx = j * nx + i;
+      const x = x0 + (i / Math.max(nx - 1, 1)) * (x1 - x0);
+      const edgeX = smoothstepJS(x0, x0 + 25, x) * (1 - smoothstepJS(x1 - 25, x1, x));
+      const waterMask = smoothstepJS(MSL_ABOVE_NAVD88 + 0.1, MSL_ABOVE_NAVD88 - 0.8, elev[idx]);
+      const zc = z + cx2 * x * x + cx3 * x * x * x;
+      const eRef = bilinearAt(smooth, 0, zc);
+      const raw = (smooth[idx] - eRef) * waterMask * edgeX * edgeZ;
+      out[idx] = Number.isFinite(raw) ? Math.min(Math.max(raw, -ANOM_MAX_M), ANOM_MAX_M) : 0;
+    }
+  }
+  anomCache.set(key, out);
+  return out;
+}
+
 const texCache = new Map();
 function decode(name, withReef) {
   const key = `${name}|${withReef ? 'reef' : 'raw'}`;
   if (texCache.has(key)) return texCache.get(key);
   const u16 = compositeU16(name, withReef);
   if (!u16) return null;
+  const anom = reefAnomalyGrid(name, withReef);
   const { nx, nz } = PP_DEPTH_DATA.grid;
   const rgba = new Uint8Array(nx * nz * 4);
   for (let i = 0; i < nx * nz; i++) {
     rgba[i * 4] = (u16[i] >> 8) & 255;   // R: high byte
     rgba[i * 4 + 1] = u16[i] & 255;      // G: low byte
+    // B: 2D reef anomaly in [-6, +6] m mapped to [2..254] (0,1 sentinel = 0 m)
+    const a = anom ? anom[i] : 0;
+    rgba[i * 4 + 2] = Math.max(2, Math.min(254, Math.round(128 + (a / ANOM_MAX_M) * 126)));
     rgba[i * 4 + 3] = 255;
   }
   const tex = new THREE.DataTexture(rgba, nx, nz, THREE.RGBAFormat);
@@ -757,6 +842,14 @@ function decode(name, withReef) {
   tex.needsUpdate = true;
   texCache.set(key, tex);
   return tex;
+}
+
+export function bedReefAnomalyAt(spotName, x, z, bedShape = 0) {
+  if (!spotName || bedShape === 1) return 0;
+  const g = reefAnomalyGrid(spotName, bedShape === 0);
+  if (!g) return 0;
+  const v = bilinearAt(g, x, z);
+  return Number.isFinite(v) ? v : 0;
 }
 
 // ---- CPU twin of model-glsl.js bedElevM ----
