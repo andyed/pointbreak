@@ -384,8 +384,10 @@ test('the clamp is A/B revertible and disclosed', () => {
   // and its HUD line to a tide the floor does not describe.
   assert.ok(/function setTide\b[\s\S]{0,1200}?if \(activeMonthKey\) setMonth\(activeMonthKey\)/.test(code),
     'setTide() must re-apply an active month so the floor is re-evaluated at the new tide');
-  assert.ok(/if \(h\.has\('tide'\)\)[^\n]*\n\s*setMonth\(/.test(code),
+  assert.ok(/if \(tidePinned\) state\.tide = [^\n]*\n\s*setMonth\(/.test(code),
     'the hash parser must read #tide= immediately before applying #month=');
+  assert.match(code, /tidePinned = Number\.isFinite\(tideAsked\)/);
+  assert.ok(!/h\.has\('tide'\)/.test(code), 'a #tide= that is not a number must not count as a pinned tide');
 });
 
 test('CONTROLS.md carries the measured floors and their basis, not a bare mention', () => {

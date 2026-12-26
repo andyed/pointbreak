@@ -1,11 +1,10 @@
 // pointbreak web-three — M1: displaced PlaneGeometry over the shared model
 // GLSL with the full shading pass (detail normals, fresnel+glitter, sss,
-// foam-in-surface, aerial perspective). Rate-independent like web/: simulation
+// foam-in-surface, aerial perspective). Rate-independent: simulation
 // time advances by wall dt * state.speed and is the only clock the shaders see.
 //
-// Params + presets are imported straight from web/ (single source of truth);
-// keys 1-7 / space / S / V match web/'s bindings, with V cycling camera
-// presets (Free -> Cliff -> Drone) instead of toggling two views.
+// Params + presets come from shared/params.js (single source of truth).
+// Keys: docs/CONTROLS.md.
 
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
@@ -18,6 +17,8 @@ import { GRID_VERT, GRID_FRAG, SKY_VERT, SKY_FRAG, BED_VERT, BED_FRAG, KELP_FORE
 import { TUBE_VERT, TUBE_FRAG, TUBE_SEG_X, TUBE_SEG_U, TUBE_SPAN_M } from './tube.js';
 import { makeSurferMesh, updateSurfer } from './surfer.js';
 import { makeSurfaceQuery } from './surface-query.js';
+import { makeCameraQuery } from './camera-query.js';
+import { makeCameraWater } from './camera-water.js';
 import { createBreakingFoamVolume } from './breaking-foam-volume.js';
 import { createBuildingsLayer } from './buildings.js';
 import { createPathsLayer } from './paths.js';
@@ -28,6 +29,7 @@ import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contou
          SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, setEnvAt, reefWindow, sectionShift,
          setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
+import { G } from './dispersion.js';
 import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
          bakeBreakLine, breakZAt, derivedAlphaDeg, breakGapAt, BREAK_Z_MIN, BREAK_Z_MAX,
          reefFitFor, reefActivationH0, bakeRefraction, REFR_ZC_MIN, REFR_ZC_MAX,
@@ -1080,8 +1082,19 @@ world.add(surferGroup);
 // Same compile-time flags as the water material: the query stands in for the
 // mesh, so a #roller boot's mound must displace both or the rider floats.
 // The scoop moves the standable face, so a #scoop boot's query carries it too.
-const surfaceQuery = makeSurfaceQuery(renderer, uniforms, Object.assign(ROLLER_BUILD ? { ROLLER: 1 } : {},
-  BREAKING_BUILD ? SECTION_DEFINES : {}, SCOOP_DEFINES));
+const QUERY_DEFINES = Object.assign(ROLLER_BUILD ? { ROLLER: 1 } : {},
+  BREAKING_BUILD ? SECTION_DEFINES : {}, SCOOP_DEFINES);
+const surfaceQuery = makeSurfaceQuery(renderer, uniforms, QUERY_DEFINES);
+// The camera's own reading of the same surface (camera-water.js). It runs only
+// while the eye is near the water.
+const cameraQuery = makeCameraQuery(renderer, uniforms, QUERY_DEFINES);
+const cameraWater = makeCameraWater(cameraQuery,
+  (x, z, t) => oceanHJS(x, z, t, modelP()));
+const surfaceConfigKey = () => [state.preset, state.H0, state.T, state.tide || 0,
+  state.bedShape || 0, uniforms.u_breakMix.value, uniforms.u_psiMix.value,
+  uniforms.u_vis.value].join('|');
+const cameraWaterY = () => cameraWater.heightAt(camera.position.x, camera.position.y, camera.position.z * Z_SIGN,
+  simTime, surfaceConfigKey());
 let riderSurfaceAuthoritative = true;
 let lastRiderSurface = null;
 // A1/A2: the rider's board speed, m/s. 0 / null = OFF, which is the shipped
@@ -1162,8 +1175,8 @@ function setRiderBoard(v) {
 
 // snapshot of the model uniforms for the JS twin (alpha already in radians).
 // m4Ride is the frame's emergent-line rider solve (null off the M4 path): the
-// JS twin's surferState() returns it verbatim, exactly as the GLSL twin
-// returns u_surferPos, so mesh, Follow camera, audio and wake share one rider.
+// JS twin's surferState() returns it verbatim and the shaders read the same
+// solve from u_surferPos, so mesh, Follow camera, audio and wake share one rider.
 function modelP() {
   return {
     T: state.T, H0: state.H0, alphaRad: state.alpha * Math.PI / 180,
@@ -3487,7 +3500,7 @@ function frame(now) {
         const shoalW = (tS * tS * (3 - 2 * tS)) * (wD * wD * (3 - 2 * wD));
         if (shoalW <= 0 || Math.abs(anom) < 1e-5) return 0;
         const w = 2 * Math.PI / state.T;
-        const X = Math.max(w * Math.sqrt(dep / 9.81), 1e-4);
+        const X = Math.max(w * Math.sqrt(dep / G), 1e-4);
         const kk = Math.sqrt(X * X / Math.max(1 - Math.exp(-Math.pow(X, 2.4908)), 1e-6)) / dep;
         const rel = Math.min(Math.max(anom / Math.max(dep, 1.8), -0.50), 0.55);
         const raw = 0.5 * kk * rel * 36.0 * shoalW * Math.min(Math.max(uniforms.u_crestWarp.value, 0), 1.5);
@@ -3647,9 +3660,7 @@ function frame(now) {
   if (needsRider) {
     const riderP = modelP();
     const currentRide = surferStateJS(simTime, riderP);
-    const surfaceKey = [state.preset, state.H0, state.T, state.tide || 0,
-                        state.bedShape || 0, uniforms.u_breakMix.value,
-                        uniforms.u_psiMix.value].join('|');
+    const surfaceKey = surfaceConfigKey();
     const queryMeta = {
       key: surfaceKey,
       time: simTime,
@@ -3737,7 +3748,7 @@ function frame(now) {
         controls.target.addScaledVector(flyVel, dt);
       }
       if (CAM_PRESETS[camIdx]?.name === 'Cover' && (axes.lift < 0 || flyVel.y < -0.5)) {
-        const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+        const s = cameraWaterY();
         if (Number.isFinite(s) && camera.position.y < s) coverSubmergedByUser = true;
       }
     }
@@ -3808,7 +3819,7 @@ function frame(now) {
     if (customSetViewActive) {
       camera.lookAt(controls.target);
     } else {
-      const curSurf = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+      const curSurf = cameraWaterY();
       const underNow = uniforms.u_camUnder.value > 0.5
         || (Number.isFinite(curSurf) && camera.position.y < curSurf);
       syncPolarLimit(underNow);
@@ -3877,11 +3888,11 @@ function frame(now) {
   // its own position. Only while the preset is in charge; an orbit is the
   // reader's own camera and may dive.
   if (!userOrbited && CAM_PRESETS[camIdx].name === 'Dive') {
-    const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    const s = cameraWaterY();
     if (Number.isFinite(s)) camera.position.y = Math.min(camera.position.y, s - DIVE_UNDER_M);
   }
   if (CAM_PRESETS[camIdx].name === 'Cover') {
-    const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    const s = cameraWaterY();
     if (Number.isFinite(s)) {
       if (coverSubmergedByUser && camera.position.y >= s + COVER_FLOAT_M + 0.25) {
         coverSubmergedByUser = false;
@@ -3892,12 +3903,15 @@ function frame(now) {
     }
   }
   // Read submersion AFTER scripted cameras have moved. POV already owns an
-  // authoritative surface sample at its source; other cameras retain the
-  // existing cheap JS camera-height read.
+  // authoritative surface sample at its source; other cameras read theirs.
   const camSurfaceY = pov && lastRiderSurface?.valid
     ? lastRiderSurface.position.y
-    : oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    : cameraWaterY();
   uniforms.u_camUnder.value = camera.position.y < camSurfaceY ? 1 : 0;
+  if (!pov) {
+    cameraWater.update(camera.position.x, camera.position.y, camera.position.z * Z_SIGN,
+      simTime, surfaceConfigKey());
+  }
   syncPolarLimit();
   kelpForest.visible = uniforms.u_camUnder.value > 0.5 && uniforms.u_depthMix.value > 0.5;
   // The dome sits under `world`, so its position is the eye in STAGE
@@ -4066,7 +4080,9 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   // still wins over the day's own): the peel floor is only in domain at tide 0,
   // so setMonth has to see the tide the reader actually asked for or it would
   // decide the clamp against a tide the state is about to leave.
-  if (h.has('tide')) state.tide = Math.min(Math.max(parseFloat(h.get('tide')) || 0, TIDE_RANGE[0]), TIDE_RANGE[1]);
+  // A #tide= that is not a number is ignored, so it pins nothing against #date=.
+  const tideAsked = parseFloat(h.get('tide')), tidePinned = Number.isFinite(tideAsked);
+  if (tidePinned) state.tide = Math.min(Math.max(tideAsked, TIDE_RANGE[0]), TIDE_RANGE[1]);
   setMonth(h.has('month') ? h.get('month') : null);
   // #date= supplies the tide and the month a permalink did not pin itself. A
   // named #day= keeps its own ocean (the date then moves only the tide). It
@@ -4083,9 +4099,9 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   nightLightOn = nightLightParam || screensaverOn;
   if (clockMs === null) clearClock();
   else {
-    setClock(clockMs, { keepTide: h.has('tide'), keepOcean: h.has('month') || h.has('day') });
+    setClock(clockMs, { keepTide: tidePinned, keepOcean: h.has('month') || h.has('day') });
     // 'now' keeps following the wall clock; a written date stays where it is.
-    clockLive = String(h.get('date')).trim().toLowerCase() === 'now' && !h.has('tide');
+    clockLive = String(h.get('date')).trim().toLowerCase() === 'now' && !tidePinned;
   }
   // Fog rides on the day the way #tide= does: the day names a whole morning,
   // and an explicit value in the permalink is the author's own air — parsed
@@ -4595,6 +4611,8 @@ window.__pointbreak = {
     povState.ready = false;
   },
   surfaceQueryStats: () => surfaceQuery.stats(),
+  // the water height at the eye, and how much of it is the GPU's (0-1)
+  cameraWater: () => ({ y: cameraWaterY(), gpuShare: cameraWater.gpuShare(), query: cameraQuery.stats() }),
   breakingFoamVolume,
   setBreakingFoam: (enabled) => { if (breakingFoamVolume) breakingFoamVolume.mesh.visible = !!enabled; },
   // Surface elevation along a ray, metres above still water, from the CPU twin

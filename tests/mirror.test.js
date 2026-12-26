@@ -40,7 +40,7 @@ test('camera writes go through the embedding and the instrument API stays in sta
   assert.match(main, /setView: \(pos, target\) => \{ camera\.position\.set\(\.\.\.toWorld\(pos\)\)/);
   // the reads that feed stage-space lookups carry the sign
   assert.match(main, /cameraFloorY\(state\.geoSpot, v\.x, v\.z \* Z_SIGN/);
-  assert.match(main, /oceanHJS\(camera\.position\.x, camera\.position\.z \* Z_SIGN/);
+  assert.match(main, /cameraWater\.heightAt\(camera\.position\.x, camera\.position\.y, camera\.position\.z \* Z_SIGN/);
 });
 
 test('fragment shaders take the eye in stage coordinates, never three.js\'s world cameraPosition', () => {

@@ -80,7 +80,7 @@ test('the flag is boot-only, default off, and reaches every surface consumer', (
   // the grid, spray, curtain, ribbon, plume and the curlProbe instrument all
   // take SECTION_DEFINES; the rider's GPU query takes the scoop define itself
   assert.match(MAIN, /BREAKING_BUILD \? \{ BREAKING_BODY: 1, BORE: 1 \} : \{\},\s*SCOOP_DEFINES\);/);
-  assert.match(MAIN, /makeSurfaceQuery\(renderer, uniforms, Object\.assign\([^;]*SCOOP_DEFINES\)\);/);
+  assert.match(MAIN, /const QUERY_DEFINES = Object\.assign\([^;]*SCOOP_DEFINES\);/);
   assert.match(MAIN, /u_scoop:\s*\{ value: 0 \}/);
   assert.match(MAIN, /scoop: SCOOP_BUILD \? uniforms\.u_scoop\.value : 0,/);
 });

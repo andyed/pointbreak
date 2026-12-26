@@ -403,7 +403,9 @@ test('the splash-up sheet and the relocated spray are consumers of one landing, 
   assert.match(main, /fragmentShader: SPRAY_FRAG,\s*uniforms,[\s\S]{0,400}?defines: ROLLER_BUILD \? \{ ROLLER: 1 \} : \{\}/);
   // (#scoop's define rides along: it moves the standable face, so the query
   // must compile it too; tests/pocket-scoop.test.js pins that half.)
-  assert.match(main, /makeSurfaceQuery\(renderer, uniforms, Object\.assign\(ROLLER_BUILD \? \{ ROLLER: 1 \} : \{\},\s*BREAKING_BUILD \? SECTION_DEFINES : \{\}(, SCOOP_DEFINES)?\)\)/);
+  assert.match(main, /const QUERY_DEFINES = Object\.assign\(ROLLER_BUILD \? \{ ROLLER: 1 \} : \{\},\s*BREAKING_BUILD \? SECTION_DEFINES : \{\}(, SCOOP_DEFINES)?\)/);
+  assert.match(main, /makeSurfaceQuery\(renderer, uniforms, QUERY_DEFINES\)/);
+  assert.match(main, /makeCameraQuery\(renderer, uniforms, QUERY_DEFINES\)/);
   assert.match(readFileSync(new URL('../web-three/js/surface-query.js', import.meta.url), 'utf8'), /defines,\s*vertexShader/);
   // Spray relocation: under the flag the droplets launch from the landing on
   // the same clock. Surface anchoring sits after the branch, so default and
