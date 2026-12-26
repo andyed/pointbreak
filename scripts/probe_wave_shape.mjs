@@ -393,7 +393,7 @@ void main(){
     return setupPeakM() * envS * (1 - smoothstep(1.2, 2.0, waterDepthM(x, z)));
   }
   const crestShape = (ph, q) => Math.pow(Math.max(0.5 + 0.5 * Math.cos(ph), 0), q) - 0.5 / q;
-  const VIS = 3.2;
+  const VIS = U.u_vis;   // the page's own vertical gain (1 unless #vis= says otherwise)
   // the height path of ocean(), terms exposed
   function oceanJS(x, z, tt) {
     const w = 2 * PI / U.u_T;

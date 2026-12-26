@@ -70,7 +70,8 @@ async function probeInPage() {
   const bedTex = texArr(pb.uniforms.u_bed);
 
   // ---- GLSL constants (model-glsl.js / shaders.js) ----
-  const PI = 3.14159265, G = 9.81, LAM = 90.0, VIS = 3.2, GAMMA = 0.78;
+  const PI = 3.14159265, G = 9.81, LAM = 90.0, GAMMA = 0.78;
+  const VIS = U.u_vis;   // the page's own vertical gain (1 unless #vis= says otherwise)
   const BREAK_HEIGHT_ATTEN_PER_L = 0.35;
   const CRASH_PEAK_S = 0.42, CRASH_SIGMA_S = 0.20;
   const BORE_FADE_START_S = 2.60, BORE_END_S = 3.80;
