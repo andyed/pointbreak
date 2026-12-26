@@ -982,3 +982,49 @@ done_when = [
   { id = "below", text = "Matched above- and below-surface views at the same crest phase show the bright aerated edge and darker dense core in consistent world positions while nearby clear water stays clear." },
   { id = "motion", text = "The cloud trails and thins rather than flashing in as camera fog; compare Original at the same phase and check a clean shoulder does not whiten." },
 ]
+
+# ---- Unplaced: leftovers from the 2026-12-26 cleanup ----
+
+[item.shared-breaker-anatomy]
+area = "water"
+title = "The shared model and the drawn wave agree on the breaker's shape: the face cut, the lip throw and the drop"
+kind = "fix"
+asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
+relates = ["bp-swept-breaker", "lip-to-trough-curve"]
+notes = "Leftover 1 of the 2026-12-26 cleanup. shared/model-glsl.js ocean() returns a height field; web-three/js/shaders.js choppyPos() then slides vertices toward the crest, cuts the concave face (the anatomy term, shaders.js:867 at ef4ce69) and throws the lip. None of that is in the shared model. The rider GPU query and, since f01064f, the Cover and Dive cameras read the drawn surface. web-three/js/model-js.js oceanH() and surfaceAt(), __pointbreak.surfaceRay and any measurement that transcribes ocean() without choppyPos still read the rounder, taller, unfolded wave. Depends on bp-swept-breaker: if the head becomes a swept mesh, moving the fold into the shared model is wasted work, so settle that decision first."
+done_when = [
+  { id = "one-surface", text = "A probe and a camera at the same point and clock report the height of the water that is drawn, on a plunging face at Second Peak, within a stated tolerance." },
+  { id = "callers", text = "Every caller of oceanH(), surfaceAt() and surfaceRay either reads the drawn surface or says in its output that it reads the unfolded height field." },
+]
+
+[item.drawn-frame-gate]
+area = "platform"
+title = "The staging gate draws frames: a shader edit that breaks the picture cannot stage on green Node tests alone"
+kind = "feature"
+asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
+relates = ["bp-traced-sheets", "bp-phone-benchmark"]
+notes = "Leftover 3 of the 2026-12-26 cleanup. npm test is Node only: model math, URL contracts, bake instruments and source-text pins (50 of 63 test files read source). It never opens WebGL and never reaches CDIP. First step, same day: scripts/deploy-staging.sh runs scripts/check_swash.mjs (goo and breathe over a full set cycle at Second Peak) against the exported tree after npm test, and refuses with exit 7; SWASH_SKIP=1 opts out. Still uncovered: the Cover camera's GPU readback (tests/camera-water.test.js checks the easing math and that main.js calls cameraWaterY(), not a frame), other presets, and the live CDIP path. Leftover 2 (the 5,086-line main.js and 4,402-line shaders.js) was not filed; a split breaks the source-text pins, and is safer once this gate covers more of the picture."
+done_when = [
+  { id = "swash", text = "deploy-staging.sh refuses to stage a commit whose swash check fails, and stages one that passes." },
+  { id = "camera", text = "A drawn-frame check fails when the Cover camera's water readback is broken." },
+]
+
+[item.deshoal-default]
+area = "science"
+title = "Decide whether live and monthly swell are de-shoaled by default, and how H0 as a set peak squares with Hs"
+kind = "decision"
+asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
+origin = "TODO.md:175"
+docs = ["docs/research/FORCING_AUDIT_2026-09-23.md", "docs/SCORECARD.md"]
+notes = "Leftover 4 of the 2026-12-26 cleanup. u_H0 is declared as deep-water height and the shader shoals it at every station. CDIP SC116 waveHs is already the height at the 15.03 m MOP site, so the default live and monthly paths shoal it twice. #deshoal=1 (web-three/js/forcing.js deshoalH0, default off at main.js:297) divides by Ks(T, 15.03 m) first. SCORECARD records up to +7% on monthly heights; the audit's table is period-dependent (about +7% at 15 s, about +10% at 17 s, a small under-force below about 13 s). Turning it on changes every live and monthly permalink and every matched A/B against the old pictures; authored card H0s and typed h0= skip the path. A second convention sits on top: H0 is treated as a set peak while Hs is the mean of the highest third. The audit says the two errors should not be netted silently, so decide them together."
+
+[item.one-foam-definition]
+area = "water"
+title = "Whitewater has one definition of where foam is and how old it is, read by every foam layer"
+kind = "fix"
+asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
+relates = ["bp-whitewater-body", "breaking-water-controls", "bp-underwater-foam-underside"]
+notes = "Leftover 5 of the 2026-12-26 cleanup. Five cooperating layers: surface foam (ocean() and GRID_FRAG in shaders.js), the persistent carpet (foam-field.js, 256x256 GPU field, 12-32 s), the clump look (foam-rolls.js), breaking volumes (breaking-foam-volume.js) and their shading (breaking-foam-material.js). They are meant to share clocks and the break mask, but each defines foam presence and look separately, so a lifecycle change can update the mesh foam and leave the carpet or the volume on the old clock. El Niño Surfer has the same split; its 2026-12-18 review filed one-foam-definition there. Best taken with bp-whitewater-body, which touches every layer."
+done_when = [
+  { id = "one-clock", text = "Changing the foam lifetime in one place changes the surface foam, the carpet and the volumes together, shown at the same clock." },
+]
