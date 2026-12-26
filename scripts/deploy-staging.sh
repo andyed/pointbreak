@@ -11,6 +11,7 @@
 #   scripts/deploy-staging.sh            # stage HEAD (must be pushed)
 #   scripts/deploy-staging.sh <commit>   # stage another pushed commit
 #   TESTS_SKIP=1 scripts/deploy-staging.sh   # stage without running the tests, and say so
+#   SWASH_SKIP=1 scripts/deploy-staging.sh   # run the tests but not the drawn swash check
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
@@ -53,6 +54,32 @@ if [ -n "${TESTS_SKIP:-}" ]; then
   echo "warning: TESTS_SKIP set, staging $SHORT without running the tests" >&2
 else
   ( cd "$TMP/src" && npm test >"$TMP/test.log" 2>&1 ) || { tail -30 "$TMP/test.log" >&2; echo "refusing: tests fail at $SHORT" >&2; exit 6; }
+fi
+
+# Second gate: draw the page. npm test never opens WebGL, so a shader edit can
+# keep it green and still put bed slivers through the swash or freeze the
+# waterline; check_swash.mjs measures both across a full set cycle. It needs
+# Playwright (PLAYWRIGHT_DIR, see the script) and runs against the exported
+# tree on its own port, so it never touches the dev server on 8127.
+if [ -n "${TESTS_SKIP:-}" ] || [ -n "${SWASH_SKIP:-}" ]; then
+  echo "warning: staging $SHORT without the swash check" >&2
+else
+  SWASH_PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
+  ( cd "$TMP/src" && exec python3 scripts/serve.py "$SWASH_PORT" ) >"$TMP/serve.log" 2>&1 &
+  SWASH_SERVER=$!
+  SWASH_OK=0
+  for _ in $(seq 1 50); do
+    curl -s -o /dev/null "http://127.0.0.1:$SWASH_PORT/web-three/" && break
+    sleep 0.1
+  done
+  node "$TMP/src/scripts/check_swash.mjs" --base="http://127.0.0.1:$SWASH_PORT/web-three/" \
+    --out="$TMP/swash" >"$TMP/swash.log" 2>&1 || SWASH_OK=$?
+  kill "$SWASH_SERVER" 2>/dev/null || true
+  if [ "$SWASH_OK" -ne 0 ]; then
+    tail -30 "$TMP/swash.log" >&2
+    echo "refusing: swash check fails at $SHORT (SWASH_SKIP=1 stages without it)" >&2
+    exit 7
+  fi
 fi
 
 python3 "$TMP/src/scripts/build_site.py" --out "$TMP/dist" >/dev/null
