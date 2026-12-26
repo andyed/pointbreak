@@ -9,24 +9,19 @@ A simplified point-break wave model (Pleasure Point, Santa Cruz) as real-time
 graphics. Core artifact: `docs/MODEL.md`. Everything derives from it — when model
 and implementation disagree, fix one deliberately and record why.
 
-## Repo layout — web/ is DEPRECATED (2026-08-11)
+## Repo layout
 
-**web-three/ is the only renderer.** The `web/` raymarch build is deprecated:
-do not maintain it, do not fix its rendering, and do not read its breakage as a
-regression signal. (It is currently broken — `u_reefWin` is never set, so the
-wave never breaks. That is now expected, not a bug to fix.)
+**web-three/ is the only renderer.** An earlier raymarcher in `web/` was
+removed on 2026-12-26; `git show 89a1422:web/js/shaders.js` reads it. Comments
+and dated research notes that say "web/" mean that build.
 
-The shared model modules live in `shared/` at repo root (moved out of
-`web/js/` 2026-08-16) and stay maintained:
+The shared model modules live in `shared/` at repo root:
 
 | file | role |
 |---|---|
 | `shared/model-glsl.js` | **THE shared GPU model** — source of truth for the wave math |
 | `shared/params.js` | the preset bank (imported by `bed.js` and `main.js`) |
 | `shared/cdip.js` | the SC116 live-ocean fetch |
-
-Everything left under `web/` is raymarch-only, and therefore dead:
-`web/index.html`, `web/js/main.js`, `web/js/ui.js`, `web/js/shaders.js`.
 
 ## Conventions
 

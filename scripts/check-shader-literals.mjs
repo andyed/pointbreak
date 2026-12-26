@@ -10,9 +10,6 @@ const RESERVED = new Set(['flat', 'smooth', 'noperspective', 'sample', 'patch',
   'readonly', 'writeonly', 'centroid', 'invariant', 'subroutine', 'common',
   'partition', 'active', 'filter', 'resource', 'input', 'output']);
 
-// Live shader surfaces only. web/js/shaders.js is the deprecated raymarch
-// build (CLAUDE.md 2026-08-11) — unmaintained, so its lint state must not
-// gate npm test.
 const files = ['shared/model-glsl.js', 'shared/breaker-profile-glsl.js',
                'web-three/js/shaders.js', 'web-three/js/foam-field.js',
                'web-three/js/whitewater-material.js',
@@ -35,8 +32,8 @@ for (const f of files) {
       bad++;
     }
     // GLSL ES 3.00 reserved words used as identifiers. `flat` cost a round
-    // trip: it compiles as raw GLSL1 in web/ and fails only under the three.js
-    // #version 300 es prefix, so one vehicle stays green while the other dies.
+    // trip: it compiles as raw GLSL1 and fails only under the three.js
+    // #version 300 es prefix.
     const decl = line.match(/\b(?:float|int|uint|bool|[iub]?vec[234]|mat[234])\s+(\w+)/);
     if (decl && RESERVED.has(decl[1])) {
       console.error(`${f}:${i + 1}: "${decl[1]}" is a GLSL ES 3.00 reserved word\n    ${line.trim()}`);

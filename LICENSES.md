@@ -10,7 +10,7 @@ relicense away. The split below is the accurate statement.
 
 Everything not listed in the sections below, including:
 
-- `web/`, `web-three/` (excluding `web-three/vendor/`) — both renderers
+- `web-three/` (excluding `web-three/vendor/`) — the renderer
 - `data/osm/process.py`, `data/bathy/process_bathy.py`,
   `data/model/build_geo_profiles.py`, `data/model/build_depth_patches.py`,
   `docs/figures/gen_*.py`, `scripts/`, `tests/` — the processing and build tools

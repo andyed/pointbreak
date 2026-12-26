@@ -93,6 +93,39 @@ test('finite-depth group velocity reaches both asymptotes without substituting e
     `cg(${h} m) still behaves like the shallow-only approximation`);
 });
 
+// The shipped GLSL text, rewritten as JS and run. Only the syntax changes.
+function glslDispersion(T) {
+  const model = readFileSync(new URL('../shared/model-glsl.js', import.meta.url), 'utf8');
+  const g = Number(model.match(/const float G\s*=\s*([\d.]+);/)[1]);
+  const body = ['waveNumberAt', 'groupVelocityAt', 'shoalingKsAt'].map((name) => {
+    const m = model.match(new RegExp(`float ${name}\\(([^)]*)\\)\\{[\\s\\S]*?\\n\\}`));
+    assert.ok(m, `${name} is missing from model-glsl.js`);
+    return m[0].replace(/^float (\w+)\(([^)]*)\)/, (_, n, args) => `function ${n}(${args.replace(/\bfloat /g, '')})`)
+      .replace(/^(\s+)float /gm, '$1let ');
+  }).join('\n');
+  return new Function('G', 'PI', 'u_T', `
+    const { max, pow, exp, abs, sinh, sqrt } = Math;
+    const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+    ${body}
+    return { waveNumberAt, groupVelocityAt, shoalingKsAt };`)(g, Math.PI, T);
+}
+
+test('the GLSL dispersion returns the same numbers as dispersion.js', () => {
+  let checked = 0;
+  for (const period of [5, 8, 12, 15, 20]) {
+    const w = 2 * Math.PI / period, glsl = glslDispersion(period);
+    const near = (a, b, what) => { assert.ok(Math.abs(a - b) <= 1e-9 * Math.abs(b), `${what}: GLSL ${a}, JS ${b}`); checked++; };
+    for (let h = 0.01; h < 500; h *= 1.05) {
+      const at = `T=${period} h=${h.toFixed(3)}`;
+      near(glsl.waveNumberAt(w, h), D.wavenumberAt(w, h), `k ${at}`);
+      near(glsl.groupVelocityAt(w, h), D.groupVelocityAt(w, h), `cg ${at}`);
+      const ks = Math.sqrt(D.G * period / (4 * Math.PI) / D.groupVelocityAt(w, h));
+      near(glsl.shoalingKsAt(h), Math.min(Math.max(ks, 0.7), 2.6), `Ks ${at}`);
+    }
+  }
+  assert.ok(checked > 3000);
+});
+
 test('JS and shared GLSL carry one finite-depth cg/shoaling formula', () => {
   const model = readFileSync(new URL('../shared/model-glsl.js', import.meta.url), 'utf8');
   const shaders = readFileSync(new URL('../web-three/js/shaders.js', import.meta.url), 'utf8');

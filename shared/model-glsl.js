@@ -1,7 +1,7 @@
 // Shared model GLSL — the one executable form of docs/MODEL.md (see
-// WEB_THREE_SPEC.md "Architecture"). Both renderers splice this string:
-// web/ into its raymarch fragment shader, web-three/ into its displacement
-// vertex shader. Version-agnostic GLSL (no in/out/varying) so it compiles
+// WEB_THREE_SPEC.md "Architecture"). web-three/ splices this string into its
+// displacement vertex shader and every program that needs the same water.
+// Version-agnostic GLSL (no in/out/varying) so it compiles
 // under raw #version 300 es and under three.js ShaderMaterial prefixes alike.
 // Renderer-specific uniforms (u_res, u_time, u_view) stay in the renderers;
 // everything here is model state.
@@ -767,75 +767,8 @@ float modelDepthM(vec2 xz){
 }
 
 // ---------- the surfer ----------
-// The zipper position is closed-form (theta = 2*pi*n at z = z_b), so the surfer
-// needs no state: ride the shoreward/front face of the crest, pumping between
-// bottom turn and top turn. Returns (x, z, vx, vz).
-//
-// LEGACY CALLERS ONLY (2026-09-19). web-three splices MODEL_GLSL wholesale, so
-// this function is COMPILED into its shaders, but nothing there calls it: its
-// only call sites are the web/ raymarcher (web/js/shaders.js:117, :141, :159).
-// web-three reads the rider through u_surferPos, which main.js uploads every
-// frame from the one JS solve (m4RideSolve).
-//
-// WHY THAT MATTERS, and why tests/glsl-rider-authority.test.js pins it: the
-// arm below u_breakMix > 0.5 is a KINEMATIC twin — it puts the rider on the
-// breakpoint by closed form. That is true today only because the JS rider is
-// also kinematic. Once the rider has his own velocity state and can fall behind
-// the peel, this body becomes a SECOND, DISAGREEING source for "where is the
-// surfer" (MODEL.md 4.5). It is dormant, not safe. A new web-three call site
-// would wake it, so the test forbids one.
-vec4 surferState(float t){
-  // With an emergent break line the zipper position has no closed form; main.js
-  // solves it against the same baked array and passes it in.
-  if (u_breakMix > 0.5) return u_surferPos;
-
-  float k = 2.0*PI/LAM;
-  float w = 2.0*PI/u_T;
-  // Walker's peel rate, now read straight off the geometry: the breakpoint is
-  // where the crest meets the break line, the break line is contourZ = 0, so
-  // rayS = xs*sin(phi) = (w*t - 2*pi*n)/k and the breakpoint runs along the
-  // line at c/sin(phi). Under the old frame the same speed appeared as
-  // c/tan(alpha) because x was measured across the tilted line, not along it.
-  float sp = max(sin(swellPhi()), 0.05);   // phi->0 guarded: closeout, not a divide by zero
-  float cp = max(cos(swellPhi()), 0.05);
-  float vx = (LAM/u_T)/sp;
-
-  // ride window runs TOWARD the cliff camera (distant takeoff -> hero frame),
-  // and in A-frame mode starts at the apex either way
-  float gw = geoWeight();
-  float x0 = mix(-18.0, max(-18.0, u_stageBounds.x + 20.0), gw);
-  float x1 = mix(x0 + 225.0, max(x0 + 40.0, u_stageBounds.y - 20.0), gw);
-  float span = x1 - x0;
-  float rideT = span/max(vx, 0.5);
-  float ph = mod(t, rideT);
-  float xApprox = x0 + vx*ph;
-
-  // snap to the nearest real zipper so the surfer sits on an actual crest
-  float n  = floor((w*t - k*sp*xApprox)/(2.0*PI) + 0.5);
-  float xs = (w*t - 2.0*PI*n)/(k*sp);
-
-  // pumping: carve down (bottom turn) and back up the face, ~6 s cycle
-  float pump    = sin(t*2.0*PI/6.0);
-  float faceOff = 11.0 + 5.0*pump;         // metres shoreward onto the front face
-  float xfold   = mix(xs, abs(xs), u_aframe);
-  // Target the depth-derived breaking locus, then SNAP TO THE NEAREST CREST.
-  // Shifting z alone is wrong: the offset is not a multiple of the wavelength,
-  // so it drops the rider between crests (measured -1.65 m — a trough — at
-  // Sewers with a 133 m offset). Crests satisfy theta = 0 mod 2pi, so solve for
-  // the nearest n and sit faceOff shoreward of that crest's line.
-  // With u_rideOffset = 0 the nearest crest IS the zipper crest by construction,
-  // so this reduces exactly to the previous behaviour.
-  // All of it in the CONTOUR frame now; convert to world z once, at the end.
-  float zcTarget = -u_rideOffset;          // break line is contourZ = 0
-  float nz       = floor((w*t - k*(xfold*sp + zcTarget*cp))/(2.0*PI) + 0.5);
-  float zcCrest  = ((w*t - 2.0*PI*nz)/k - xfold*sp)/cp;
-  float zs       = zcCrest + faceOff - coastCurve(xs);
-  // The rider tracks along its own crest, so contourZ is constant along the
-  // ride and the only vertical motion is the pump plus the contour's own bow.
-  float vz       = -coastCurveSlope(xs)*vx
-                 + 5.0*(2.0*PI/6.0)*cos(t*2.0*PI/6.0);
-  return vec4(xs, zs, vx, vz);
-}
+// The rider is not solved here: main.js uploads the one JS solve as u_surferPos
+// (MODEL.md 4.5; pinned by tests/glsl-rider-authority.test.js).
 
 // Distance along the wave ray -- the propagation coordinate. Crests are lines
 // of constant rayS, so this is the ONE place the swell direction enters the
@@ -863,7 +796,7 @@ float waveNumberAt(float omega, float h){
 // Exact finite-depth group velocity evaluated with waveNumberAt's existing k:
 // cg = n*c, n = 0.5*(1 + 2kh/sinh(2kh)), c = omega/k. The Taylor branch
 // removes the 0/0 at very small kh. MODEL-TWIN of dispersion.js
-// groupVelocityAt(); tests/dispersion.test.js sweeps their parity.
+// groupVelocityAt(); tests/dispersion.test.js runs both and compares.
 float groupVelocityAt(float omega, float h){
   h = max(h, 0.05);
   float k = waveNumberAt(omega, h);

@@ -6,10 +6,9 @@ tilted at an angle to the swell direction, with Middle Peak's A-frame as the sym
 degenerate case and every other Santa Cruz spot a preset.
 
 This document is the vehicle-independent parametrization; no renderer owns it.
-That discipline earned its keep: `web/` and `web-three/` splice one shared GLSL
-string, so they cannot drift apart. The second vehicle was meant to be
-TouchDesigner, which is parked and unstarted — the framing stays anyway, because
-it is what keeps the two web builds honest.
+Its executable form is `shared/model-glsl.js`. `web-three/` is the one renderer,
+and everything it draws or measures on the GPU splices that string. A
+TouchDesigner version is parked and unstarted.
 
 ## 1. Why a point break reduces to three relations
 
@@ -225,8 +224,7 @@ and both vehicles bind it as `u_bed`.
   whose fit misses the 5 m floor. (The
   A-frame is a *parameter*, not a site: `aframe = 1` on a mapped preset keeps
   `u_depthMix = 1` and its measured bed — verified 2026-08-19, Second Peak's
-  ceiling is identical with and without it.) The `web/` raymarcher stays
-  depth-free by the same switch.
+  ceiling is identical with and without it.)
 
   **What the depth field degenerates to there, and what may not read it
   (2026-08-19; reached by no shipped preset since Privates was mapped on

@@ -254,10 +254,8 @@ test('MODEL-TWIN source pins — the rider stands on the line, at HIS station', 
     'the rider\'s z must remain the baked line under HIM plus the face offset');
   assert.match(modelJs, /const zbR = \(Number\.isFinite\(board\)/,
     'zbR must be gated on a declared board speed, so the kinematic path is untouched');
-  // Phase 0.4 resolved by DOCUMENTING and GUARDING the GLSL body rather than
-  // deleting it (tests/glsl-rider-authority.test.js), so these two still stand.
-  assert.match(modelGlsl, /zcCrest \+ faceOff - coastCurve\(xs\)/);
-  assert.match(modelGlsl, /\+ 5\.0\*\(2\.0\*PI\/6\.0\)\*cos/);
+  // The GLSL copy was removed with the web/ raymarcher that called it;
+  // tests/glsl-rider-authority.test.js keeps it from coming back.
 });
 
 test('a mid-stage S minimum (Sewer Peak shape) takes off AT the peak and rides the +x branch', () => {

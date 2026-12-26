@@ -97,7 +97,6 @@ those need all live in the game. This repo is the open model of one point.
 - `docs/research/` — data notes, citations, field days and measurement lessons
 - `scripts/` — the dev server, capture rigs and measurement tools
 - `roadmap.toml` — the plan
-- `web/`, `td/` — an older raymarcher and a TouchDesigner build, both parked
 
 ## Related work
 

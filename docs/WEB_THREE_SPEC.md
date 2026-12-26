@@ -1,5 +1,8 @@
 # web-three — Mesh Renderer Spec
 
+> The 2026-08-09 design, kept for its reasons. `web-three/` has been the only
+> renderer since 2026-08-11 and `web/` was removed on 2026-12-26.
+
 Successor to `web/` (the raymarched reference implementation). Same model, new
 geometry class and a ground-up shading pass. Drafted 2026-08-09 after the honest
 assessment: the raymarcher proves the zipper *reads* but does not evoke ocean.
@@ -16,8 +19,8 @@ assessment: the raymarcher proves the zipper *reads* but does not evoke ocean.
 3. **Free camera.** OrbitControls for exploration + authored shots (cliff /
    drone / follow) as camera presets.
 
-`web/` stays as the reference implementation until web-three clearly beats it,
-then retires.
+`web/` was to stay as the reference until web-three clearly beat it, then
+retire. It has.
 
 ## Architecture
 
