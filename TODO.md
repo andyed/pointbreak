@@ -1,5 +1,8 @@
 # TODO
 
+> The plan is `roadmap.toml`: add new work there, not here. This file is the
+> lab notebook behind it, newest first, with the measurements that items cite.
+
 ## ▶ THE CURL FAN-OUT (2026-09-24 evening) — six tracks + verifier + jury, nothing promoted
 
 Question asked: what does real curl and crashing action at Pleasure Point take?
