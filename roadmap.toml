@@ -630,6 +630,25 @@ docs = ["docs/research/LIP_FACETS_2026-09-24.md", "docs/research/TUBE_MESH_2026-
 waiting_on = { who = "owner", since = 2026-12-10, question = "Track D showed the heightfield cannot hold a tube and the white plate is the fold itself. The donor draws its wave as a swept curve (src/waveMesh.js, src/breaker.js). Extend the existing ribbon (web-three/js/tube.js) toward that, or leave the head on the grid?" }
 notes = "The largest thing the donor has that this repo lacks, and the one most likely to split the break authority. shared/model-glsl.js stays the source of truth either way; the donor's authored keyframes do not come across."
 
+[item.bp-baked-breaker-profile]
+area = "water"
+title = "The breaking head's cross-section comes from a baked profile table made by El Niño Surfer, without its generator"
+kind = "feature"
+asked = "Andy, 2026-12-28: what about getting a robust but not giving away the farm wave model from ENS to pointbreak ... add the baked profile to pointbreak's backlog"
+relates = ["bp-swept-breaker", "shared-breaker-anatomy", "lip-to-trough-curve", "bp-tube-look"]
+notes = """Unplaced. One way to answer bp-swept-breaker, and it waits on that decision: a folded cross-section needs the swept ribbon (web-three/js/tube.js) or the vertex offsets in choppyPos, because the height field cannot hold a fold.
+
+The idea (Claude's proposal, 2026-12-28, from a read-only audit of mavericks/wave-kit): bake the donor's column cross-sections at build time into a small table of (along travel, up) by breaking phase and row, with a second axis for plunge, and sample it in the same GLSL the surface query compiles, so there is still one drawn surface and no CPU replica. norcal-dreamin/Tools/export_breaks.mjs already does this for Unreal by calling the donor's column() from a git ref.
+
+What crosses: a break-neutral plunger family at Pleasure Point sizes (about 1 to 2.5 m), and the touchdown and bore-birth phases as two numbers. What stays in the donor, per the 2026-12-20 separation: the profile keyframes and the code that makes them, the other breaks' reef tables and peel timing, the strike energy, sections, foam looks and everything about the rider. Pleasure Point keeps its own break line, peel and Iribarren from the bed.
+
+Not checked: whether this repo's own breaker profile (shared/breaker-profile-glsl.js, scripts/probe_breaker_profile.mjs) is the weak part, and how the donor's profile looks at these sizes. bp-tube-look records that the bed reaches the plunging threshold only at First Peak x1.3, so the table's hollow end may never be drawn here. Open for Andy: the table derives from proprietary code and would sit in this MIT repo, so it needs its own row in LICENSES.md, and the plunge steps can be made coarse to publish less."""
+done_when = [
+  { id = "need", text = "The breaker profile probe is run on the current head and on a baked profile at the same swell and clock, and the comparison shows which has fewer folds and a rounder cavity." },
+  { id = "one-surface", text = "A probe and a camera at the same point and clock report the same water height on a plunging face at Second Peak with the baked profile drawn." },
+  { id = "boundary", text = "The bake script and the table contain no donor keyframes, reef tables or strike code, and LICENSES.md states the table's terms." },
+]
+
 [item.bp-traced-sheets]
 area = "platform"
 title = "The QA and jury sheets become traced artifacts that record the commit and inputs that made them"
