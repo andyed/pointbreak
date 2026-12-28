@@ -14,6 +14,19 @@
 // cavity's height and chord are non-increasing in age. Then captures the
 // profile sheet (10 ages x 5 xi) and one explorer frame.
 //
+// Three shape checks added 2026-12-28, each on the readback only:
+//   folds      before impact no sample turns more than FOLD_DEG away from the
+//              three corners the curve is built with (apex, tip, root). After
+//              impact the face leg doubles back at the closure front in some
+//              cases; that count may not rise (POST_FOLD_CEILING).
+//   crest      before impact the highest point is the crest: max y = hC.
+//   roundness  the cavity's long axis over its short axis at impact, from the
+//              area moments of the enclosed polygon, against the ratio the
+//              profile itself declares (bpVortexRatio, Mead & Black 2001c).
+//              The drawn cavity is longer and steeper than the declared one;
+//              the check holds the direction (rounder as xi rises) and a
+//              ceiling at today's full-plunge value, and prints both.
+//
 // Requires the dev server: python3 scripts/serve.py 8142
 // Usage: node scripts/probe_breaker_profile.mjs [outdir]
 //   BASE_URL   default http://127.0.0.1:8142
@@ -111,9 +124,56 @@ function maxDist(a, b) {
   return m;
 }
 const uIndex = (u, n) => Math.round(u * (n - 1));
+// Turn at each interior sample, in degrees, with zero-length segments dropped
+// (collapsed legs are allowed). i is the sample's index in the full walk.
+function turnsOf(points, eps) {
+  const pts = [points[0]], idx = [0];
+  points.forEach((p, i) => { const q = pts[pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > eps) { pts.push(p); idx.push(i); } });
+  const out = [];
+  for (let i = 1; i + 1 < pts.length; i++) {
+    const a = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
+    const b = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+    out.push({ i: idx[i], deg: Math.abs(((b - a) * 180 / Math.PI + 540) % 360 - 180) });
+  }
+  return out;
+}
+// The apex, the tip and the root are corners by construction (a 120-degree
+// crest, a thrown edge, the lip's underside meeting the face). A sample within
+// CORNER_SPAN of one is not a fold.
+const CORNER_SPAN = 3;
+const atCorner = (i, n) => [0.10, 0.45, 0.80].some((u) => Math.abs(i - uIndex(u, n)) <= CORNER_SPAN);
+const FOLD_DEG = 45;
+// Drawn post-impact cases whose face leg doubles back at the closure front,
+// as measured on 2026-12-28. A ceiling, not a target: it may only come down.
+const POST_FOLD_CEILING = 88;
+// Long axis over short axis of a closed polygon, and the long axis's angle
+// from the s axis, from the second moments of its area. For an ellipse this is
+// exactly the ratio of its axes, whatever its tilt, which is what Mead &
+// Black's vortex ratio measures; chord / gap is not, because it is taken along
+// s and y.
+function areaAxes(poly) {
+  let A = 0, cx = 0, cy = 0, ixx = 0, iyy = 0, ixy = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % poly.length];
+    const k = x0 * y1 - x1 * y0;
+    A += k; cx += (x0 + x1) * k; cy += (y0 + y1) * k;
+    ixx += (y0 * y0 + y0 * y1 + y1 * y1) * k;
+    iyy += (x0 * x0 + x0 * x1 + x1 * x1) * k;
+    ixy += (x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * k;
+  }
+  A /= 2;
+  if (!(Math.abs(A) > 1e-12)) return { area: 0, ratio: 0, tiltDeg: 0 };
+  cx /= 6 * A; cy /= 6 * A;
+  const sxx = iyy / (12 * A) - cx * cx, syy = ixx / (12 * A) - cy * cy, sxy = ixy / (24 * A) - cx * cy;
+  const mean = (sxx + syy) / 2, d = Math.sqrt(Math.max(0, mean * mean - (sxx * syy - sxy * sxy)));
+  return { area: Math.abs(A), ratio: Math.sqrt((mean + d) / Math.max(mean - d, 1e-12)), tiltDeg: 0.5 * Math.atan2(2 * sxy, sxx - syy) * 180 / Math.PI };
+}
+// Full-plunge long/short ratio at depth-limited pairs on 2026-12-28 (2.488),
+// with 2% of room. The profile declares 1.37 there.
+const ROUND_CEILING = 2.54;
 
 const results = { glslSha, base: BASE, constants: { G, GAMMA, CURT_REACH, LAUNCH_REL, ROOT_THICK }, cases: 0, finiteViolations: 0, seamViolations: 0,
-  intersections: [], belowWater: [], weightViolations: [], roofViolations: [], cavityViolations: [], landing: {}, continuity: [], collapse: [], sheet: null };
+  intersections: [], belowWater: [], folds: { preWorst: { deg: 0 }, postCases: 0, postFolded: 0, postWorstDeg: 0 }, crestViolations: [], roundness: [], weightViolations: [], roofViolations: [], cavityViolations: [], landing: {}, continuity: [], collapse: [], sheet: null };
 const failures = [];
 for (const hC of HCS) for (const c of CS) for (const xi of XIS) {
   const byAge = new Map();
@@ -139,6 +199,19 @@ for (const hC of HCS) for (const c of CS) for (const xi of XIS) {
       const minY = Math.min(...r.points.map((p) => p[1]));
       if (minY < -1e-4 * hC) { results.belowWater.push({ age, xi, hC, c, minY }); failures.push(`below still water pre-impact: y ${minY} at age ${age} xi ${xi} hC ${hC} c ${c}`); }
     }
+    // folds, where a sheet is thrown at all (plunge > 0)
+    if (plunge(xi) > 0) {
+      const off = turnsOf(r.points, 1e-6 * hC).filter((t) => !atCorner(t.i, r.n));
+      const worst = off.reduce((m, t) => (t.deg > m.deg ? t : m), { deg: 0, i: -1 });
+      if (age < IMPACT) {
+        if (worst.deg > results.folds.preWorst.deg) results.folds.preWorst = { deg: worst.deg, u: worst.i / (r.n - 1), age, xi, hC, c };
+        if (worst.deg > FOLD_DEG) failures.push(`fold before impact: ${worst.deg.toFixed(0)} deg at u ${(worst.i / (r.n - 1)).toFixed(3)}, age ${age} xi ${xi} hC ${hC} c ${c}`);
+      } else if (r.weight > 0) {
+        results.folds.postCases++;
+        if (worst.deg > FOLD_DEG) results.folds.postFolded++;
+        results.folds.postWorstDeg = Math.max(results.folds.postWorstDeg, worst.deg);
+      }
+    }
     // the roof, all ages: nothing above the crest, the apex within the root
     // thickness of (0, hC) (it sags onto the fixed underside, never leaves the
     // crest), and from impact on the tip is at the landing. The 129-point walk
@@ -148,6 +221,8 @@ for (const hC of HCS) for (const c of CS) for (const xi of XIS) {
     const A = r.points[uIndex(0.10, r.n)], T = r.points[uIndex(0.45, r.n)];
     const step = (r.sL + hC) / (0.35 * (r.n - 1)) + tol;
     const maxY = Math.max(...r.points.map((p) => p[1]));
+    // before impact the wave is as tall as its crest: nothing sags yet
+    if (age < IMPACT && Math.abs(maxY - hC) > tol) { results.crestViolations.push({ age, xi, hC, c, maxY }); failures.push(`crest height ${(maxY / hC).toFixed(4)} hC before impact at age ${age} xi ${xi} hC ${hC} c ${c}`); }
     const rootThick = ROOT_THICK * hC * plunge(xi);
     const roofOk = maxY <= hC + tol && Math.abs(A[0]) < step && A[1] >= hC - rootThick - step && A[1] <= hC + tol;
     if (!roofOk) { results.roofViolations.push({ age, xi, hC, c, A, maxY }); failures.push(`roof off the crest at age ${age} xi ${xi} hC ${hC} c ${c}: apex ${A} max y ${maxY}`); }
@@ -204,6 +279,23 @@ for (const h of [1, 2, 4, 6]) {
   results.depthConsistent.push({ h, c, hC, sL: r.sL, ofHC: r.sL / hC, fallTime: r.fallTime, warp: r.fallTime / IMPACT, cavityHC: r.cavity.maxGap / hC, chordHC: r.cavity.chord / hC, aspect: r.cavity.aspect, areaHC2: r.cavity.area / (hC * hC) });
   if (Math.abs(r.sL / hC - CURT_REACH) > 0.03 * CURT_REACH) failures.push(`depth-limited full-plunge landing ${r.sL / hC} hC is not on CURT_REACH ${CURT_REACH} (h ${h})`);
 }
+if (results.folds.postFolded > POST_FOLD_CEILING) failures.push(`closure-front folds rose: ${results.folds.postFolded} of ${results.folds.postCases} drawn post-impact cases (ceiling ${POST_FOLD_CEILING})`);
+// Roundness at impact, at a depth-limited pair (h 2 m), where the cavity's
+// shape depends on xi alone. The polygon is the underside leg and the face
+// leg, tip to landing; at impact the tip is on the landing, so it is closed.
+{
+  const h = 2, c = Math.sqrt(G * h), hC = 0.8 * GAMMA * h;
+  let last = Infinity;
+  for (const xi of [0.65, 0.8, 0.85, 1.0, 1.15, 1.25, 1.5, 2.0]) {
+    const r = await probe(IMPACT, xi, hC, c);
+    const m = areaAxes(r.points.slice(uIndex(0.45, r.n)));
+    results.roundness.push({ xi, declared: r.vortexRatio, drawn: m.ratio, tiltDeg: m.tiltDeg, areaHC2: m.area / (hC * hC) });
+    if (!Number.isFinite(m.ratio) || !(m.ratio >= 1)) failures.push(`cavity axes not measurable at xi ${xi}: ${m.ratio}`);
+    if (m.ratio > last + 1e-3) failures.push(`cavity gets longer as xi rises: ${last.toFixed(3)} -> ${m.ratio.toFixed(3)} at xi ${xi}`);
+    last = m.ratio;
+    if (xi === 1.5 && m.ratio > ROUND_CEILING) failures.push(`full-plunge cavity ${m.ratio.toFixed(3)} long/short is past the ceiling ${ROUND_CEILING} (declared ${r.vortexRatio.toFixed(2)})`);
+  }
+}
 
 // ---- the sheet ----------------------------------------------------------------
 await page.goto(`${BASE}/experiments/tube-profile.html?sheet=1&hC=3&c=6`, { waitUntil: 'load' });
@@ -230,6 +322,14 @@ writeFileSync(resolve(OUT, 'probe.json'), JSON.stringify(results, null, 2));
 
 console.log(`cases ${results.cases}  finite violations ${results.finiteViolations}  seam violations ${results.seamViolations}`);
 console.log(`self-intersections ${results.intersections.length}  below-water ${results.belowWater.length}  weight violations ${results.weightViolations.length}  roof violations ${results.roofViolations.length}  cavity violations ${results.cavityViolations.length}`);
+{
+  const f = results.folds, w = f.preWorst;
+  console.log(`folds: before impact the worst turn off the apex, tip and root is ${w.deg.toFixed(1)} deg (limit ${FOLD_DEG}) at u ${(w.u ?? 0).toFixed(3)}, age ${w.age} xi ${w.xi} hC ${w.hC} c ${w.c}`);
+  console.log(`folds: after impact ${f.postFolded} of ${f.postCases} drawn cases turn more than ${FOLD_DEG} deg at the closure front (ceiling ${POST_FOLD_CEILING}), worst ${f.postWorstDeg.toFixed(0)} deg`);
+  console.log(`crest: ${results.crestViolations.length} case(s) off max y = hC before impact`);
+  console.log('roundness at impact, depth-limited (long axis / short axis of the cavity; tilt from the s axis):');
+  for (const q of results.roundness) console.log(`  xi ${q.xi}: declared ${q.declared.toFixed(2)}  drawn ${q.drawn.toFixed(2)}  (${(q.drawn / q.declared).toFixed(1)}x)  tilt ${q.tiltDeg.toFixed(0)} deg  area ${q.areaHC2.toFixed(3)} hC^2`);
+}
 console.log(`sheet case (xi 1.5, hC 3, c 6): landing ${results.sheetCaseLanding.ofHC.toFixed(3)} hC, cavity area ${results.sheetCaseLanding.areaHC2.toFixed(3)} hC^2, gap ${results.sheetCaseLanding.cavityHC.toFixed(3)} hC (aspect ${results.sheetCaseLanding.aspect.toFixed(2)}), free fall ${results.sheetCaseLanding.fallTime.toFixed(3)} s = ${results.sheetCaseLanding.warp.toFixed(2)}x the clock`);
 for (const d of results.depthConsistent) console.log(`depth-limited h ${d.h} m: c ${d.c.toFixed(2)} hC ${d.hC.toFixed(2)} -> landing ${d.ofHC.toFixed(3)} hC (CURT_REACH ${CURT_REACH}), cavity area ${d.areaHC2.toFixed(3)} hC^2, gap ${d.cavityHC.toFixed(3)} hC, chord ${d.chordHC.toFixed(3)} hC, aspect ${d.aspect.toFixed(2)}`);
 console.log('landing table at hC 3, c 6:');
