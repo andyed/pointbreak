@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
+import { compileFor } from './compile.js';
 
 export const STRIP_N = 16;
 export const STRIP_S = 0.6;   // sim seconds ahead that the strip covers
@@ -30,7 +31,10 @@ export function makeCameraQuery(renderer, sharedUniforms, defines = {}) {
       + '  vec2 src = u_ask.xy;\n'
       + '  vec3 P = vec3(0.0);\n'
       + '  float f, p, b, c, l, a, k;\n'
-      + '  for (int i = 0; i < 5; i++) {\n'
+      // Always 5. A constant bound would be unrolled into five copies of the
+      // wave model by Direct3D's compiler (see choppyPos in shaders.js).
+      + '  int steps = u_ask.w > 0.0 ? 5 : 1;\n'
+      + '  for (int i = 0; i < steps; i++) {\n'
       + '    P = surfacePos(src, t, f, p, b, c, l, a, k);\n'
       + '    if (i < 4) src += u_ask.xy - P.xz;\n'
       + '  }\n'
@@ -42,10 +46,16 @@ export function makeCameraQuery(renderer, sharedUniforms, defines = {}) {
   const camera = new THREE.Camera();
   const pixels = new Float32Array(STRIP_N * 4);
   let pending = false, latest = null, calls = 0, failures = 0;
+  let ready = null;   // null = never asked, then false until the shader has compiled
 
-  // Starts a reading unless one is in flight.
+  // Starts a reading unless one is in flight. The shader compiles in the
+  // background on the first call (compile.js); the CPU height serves until then.
   function ask(x, z, time, key) {
-    if (!pending) {
+    if (ready === null) {
+      ready = false;
+      compileFor(renderer, scene, camera, target).then(() => { ready = true; }, () => { failures++; });
+    }
+    if (ready && !pending) {
       const step = STRIP_S / (STRIP_N - 1), previous = renderer.getRenderTarget();
       askUniform.value.set(x, z, time, step);
       pending = true;

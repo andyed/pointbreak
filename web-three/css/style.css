@@ -28,6 +28,11 @@ button { color: inherit; }
   color: var(--ink); font: 500 16px/1.5 system-ui, sans-serif; text-align: center;
 }
 
+#compiling {
+  position: fixed; z-index: 5; inset: 45% 24px auto;
+  color: var(--ink); font: 500 16px/1.5 system-ui, sans-serif; text-align: center;
+}
+
 .appbar {
   position: fixed;
   z-index: 20;

@@ -96,11 +96,10 @@ test('crest sampling is monotone across varying Psi slopes, edges and every cloc
 
 test('adaptive source reaches geometry, material and both finite-difference tangents together',()=>{
  const vert=shaders.split('export const GRID_VERT = `')[1].split('export const GRID_FRAG')[0];
- assert.match(vert,/xz = breakingSampleXZ\(xz, u_time\);/);
  assert.match(vert,/vSourceXZ = xz;/);
- assert.match(vert,/sampleX = breakingSampleXZ\(position.xz \+ vec2\(u_cell.x, 0.0\), u_time\)/);
- assert.match(vert,/sampleZ = breakingSampleXZ\(position.xz \+ vec2\(0.0, u_cell.y\), u_time\)/);
- assert.match(vert,/surfacePos\(sampleX/);assert.match(vert,/surfacePos\(sampleZ/);
+ assert.match(vert,/tapXZ = position\.xz \+ \(i == 1 \? vec2\(u_cell\.x, 0\.0\) : i == 2 \? vec2\(0\.0, u_cell\.y\) : vec2\(0\.0\)\);/);
+ assert.match(vert,/#ifdef BREAKING_BODY\n    tapXZ = breakingSampleXZ\(tapXZ, u_time\);\n#endif[^]*?surfacePos\(tapXZ/);
+ assert.match(vert,/if \(i == 0\) \{\n      P = Pt; xz = tapXZ;/);
 });
 
 const crestCode=model.match(/float breakingBodyCrestZ\([^)]*\)\{([^]*?)\n}/)[1]

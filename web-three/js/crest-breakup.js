@@ -24,7 +24,10 @@ void main() {
   float z = gridCentreZ + floor((center-gridCentreZ)/u_cell.y+.5)*u_cell.y;
   vec3 top = vec3(x,-1000.,z);
   float strength = 0., height = 0.;
-  for (int i=-4; i<=4; i++) {
+  // Always nine rows. A constant bound would be unrolled into nine copies of
+  // the wave model by Direct3D's compiler (see choppyPos in shaders.js).
+  int lastRow = u_T > 0.0 ? 4 : -4;
+  for (int i=-4; i<=lastRow; i++) {
     vec2 source = vec2(x,z+float(i)*u_cell.y);
     #ifdef BREAKING_BODY
     source = breakingSampleXZ(source,u_time);

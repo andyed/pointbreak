@@ -18,6 +18,7 @@ import { TUBE_VERT, TUBE_FRAG, TUBE_SEG_X, TUBE_SEG_U, TUBE_SPAN_M } from './tub
 import { makeSurferMesh, updateSurfer } from './surfer.js';
 import { makeSurfaceQuery } from './surface-query.js';
 import { makeCameraQuery } from './camera-query.js';
+import { compileFor } from './compile.js';
 import { makeCameraWater } from './camera-water.js';
 import { createBreakingFoamVolume } from './breaking-foam-volume.js';
 import { createBuildingsLayer } from './buildings.js';
@@ -1116,16 +1117,46 @@ let waterIntent = ORIGINAL_INTENT;
 // from the URL returns to the shipped image rather than keeping a stale look.
 let crestEdge = null;
 let requestedCrest = 0;
+let crestEdgeReady = false;
 let foamPreset;
+let bootCompiling = false;      // the first water shader is being built
+let frameLoopStarted = false;
+let wantFoamRolls = false;
+let waterMaterialOther = null, waterOtherReady = null;   // the FOAM_ROLLS twin of `mat`
 function updateFoamLook() {
   foamPreset = state.preset;
   const { foam, width } = foamLook(foamPreset, resolveWaterIntent(waterIntent));
   uniforms.uFoamRoll.value.set(foam, width);
-  if (!!mat.defines.FOAM_ROLLS !== (foam > 0)) {
-    if (foam > 0) mat.defines.FOAM_ROLLS = 1;
+  wantFoamRolls = foam > 0;
+  if (bootCompiling && !frameLoopStarted) return;   // applied when the loop starts
+  if (!frameLoopStarted) {
+    // Still booting: nothing has compiled, so this is the first water build.
+    if (wantFoamRolls) mat.defines.FOAM_ROLLS = 1;
     else delete mat.defines.FOAM_ROLLS;
-    mat.needsUpdate = true;
+    return;
   }
+  swapWaterMaterial();
+}
+// FOAM_ROLLS is a define, so turning it on or off live is a second water
+// shader, and that one compiles for many seconds on Windows too. Build it as
+// its own material in the background and swap when it can draw; until then the
+// water keeps its current look (compile.js).
+function swapWaterMaterial() {
+  const isOn = (m) => !!m.defines.FOAM_ROLLS;
+  if (isOn(waterMesh.material) === wantFoamRolls) return;
+  if (!waterMaterialOther) {
+    const next = mat.clone();
+    next.uniforms = uniforms;   // clone() copies the values; the water must share the live ones
+    if (wantFoamRolls) next.defines.FOAM_ROLLS = 1;
+    else delete next.defines.FOAM_ROLLS;
+    waterMaterialOther = next;
+    waterOtherReady = compileFor(renderer, new THREE.Mesh(geo, next), camera, null, scene);
+  }
+  const target = isOn(mat) === wantFoamRolls ? mat : waterMaterialOther;
+  if (target === mat) { waterMesh.material = mat; return; }
+  waterOtherReady.then(() => {
+    if (isOn(target) === wantFoamRolls) waterMesh.material = target;
+  });
 }
 function setWaterIntentFromHash(h) {
   waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT;
@@ -1133,8 +1164,16 @@ function setWaterIntentFromHash(h) {
   if (requestedCrest && !crestEdge) {
     crestEdge = createCrestEdge(THREE, uniforms, mat.defines, STAGE_Z0);
     world.add(crestEdge);
+    // Added after boot, it compiles in the background before it is shown.
+    crestEdgeReady = !frameLoopStarted;
+    if (frameLoopStarted) {
+      compileFor(renderer, crestEdge, camera, null, scene).then(() => {
+        crestEdgeReady = true;
+        crestEdge.visible = requestedCrest > 0;
+      });
+    }
   }
-  if (crestEdge) crestEdge.visible = requestedCrest > 0;
+  if (crestEdge) crestEdge.visible = crestEdgeReady && requestedCrest > 0;
   updateFoamLook();
 }
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
@@ -4580,7 +4619,32 @@ if (driftEnabled && !activeDayKey) setConditionDay(nextGoodDay(null));
 refreshHUD();
 hashSyncReady = true;
 resize();
-requestAnimationFrame(frame);
+// The first frame waits until everything it draws has compiled (compile.js).
+// Drawing straight away blocked Chrome's GPU process on Windows for longer
+// than its watchdog allows, and the page stayed black.
+{
+  const notice = document.getElementById('compiling');
+  const slow = setTimeout(() => { notice.hidden = false; }, 1500);
+  const start = () => {
+    clearTimeout(slow);
+    notice.hidden = true;
+    last = performance.now();
+    frameLoopStarted = true;
+    updateFoamLook();   // a look chosen while the first one was compiling
+    requestAnimationFrame(frame);
+  };
+  bootCompiling = true;
+  Promise.all([compileFor(renderer, scene, camera), foamField.compile()]).then(start, (e) => {
+    console.error('background shader compile failed, drawing anyway', e);
+    start();
+  });
+  canvas.addEventListener('webglcontextlost', () => {
+    clearTimeout(slow);
+    notice.textContent = 'The graphics driver stopped. Reload the page to try again.';
+    notice.hidden = false;
+  });
+  canvas.addEventListener('webglcontextrestored', () => { notice.hidden = true; });
+}
 
 // headless-capture/debug hook: Playwright verification drives the free camera,
 // reads rider state, and can jump the sim clock (e.g. straight to mid-ride)
@@ -4598,6 +4662,9 @@ window.__pointbreak = {
   mirror: MIRROR, zSign: Z_SIGN, toWorld, toStage,
   camera, controls, state, surferGroup, sprayPoints, uniforms,
   sim: () => simTime,
+  // False until the shaders have compiled and the frame loop runs. A capture
+  // that only waits a fixed time can photograph the "Building the water" page.
+  ready: () => frameLoopStarted,
   setSim: (t) => {
     if (Number.isFinite(t)) {
       if (t !== simTime) foamField.reset();

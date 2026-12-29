@@ -27,7 +27,7 @@ test('one batch returns P, Px and Pz and constructs GRID_VERT\'s normal', () => 
   assert.match(query, /xz\.x \+= u_query\.z/);
   assert.match(query, /xz\.y \+= u_query\.w/);
   assert.match(query, /readRenderTargetPixelsAsync\(target, 0, 0, QUERY_W, 1, pixels\)/);
-  assert.match(query, /if \(!pending\)/,
+  assert.match(query, /if \(ready && !pending\)/,
     'the animation thread must not issue another query while the GPU fence is pending');
   assert.match(query, /result\.normal\.crossVectors\(dz, dx\)/,
     'normal must match GRID_VERT cross(Pz-P, Px-P) ordering');

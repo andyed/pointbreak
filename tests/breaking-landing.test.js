@@ -47,7 +47,7 @@ test('resolved receiving point moves continuously across coarse scan cells',()=>
 test('contact search uses the shared event frame and remains downstream of actual lip curl',()=>{
  assert.doesNotMatch(helper,/breakLine\(|mod\(|u_H0|CRASH_PEAK_S|u_time/);
  assert.match(shaders,/#ifdef BREAKING_BODY\n      float receiverSource, receiverValid;[^]*?if \(curlT > 0\.30\) \{[^]*?breakerSurfaceContactAt\(x0, u_time, Ptip, landing/);
- assert.match(shaders,/float sourceTime = u_time - max\(landing\.z, 0\.0\);/);
+ assert.match(shaders,/tipTime = u_time - max\(landing\.z, 0\.0\);/);
  assert.match(shaders,/vG = mix\(tail, head, v\);/);
  assert.match(shaders,/vCurtA = sqrt\(gate\)\*contact\*\(1\.0-smoothstep\(0\.5, 1\.0, tail\)\);/);
 });

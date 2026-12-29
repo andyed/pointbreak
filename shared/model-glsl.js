@@ -657,18 +657,21 @@ float bedTexel(ivec2 p){
 float bedAnomTexel(ivec2 p){
   ivec2 q = clamp(p, ivec2(0), ivec2(u_bedSize) - ivec2(1));
   float b = texelFetch(u_bed, q, 0).b * 255.0;
-  if (b < 1.5) return 0.0;
-  return clamp((b - 128.0) / 126.0 * 6.0, -6.0, 6.0);
+  return b < 1.5 ? 0.0 : clamp((b - 128.0) / 126.0 * 6.0, -6.0, 6.0);
 }
+// Single exit, here and in the small functions below that are inlined dozens
+// of times per shader: Direct3D's compiler turns every early return into
+// nested flow control around the rest of the caller, and compile time climbs
+// steeply with it (2026-12-29, Windows).
 float bedAnomM(vec2 xz){
-  if (u_depthMix < 0.5 || u_bedShape > 0.5) return 0.0;
   vec2 uv = (xz - u_bedRect.xy) / max(u_bedRect.zw - u_bedRect.xy, vec2(1e-3));
   vec2 tc = clamp(uv, 0.0, 1.0) * (u_bedSize - 1.0);
   ivec2 i0 = ivec2(floor(tc));
   vec2 f = tc - vec2(i0);
   float a00 = bedAnomTexel(i0),                a10 = bedAnomTexel(i0 + ivec2(1, 0));
   float a01 = bedAnomTexel(i0 + ivec2(0, 1)),  a11 = bedAnomTexel(i0 + ivec2(1, 1));
-  return mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+  float anom = mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+  return (u_depthMix < 0.5 || u_bedShape > 0.5) ? 0.0 : anom;
 }
 
 // Brow sharpening (#brow=). Monotone remap of height-above-water inside the
@@ -682,13 +685,14 @@ float bedAnomM(vec2 xz){
 // 10 m posts cannot resolve.
 const float BROW_LO = 2.0;     // m above still water; below this, untouched
 float browSharpen(float e){
-  if (u_brow <= 0.0) return e;                       // untouched when off
   float a = e - u_waterLevel;
   float top = max(u_browPlateauM, BROW_LO + 0.5);
-  if (a <= BROW_LO || a >= top) return e;
-  float t = (a - BROW_LO) / (top - BROW_LO);
+  // clamp keeps pow() defined outside the band, where its result is unused
+  float t = clamp((a - BROW_LO) / (top - BROW_LO), 0.0, 1.0);
   float s = pow(t, mix(1.0, 0.35, clamp(u_brow, 0.0, 1.0)));
-  return u_waterLevel + BROW_LO + (top - BROW_LO) * s;
+  // untouched when off, and outside the band
+  return (u_brow <= 0.0 || a <= BROW_LO || a >= top)
+    ? e : u_waterLevel + BROW_LO + (top - BROW_LO) * s;
 }
 
 // Seabed elevation, metres NAVD88 (positive = dry land above the datum).
@@ -858,7 +862,7 @@ float psiLookup(float zc){
 // seaward and flanks wrap into deeper channels); soft-bounded so rayPhase remains
 // strictly monotone in z.
 float reefPhaseBend(vec2 xz){
-  if (u_crestWarp <= 0.0 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_bedShape > 0.5 || u_aframe > 0.5) return 0.0;
+  bool off = u_crestWarp <= 0.0 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_bedShape > 0.5 || u_aframe > 0.5;
   float anom = bedAnomM(xz);
   float dep = max(modelDepthM(xz), 0.8);
   float kk = kLocalAt(xz);
@@ -866,8 +870,7 @@ float reefPhaseBend(vec2 xz){
   float rel = clamp(anom / max(dep, 1.8), -0.50, 0.55);
   float raw = 0.5 * kk * rel * 36.0 * shoalW * clamp(u_crestWarp, 0.0, 1.5);
   float outPhi = 0.90 * raw / (0.90 + abs(raw));
-  if (!(outPhi == outPhi)) outPhi = 0.0;
-  return outPhi;
+  return (off || !(outPhi == outPhi)) ? 0.0 : outPhi;
 }
 
 float rayPhase(vec2 xz){
@@ -884,7 +887,6 @@ float rayPhase(vec2 xz){
 // when u_crestWarp == 0 (#warp=0).
 void crestWarpState(vec2 xz, float t, out float phaseDelta, out float ampScale){
   float warp = clamp(u_crestWarp, 0.0, 1.5);
-  if (warp <= 0.001) { phaseDelta = 0.0; ampScale = 1.0; return; }
   float w = 2.0*PI/max(u_T, 1.0);
   float phi = swellPhi();
   float cp = cos(phi), sp = sin(phi);
@@ -902,8 +904,9 @@ void crestWarpState(vec2 xz, float t, out float phaseDelta, out float ampScale){
   float rmsNorm = inversesqrt(1.0 + a1*a1 + a2*a2 + a3*a3);
   phaseDelta = atan(S, max(C, 0.30));
   ampScale   = sqrt(C*C + S*S) * rmsNorm;
-  if (!(phaseDelta == phaseDelta)) phaseDelta = 0.0;
-  if (!(ampScale == ampScale)) ampScale = 1.0;
+  bool off = warp <= 0.001;
+  if (off || !(phaseDelta == phaseDelta)) phaseDelta = 0.0;
+  if (off || !(ampScale == ampScale)) ampScale = 1.0;
 }
 float crestPhaseWarp(vec2 xz, float t){
   float dp, amp;
@@ -961,9 +964,7 @@ float setPhase(float s, float t){
 // deep water approaches 2*tauP, while surf-zone envelopes slow to stay locked
 // behind refracted crests instead of rushing ahead at deep-water 11 m/s.
 float setPhaseAt(vec2 xz, float t){
-  if (u_cgLegacy > 0.5 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_setAnchor < 0.5) {
-    return setPhase(rayS(xz), t);
-  }
+  bool legacy = u_cgLegacy > 0.5 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_setAnchor < 0.5;
   float w = 2.0*PI/max(u_T, 1e-3);
   float tauP = rayPhase(xz)/w;
   float tauPRef = u_setRefPhase/w;
@@ -974,7 +975,7 @@ float setPhaseAt(vec2 xz, float t){
     ? 0.5*(1.0/nRef + 1.0/nLoc)
     : mix(1.0/nRef, 1.0/nLoc, 0.65);
   float tauG = SET_ANCHOR_S + dTauP*clamp(invN, 1.0, 2.0);
-  return 2.0*PI*u_dF*(t - tauG);
+  return legacy ? setPhase(rayS(xz), t) : 2.0*PI*u_dF*(t - tauG);
 }
 
 // Modulation depth u_setDepth (see its header): peak is (1-m)+m = 1 for every

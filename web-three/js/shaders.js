@@ -558,6 +558,13 @@ float crestCeilM(vec2 xz0){
 // slope), so nothing here depends on grid resolution.
 // Outs are the model's bookkeeping at the SOURCE point (Tessendorf: material
 // properties travel with the displaced point), already far-faded.
+// Central-difference stencil: 0 = the point itself, then +x, -x, +z, -z.
+vec2 fdTapDir(int i){
+  return i == 0 ? vec2(0.0)
+       : i == 1 ? vec2(1.0, 0.0) : i == 2 ? vec2(-1.0, 0.0)
+       : i == 3 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+}
+
 vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float brk, out float crest, out float aer, out float curl){
   float fade = farFadeAt(xz0);
   aer = 0.0;
@@ -567,27 +574,45 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
     return vec3(xz0.x, 0.0, xz0.y);
   }
 
-  float carrierAmp;
-  float h = ocean(xz0, t, foam, pocket, brk, crest, carrierAmp);
+  // Horizontal height gradient by central FD. e = 2 m: well under LAM/8 so
+  // the carrier slope is resolved, but above the finest bore/chop noise so
+  // the offset field stays smooth instead of shredding the mesh.
+  //
+  // ONE ocean() call site, in a loop whose bound the compiler cannot see
+  // (2026-12-29). Direct3D's shader compiler, which Chrome, Edge and Firefox
+  // use on Windows, inlines every call. Five taps here times three FD taps in
+  // main() was 15 copies of the wave model, over a minute of compile; the
+  // browser's GPU watchdog killed the context first and the page stayed black.
+  // A constant bound would be unrolled back into the same 15 copies.
+  // Tap 0 is this vertex. Taps 1-4 are the gradient, which only the #amp=0
+  // arm reads (lam*grad below), so the shipped arm stops after tap 0.
+  float e = 2.0;
+  float carrierAmp = 0.0, h = 0.0;
+  foam = 0.0; pocket = 0.0; brk = 0.0; crest = 0.0;
+  vec2 grad = vec2(0.0);
 #ifdef POCKET_SCOOP
-  // ocean() leaves these for the vertex it just drew; the oceanH taps below
-  // overwrite them, so copy now (see pocketScoopWindow in model-glsl.js).
-  float scoopTheta  = g_scoopTheta;
-  float scoopAmp    = g_scoopAmp;
-  float scoopExcess = g_scoopExcess;
+  // ocean() leaves these for the vertex it just drew; the gradient taps
+  // overwrite them, so tap 0 copies them (see pocketScoopWindow in model-glsl.js).
+  float scoopTheta = 0.0, scoopAmp = 0.0, scoopExcess = 0.0;
   // Weight of the attached body's compaction at this vertex (BREAKING_BODY
   // builds set it). The body owns those points and its fillet owns its toe;
   // the ray slide below stands aside there so the two do not compound.
   float scoopHold = 0.0;
 #endif
-
-  // horizontal height gradient by central FD. e = 2 m: well under LAM/8 so
-  // the carrier slope is resolved, but above the finest bore/chop noise so
-  // the offset field stays smooth instead of shredding the mesh.
-  float e = 2.0;
-  vec2 grad = vec2(
-    oceanH(xz0 + vec2(e, 0.0), t) - oceanH(xz0 - vec2(e, 0.0), t),
-    oceanH(xz0 + vec2(0.0, e), t) - oceanH(xz0 - vec2(0.0, e), t)) / (2.0*e);
+  int oceanTaps = u_carrierAmp > 0.5 ? 1 : 5;
+  for (int i = 0; i < oceanTaps; i++) {
+    vec2 tapDir = fdTapDir(i);
+    float fT, pT, bT, cT0, aT;
+    float hT = ocean(xz0 + e*tapDir, t, fT, pT, bT, cT0, aT);
+    if (i == 0) {
+      h = hT; foam = fT; pocket = pT; brk = bT; crest = cT0; carrierAmp = aT;
+#ifdef POCKET_SCOOP
+      scoopTheta = g_scoopTheta; scoopAmp = g_scoopAmp; scoopExcess = g_scoopExcess;
+#endif
+    }
+    grad += hT*tapDir;
+  }
+  grad /= 2.0*e;
 
   // lambda ramps with steepness near the break line (same shoaling e-fold the
   // model uses to grow the wave), and the pocket term pushes it PAST the cusp
@@ -827,12 +852,20 @@ vec3 choppyPos(vec2 xz0, float t, out float foam, out float pocket, out float br
   // residual fold of a few metres remains (TUBE_MESH_2026-09-24.md).
   S = min(S, mix(1.0, clamp(u_tubeS, 0.05, 1.0), tubeGate));
 #endif
-  vec2 phaseGrad = vec2(
-    wavePhaseAt(xz0 + vec2(e, 0.0), t) - wavePhaseAt(xz0 - vec2(e, 0.0), t),
-    wavePhaseAt(xz0 + vec2(0.0, e), t) - wavePhaseAt(xz0 - vec2(0.0, e), t)) / (2.0*e);
+  // One wavePhaseAt() call site, for the same compiler reason as ocean() above.
+  vec2 phaseGrad = vec2(0.0);
+  float phase0 = 0.0;
+  int phaseTaps = u_T > 0.0 ? 5 : 1;   // always 5: a bound the compiler cannot unroll
+  for (int i = 0; i < phaseTaps; i++) {
+    vec2 tapDir = fdTapDir(i);
+    float phaseT = wavePhaseAt(xz0 + e*tapDir, t);
+    if (i == 0) phase0 = phaseT;
+    phaseGrad += phaseT*tapDir;
+  }
+  phaseGrad /= 2.0*e;
   float pgLen = length(phaseGrad);
   vec2 waveDir = pgLen > 1e-4 ? (phaseGrad / pgLen) : vec2(0.0, 1.0);
-  float thetaRaw = 2.0*PI/u_T*t - wavePhaseAt(xz0, t);
+  float thetaRaw = 2.0*PI/u_T*t - phase0;
   float lam    = S / (aEst * kk * kk);
 
   vec2 off = lam * grad;
@@ -1718,29 +1751,32 @@ void main() {
   // geometry is authored in world metres on the XZ stage (see main.js), so
   // position.xz IS the model coordinate — no extra transform to keep in sync
   vec2 xz = position.xz;
-#ifdef BREAKING_BODY
-  xz = breakingSampleXZ(xz, u_time);
-#endif
 
-  float foam, pocket, brk, crest, land, aer, curl;
-  vec3 P = surfacePos(xz, u_time, foam, pocket, brk, crest, land, aer, curl);
-
-  // normals by finite differences on the DISPLACED positions (spec M2) — the
+  // Normals by finite differences on the DISPLACED positions (spec M2) — the
   // height-only FD of M1 is blind to the fold. Forward differences at one
   // core cell: central would push the (already 3x M1) vertex cost to 5x for
   // a half-cell phase shift invisible at ~1.2 m cells.
-  float f2, p2, b2, c2, l2, a2, k2;
+  // Tap 0 is the vertex, 1 and 2 its +x and +z neighbours. One surfacePos()
+  // call site in an un-unrollable loop: see choppyPos for why.
+  // Under BREAKING_BODY the tangents follow the same adaptive sampling map as
+  // the vertices. Keeping the old 1.6 m FD after compression would erase the
+  // resolved rounded cap.
+  float foam = 0.0, pocket = 0.0, brk = 0.0, crest = 0.0, land = 0.0, aer = 0.0, curl = 0.0;
+  vec3 P = vec3(0.0), Px = vec3(0.0), Pz = vec3(0.0);
+  int surfaceTaps = u_cell.x > 0.0 ? 3 : 1;   // always 3
+  for (int i = 0; i < surfaceTaps; i++) {
+    vec2 tapXZ = position.xz + (i == 1 ? vec2(u_cell.x, 0.0) : i == 2 ? vec2(0.0, u_cell.y) : vec2(0.0));
 #ifdef BREAKING_BODY
-  // Tangents follow the same adaptive sampling map as the vertices. Keeping
-  // the old 1.6 m FD after compression would erase the resolved rounded cap.
-  vec2 sampleX = breakingSampleXZ(position.xz + vec2(u_cell.x, 0.0), u_time);
-  vec2 sampleZ = breakingSampleXZ(position.xz + vec2(0.0, u_cell.y), u_time);
-  vec3 Px = surfacePos(sampleX, u_time, f2, p2, b2, c2, l2, a2, k2);
-  vec3 Pz = surfacePos(sampleZ, u_time, f2, p2, b2, c2, l2, a2, k2);
-#else
-  vec3 Px = surfacePos(xz + vec2(u_cell.x, 0.0), u_time, f2, p2, b2, c2, l2, a2, k2);
-  vec3 Pz = surfacePos(xz + vec2(0.0, u_cell.y), u_time, f2, p2, b2, c2, l2, a2, k2);
+    tapXZ = breakingSampleXZ(tapXZ, u_time);
 #endif
+    float fT, pT, bT, cT, lT, aT, kT;
+    vec3 Pt = surfacePos(tapXZ, u_time, fT, pT, bT, cT, lT, aT, kT);
+    if (i == 0) {
+      P = Pt; xz = tapXZ;
+      foam = fT; pocket = pT; brk = bT; crest = cT; land = lT; aer = aT; curl = kT;
+    } else if (i == 1) Px = Pt;
+    else Pz = Pt;
+  }
   vec3 N = cross(Pz - P, Px - P);            // +y up for an unfolded surface
   if (!(dot(N, N) > 1e-12)) N = vec3(0.0, 1.0, 0.0);   // degenerate fold cell
   N = normalize(N);
@@ -2178,18 +2214,37 @@ void main() {
   // ocean()'s residue decays on (rayS comes with the spliced MODEL_GLSL), so
   // the fragment ages in lockstep with the model's own foam decay.
   float wA = 2.0*PI/u_T;
-  float rawPhaseAge = mod(wA*t - wavePhaseAt(sourceXZ, t), 2.0*PI)/wA;
+  float eC = 2.0;
+  // Every wavePhaseAt() this shader needs, from ONE call site in a loop the
+  // compiler cannot unroll (2026-12-29). Ten inlined copies overflowed the
+  // stack of Direct3D's shader compiler on Windows, which took the browser's
+  // GPU process down and left the page black. See choppyPos, same reason.
+  //   0: this point   1-4: central differences   5, 6: the break line at x +/- eC
+  vec2 lineXZp = vec2(sourceXZ.x + eC, breakLine(sourceXZ.x + eC));
+  vec2 lineXZm = vec2(sourceXZ.x - eC, breakLine(sourceXZ.x - eC));
+  float phaseHere = 0.0, linePhaseD = 0.0;
+  vec2 pgFace = vec2(0.0);
+  int phaseTaps = u_T > 0.0 ? 7 : 1;   // always 7
+  for (int i = 0; i < phaseTaps; i++) {
+    vec2 tapDir = i > 4 ? vec2(0.0)
+                : i == 1 ? vec2(1.0, 0.0) : i == 2 ? vec2(-1.0, 0.0)
+                : i == 3 ? vec2(0.0, 1.0) : i == 4 ? vec2(0.0, -1.0) : vec2(0.0);
+    vec2 tapXZ = i == 5 ? lineXZp : i == 6 ? lineXZm : sourceXZ + eC*tapDir;
+    float phaseT = wavePhaseAt(tapXZ, t);
+    if (i == 0) phaseHere = phaseT;
+    pgFace += phaseT*tapDir;
+    linePhaseD += i == 5 ? phaseT : i == 6 ? -phaseT : 0.0;
+  }
+  pgFace /= 2.0*eC;
+  float rawPhaseAge = mod(wA*t - phaseHere, 2.0*PI)/wA;
   // crestClockS ramps the sawtooth across its wrap: ageK below is a 0/1 LOOK
   // flip (erosion amplitude, threshold width, and a 2x aftermath multiplier),
   // so the raw mod() drew the hardest edge in the frame along the crest line.
   // See crestClockS in model-glsl.js for the measurement; #wrap=0 reverts.
-  float tSince = crestClockS(mod(wA*t - rayPhase(sourceXZ), 2.0*PI)/wA);
-  tSince = crestClockS(mod(wA*t - wavePhaseAt(sourceXZ, t), 2.0*PI)/wA);
+  float tSince = crestClockS(rawPhaseAge);
   vec4 lifeC = breakerLifecycleAtX(sourceXZ.x, t);
-  float eC = 2.0;
   float wC = 2.0*PI/u_T;
-  float dSdxC = abs(wavePhaseAt(vec2(sourceXZ.x + eC, breakLine(sourceXZ.x + eC)), t)
-                  - wavePhaseAt(vec2(sourceXZ.x - eC, breakLine(sourceXZ.x - eC)), t)) / (2.0*eC);
+  float dSdxC = abs(linePhaseD) / (2.0*eC);
   float pocketGateF = max(breakerCausalGate(lifeC.x),
                           breakerLeadGate(lifeC.x, dSdxC));
   float foamPocketF = vPocket * pocketGateF;
@@ -2712,15 +2767,11 @@ void main() {
   vec3 Ng = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);   // wave-scale normal
   vec3 N = normalize(vec3(Ng.x - g.x, Ng.y, Ng.z - g.y)); // + ripple detail
   // Wave-aligned tangent frame (T along crest, B downhill) for steep-face gnoise ripples & streaks.
-  float ePG = 2.0;
-  vec2 pgFace = vec2(
-    wavePhaseAt(sourceXZ + vec2(ePG, 0.0), t) - wavePhaseAt(sourceXZ - vec2(ePG, 0.0), t),
-    wavePhaseAt(sourceXZ + vec2(0.0, ePG), t) - wavePhaseAt(sourceXZ - vec2(0.0, ePG), t)
-  ) / (2.0 * ePG);
+  // pgFace, the phase gradient, comes from the tap loop above.
   vec2 waveDirF = length(pgFace) > 1e-4 ? normalize(pgFace) : vec2(0.0, 1.0);
   vec2 crestHoriz = vec2(-waveDirF.y, waveDirF.x);
   float uCrest = dot(sourceXZ, crestHoriz);
-  float facePhase = mod(wA * t - wavePhaseAt(sourceXZ, t) + PI, 2.0 * PI) - PI;
+  float facePhase = mod(wA * t - phaseHere + PI, 2.0 * PI) - PI;
   float faceArc = (-facePhase) * (LAM / (2.0 * PI));
   float flatWater = smoothstep(0.76, 0.96, abs(Ng.y));
   float faceRippleK = u_froth * (1.0 - flatWater) * (1.0 - clamp(foamM, 0.0, 1.0)) * detailVis;
@@ -3214,7 +3265,7 @@ void main() {
     float swashFoot = max(bedFoot, 0.008);
     float swashBreak = (gnoise(worldXZ * 0.09 + vec2(0.0, -t * 0.16)) - 0.5) * 0.13
                      + (gnoise(worldXZ * 0.32 + vec2(t * 0.06, -t * 0.22)) - 0.5) * 0.07;
-    float swashPhase = 0.05 * cos(wA * t - wavePhaseAt(sourceXZ, t));
+    float swashPhase = 0.05 * cos(wA * t - phaseHere);
     float swashZ = bedYf + swashBreak + swashPhase;
     float rimLo = smoothstep(-0.22 - swashFoot, -0.05, swashZ);
     float rimHi = 1.0 - smoothstep(-0.01, 0.045 + swashFoot, swashZ);
@@ -3511,12 +3562,45 @@ void main(){
   float kz     = max(kk*cos(swellPhi()), 0.25*kk);
   float zc     = zb + thetaW/kz;
 
-  // Both ends of the curtain are the shipped surface itself.
-  float f1, p1, b1, c1, l1, a1, curlT;
-  vec3 Ptip = surfacePos(vec2(x0, zc), u_time, f1, p1, b1, c1, l1, a1, curlT);
-  float hC   = crestCeilM(vec2(x0, zc));
-  float f2, p2, b2, c2, l2, a2, k2;
-  vec3 Pland = surfacePos(vec2(x0, zc + CURT_REACH*hC), u_time, f2, p2, b2, c2, l2, a2, k2);
+  // Both ends of the curtain are the shipped surface itself. WHERE and WHEN
+  // they are sampled depends on the handoff (below), so settle that first and
+  // evaluate the surface once per end, from one call site: four inlined
+  // copies of the wave model took Direct3D's compiler over a minute (see
+  // choppyPos).
+  float hC      = crestCeilM(vec2(x0, zc));
+  vec2  tipXZ   = vec2(x0, zc);
+  vec2  landXZ  = vec2(x0, zc + CURT_REACH*hC);
+  float tipTime = u_time;
+#ifdef BREAKING_BODY
+  // A shutting section uses the same one-way handoff without opting into
+  // the classic barrel profile. Visibility still comes from the actual curl
+  // and surface contact below; section character cannot mint a curtain.
+  bool handoff = max(classicDescentWeightAt(x0), sectionShut(x0)
+                   * step(0.5, u_onset) * step(0.5, u_curl)) > 0.0;
+#else
+  bool handoff = classicDescentWeightAt(x0) > 0.0;
+#endif
+  vec4  landing = breakerLandingFrameAt(x0, u_time);
+  float age     = landing.z + CRASH_PEAK_S;
+  float endAge  = CRASH_PEAK_S + 1.5*CRASH_SIGMA_S;
+  bool airborne = handoff && age > 0.0 && age < endAge;
+  if (airborne) {
+    // Once the source has released, sample its impact pose. The current
+    // grid's later unbending must not pull an airborne sheet back uphill.
+    tipTime = u_time - max(landing.z, 0.0);
+    tipXZ.y = age < CRASH_PEAK_S ? zc : landing.w;
+    landXZ.y = landing.x;
+  }
+  float l1 = 0.0, l2 = 0.0, curlT = 0.0;
+  vec3 Ptip = vec3(0.0), Pland = vec3(0.0);
+  int endTaps = u_T > 0.0 ? 2 : 1;   // always 2: a bound the compiler cannot unroll
+  for (int i = 0; i < endTaps; i++) {
+    float fT, pT, bT, cT, lT, aT, kT;
+    vec3 Pt = surfacePos(i == 0 ? tipXZ : landXZ, i == 0 ? tipTime : u_time,
+                         fT, pT, bT, cT, lT, aT, kT);
+    if (i == 0) { Ptip = Pt; l1 = lT; curlT = kT; }
+    else { Pland = Pt; l2 = lT; }
+  }
 
   // Overturn gate: full curtain only where the lip is genuinely over
   // (curl = th/PI; 0.35 turns = 63 deg). Land kills it — a lip clamped to
@@ -3556,31 +3640,10 @@ void main(){
   // the top edge clears toward the landing after impact instead of retrieving
   // the bottom edge when curl fades. Every value is a function of local age;
   // no accumulated state, new event clock, or retiming of splash/foam.
-#ifdef BREAKING_BODY
-  float curtainDescent = classicDescentWeightAt(x0);
-  // A shutting section uses the same one-way handoff without opting into
-  // the classic barrel profile. Visibility still comes from the actual curl
-  // and surface contact below; section character cannot mint a curtain.
-  curtainDescent = max(curtainDescent, sectionShut(x0)
-                    * step(0.5, u_onset) * step(0.5, u_curl));
-  if (curtainDescent > 0.0) {
-#else
-  if (classicDescentWeightAt(x0) > 0.0) {
-#endif
-    vec4 landing = breakerLandingFrameAt(x0, u_time);
-    float age = landing.z + CRASH_PEAK_S;
-    float endAge = CRASH_PEAK_S + 1.5*CRASH_SIGMA_S;
+  if (handoff) {
     vCurtA = 0.0;
     vG = age >= endAge ? 1.0 : 0.0;
-    if (age > 0.0 && age < endAge) {
-      // Once the source has released, sample its impact pose. The current
-      // grid's later unbending must not pull an airborne sheet back uphill.
-      float sourceTime = u_time - max(landing.z, 0.0);
-      float sourceZ = age < CRASH_PEAK_S ? zc : landing.w;
-      Ptip = surfacePos(vec2(x0, sourceZ), sourceTime,
-                        f1, p1, b1, c1, l1, a1, curlT);
-      Pland = surfacePos(vec2(x0, landing.x), u_time,
-                         f2, p2, b2, c2, l2, a2, k2);
+    if (airborne) {
 #ifdef BREAKING_BODY
       float receiverSource, receiverValid;
       // Solve only for an actually turned lip. The source clock and source

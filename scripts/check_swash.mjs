@@ -98,7 +98,11 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`${BASE}#preset=${PRESET}&cam=free&hud=0&sim=${T0}`, { waitUntil: 'load' });
+// A cold browser compiles the shaders first, and nothing is drawn until then.
+const drawn = () => page.waitForFunction(() => window.__pointbreak?.ready(), null, { timeout: 120000 });
+await drawn();
 await page.reload({ waitUntil: 'load' });
+await drawn();
 await page.waitForTimeout(2400);
 await page.evaluate(() => { window.__pointbreak.state.speed = 0; });
 

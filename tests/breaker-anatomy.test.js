@@ -38,7 +38,7 @@ test('crest smoothing cannot rejuvenate foam ahead of the zipper', () => {
   // of the next head. Wrapping that clock mapped near-T back toward zero and
   // painted bright comet foam on the unbroken side (the chasing-foam defect).
   assert.match(model, /float tSince = crestClockS\(mod\(thetaL, 2\.0\*PI\)\/w\);/);
-  assert.match(shaders, /float tSince = crestClockS\(mod\(wA\*t - rayPhase\(sourceXZ\), 2\.0\*PI\)\/wA\);/);
+  assert.match(shaders, /float rawPhaseAge = mod\(wA\*t - phaseHere, 2\.0\*PI\)\/wA;[\s\S]{0,600}?float tSince = crestClockS\(rawPhaseAge\);/);
   assert.match(model, /float cometClk = life\.x;/);
   assert.match(shaders, /float lifeClk = lifeC\.x;/);
   assert.doesNotMatch(model, /crestClockS\(life\.x\)/);
@@ -438,7 +438,7 @@ test('impactSourceAt reads the lifecycle clock and the curtain landing, not a se
   // CURTAIN_VERT, never redeclared in the renderer.
   assert.match(model, /const float CURT_REACH = 0\.9;/);
   assert.doesNotMatch(shaders, /const float CURT_REACH/);
-  assert.match(shaders, /Pland = surfacePos\(vec2\(x0, zc \+ CURT_REACH\*hC\)/);
+  assert.match(shaders, /landXZ  = vec2\(x0, zc \+ CURT_REACH\*hC\);[\s\S]*?surfacePos\(i == 0 \? tipXZ : landXZ,/);
   assert.match(model, /float zL   = zc \+ CURT_REACH\*hC;/);
   assert.match(model, /geo\.z = landHere\.x;/);
   assert.match(model, /zr = land0\.x \+ vel\.y\*tau;/);
