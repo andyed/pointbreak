@@ -1028,3 +1028,16 @@ notes = "Leftover 5 of the 2026-12-26 cleanup. Five cooperating layers: surface 
 done_when = [
   { id = "one-clock", text = "Changing the foam lifetime in one place changes the surface foam, the carpet and the volumes together, shown at the same clock." },
 ]
+
+[item.windows-shader-compile]
+area = "platform"
+title = "The model draws on Windows, in every mode, without a minute's wait on the first visit"
+kind = "fix"
+asked = "Andy, 2026-12-29, on the Windows shader fix: just ship it"
+relates = ["drawn-frame-gate", "bp-swept-breaker"]
+notes = "Unplaced. Chrome on Windows compiles WebGL through Microsoft's FXC, which inlines every call and unrolls constant loops; the main water program lost the graphics context and the canvas stayed black. Implemented in a1fff51 (on main) and live in the site's 3051a02 on 2026-12-29: one call site per expensive function in loops FXC cannot unroll, background compile, a building notice, tests/shader-compile-cost.test.js. Validated on one machine (RTX 5070 Ti, Chrome, D3D11): all 7 presets draw on the live site. Open: the first live visit took 53 s to compile; #tube=1 did not draw within 80 s and #breaking=1 gave no result, and #breaking=1 has no old/new picture comparison; Macs, Edge, Firefox and other Windows machines are untried. About 50 capture scripts use fixed waits and may photograph the building notice on a cold browser; they can wait on __pointbreak.ready() as check_swash.mjs does."
+done_when = [
+  { id = "presets", text = "All seven presets draw in Chrome on Windows with no lost context." },
+  { id = "opt-in", text = "#tube=1 and #breaking=1 draw in Chrome on Windows, and #breaking=1 matches the old shader's picture at the same clock." },
+  { id = "mac", text = "The live page looks and runs as before on a Mac." },
+]
