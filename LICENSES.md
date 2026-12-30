@@ -79,6 +79,12 @@ downloads under `candidates/*/raw/` are gitignored, not redistributed.
 https://github.com/mrdoob/three.js — see `web-three/vendor/VENDOR.md` for the
 pinned version and source URLs.
 
+`web-three/js/fft-sea.js` is a port of the `SpectralCascade` class in
+**ocean-simulation**, MIT License, Copyright © 2026 Techartist.
+https://github.com/iamtechartist/ocean-simulation — the file's header says what
+was kept and what was changed, and carries the full MIT notice. Our changes to
+it are MIT under this repository's [LICENSE](LICENSE).
+
 ## Sources that are cited, not redistributed
 
 `docs/research/` cites published guides and papers (Surfer.com, Sunny

@@ -120,6 +120,10 @@ what one seabed does to that swell.
   our looping view from inside a striped tube, in HTML and CSS with no script.
   A drawing, not a wave model.
 
+[Open source waves and oceanography](docs/figures/open-source.html) lists the
+open code, research and data a wave model can stand on, with dates, licences
+and which of them this model uses.
+
 The surf science behind the model (Walker's peel angle, Mead & Black's reef
 components, Battjes' Iribarren thresholds, McCowan's breaker index) is cited in
 `docs/MODEL.md`, with reference notes in
@@ -132,5 +136,6 @@ could supply one.
 
 Code, docs and figures: **MIT** ([LICENSE](LICENSE)). The data carries its own
 terms: ODbL 1.0 for the OpenStreetMap-derived files, public domain for the
-NOAA NCEI bathymetry, MIT for vendored three.js. [LICENSES.md](LICENSES.md)
-gives the file-by-file split.
+NOAA NCEI bathymetry, MIT for vendored three.js and for the wind-chop code
+ported from ocean-simulation. [LICENSES.md](LICENSES.md) gives the
+file-by-file split.

@@ -27,6 +27,31 @@
 // side by side), unnormalized, which is why rms is set from the coefficient
 // energy rather than from the Phillips/JONSWAP constant.
 //
+// LICENCE OF THE PORTED CODE. The passes ported from ocean-simulation remain
+// under its MIT licence, whose notice must travel with them:
+//
+//   MIT License
+//
+//   Copyright (c) 2026 Techartist
+//
+//   Permission is hereby granted, free of charge, to any person obtaining a copy
+//   of this software and associated documentation files (the "Software"), to deal
+//   in the Software without restriction, including without limitation the rights
+//   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//   copies of the Software, and to permit persons to whom the Software is
+//   furnished to do so, subject to the following conditions:
+//
+//   The above copyright notice and this permission notice shall be included in all
+//   copies or substantial portions of the Software.
+//
+//   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//   SOFTWARE.
+//
 // RATE INDEPENDENCE. The spectrum evolves on the sim clock (u_time in
 // seconds), not on a per-frame delta: the surface at t is a pure function of
 // t, so #speed and pause behave and headless captures at a fixed #sim match.
