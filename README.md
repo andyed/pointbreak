@@ -116,6 +116,9 @@ what one seabed does to that swell.
   A comparison for visualization, not evidence of the same mechanism here.
 - [Surfline's Pleasure Point cam](https://www.surfline.com/surf-report/pleasure-point/5842041f4e65fad6a7708807):
   what renders are compared with by eye.
+- [The endless barrel, in CSS](https://codepen.io/editor/andy-edmonds/pen/01a2c778-61cb-77fa-b0f9-5bd711616292):
+  our looping view from inside a striped tube, in HTML and CSS with no script.
+  A drawing, not a wave model.
 
 The surf science behind the model (Walker's peel angle, Mead & Black's reef
 components, Battjes' Iribarren thresholds, McCowan's breaker index) is cited in
