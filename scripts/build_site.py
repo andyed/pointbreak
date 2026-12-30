@@ -45,6 +45,7 @@ DEFAULT_OUT = ROOT.parent / 'mindbendingpixels-www' / 'pleasurepoint'
 # (source, destination-relative-to-out). Directories copied wholesale.
 ITEMS = [
     ('docs/figures/index.html',        'index.html'),
+    ('docs/figures/open-source.html',  'open-source.html'),  # credits page; gen_open_source.py
     ('docs/figures/og-card.png',       'og-card.png'),
     # Per-app favicons. These and the essay's schema block were once added only
     # in the deployed copy; they live here so a rebuild cannot drop them.
