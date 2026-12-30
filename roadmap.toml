@@ -219,7 +219,7 @@ done_when = [
   { id = "field-band", text = "For a confirmed camera view of the modeled peak, compare the simulated breaking band with the USGS average and variance panels. If camera calibration or matching nearshore spectra are unavailable, label the comparison qualitative; do not infer peel speed or a sea-level effect." },
   { id = "table", text = "A table of first-break position and break-line speed by direction for each of the seven breaks, built by one command" },
 ]
-notes = "Donor: research/ocean/sweep_directions.py and crest_by_direction.py. TODO.md has direction-as-a-condition blocked on B_spot since August; a traced sweep is another route to the same question and may or may not unblock it. Reference: https://github.com/pwittchen/nazarewav.es (visual comparison only; do not port the canyon reflection model). USGS OFR 2007-1270 Figures 14–15: https://pubs.usgs.gov/of/2007/1270/of2007-1270.pdf#page=19. Confirm the camera peak and observation window before matching inputs; the two dates are not a controlled direction or water-level pair."
+notes = "Donor: research/ocean/sweep_directions.py and crest_by_direction.py. TODO.md has direction-as-a-condition blocked on B_spot since August; a traced sweep is another route to the same question and may or may not unblock it. Reference: https://github.com/pwittchen/nazarewav.es (visual comparison only; do not port the canyon reflection model). USGS OFR 2007-1270 Figures 14–15: https://pubs.usgs.gov/of/2007/1270/of2007-1270.pdf#page=19. Confirm the camera peak and observation window before matching inputs; the two dates are not a controlled direction or water-level pair. 2026-12-29: Andy put swell direction at a lower priority, so it has its finish line and no spec. It waits on bp-ray-trace, and no other item waits on it."
 
 # ---- Mission ----
 
@@ -261,7 +261,7 @@ done_when = [
   { id = "sweep", text = "Stepping the clock through one tide cycle moves the break as #tide= does, and the page says when a break goes off its reef" },
   { id = "year", text = "Stepping through twelve months shows the winter and summer swell the SC116 climatology gives, including months too small to break" },
 ]
-notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so. Status 2026-12-10: built and on staging in v0.1.0 (web-three/js/clock.js; #date= and a Date and hour control). The date criterion is met. The sweep criterion is partly exercised (stepped at Second Peak; not stepped at a break that goes off its reef). The year criterion is open: there is no month step and the months too small to break are untested. #date=now follows the wall clock since 9b09768."
+notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so. Status 2026-12-10: built and on staging in v0.1.0 (web-three/js/clock.js; #date= and a Date and hour control). The date criterion is met. The sweep criterion is partly exercised (stepped at Second Peak; not stepped at a break that goes off its reef). The year criterion is open: there is no month step and the months too small to break are untested. #date=now follows the wall clock since 9b09768. 2026-12-29: what is left: step a tide cycle at a break that goes off its reef (Sharks has the narrowest band), and add a month step or run the twelve months by script. A date still draws the typical month and not the swell of that day; docs/DAY_REPLAY_SPEC.md covers that."
 
 [[item.tide-season-clock.receipt]]
 criterion = "date"
@@ -283,7 +283,7 @@ done_when = [
   { id = "ephemeris", text = "Sun azimuth and elevation come from the date, hour and the site's latitude and longitude, in world space" },
   { id = "frames", text = "Dawn, midday and dusk renders are set beside camera frames from the same bay at the same hours" },
 ]
-notes = "Donor: the Steamer Lane sunrise and sunset item (mavericks/roadmap.toml, steamer-lane-sunrise-sunset), still planned there, and its Cowells coast-camera archive of half-hourly stills three miles west (research/steamer-lane/cowells-coastcam). The reference frames are the reusable part. TODO.md:168: the sun azimuth here is authored in stage space since the unmirror. Status 2026-12-10: the ephemeris criterion is met and staged in v0.1.0 (one u_sunDir uniform, each break's compass basis). The frames criterion is open: nothing has been set beside the Cowells stills. Sky colour and brightness do not follow the hour. A night light (9b09768, #nightlight=1, on in the screensaver) cross-fades to one constant lamp after sunset; Andy asked for it as a v1 pretence."
+notes = "Donor: the Steamer Lane sunrise and sunset item (mavericks/roadmap.toml, steamer-lane-sunrise-sunset), still planned there, and its Cowells coast-camera archive of half-hourly stills three miles west (research/steamer-lane/cowells-coastcam). The reference frames are the reusable part. TODO.md:168: the sun azimuth here is authored in stage space since the unmirror. Status 2026-12-10: the ephemeris criterion is met and staged in v0.1.0 (one u_sunDir uniform, each break's compass basis). The frames criterion is open: nothing has been set beside the Cowells stills. Sky colour and brightness do not follow the hour. A night light (9b09768, #nightlight=1, on in the screensaver) cross-fades to one constant lamp after sunset; Andy asked for it as a v1 pretence. 2026-12-29: what is left: the frames criterion only. It needs saved stills from the bay at dawn, midday and dusk beside captures at the same times. Sky colour by hour belongs to bp-sky."
 
 [[item.bp-sun-by-date.receipt]]
 criterion = "ephemeris"
@@ -299,13 +299,15 @@ kind = "feature"
 phase = "backport-2"
 rank = 10
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+spec = "docs/WHITEWATER_SPEC.md"
+relates = ["one-foam-definition", "bore-extent", "curl-promotions"]
 origin = "TODO.md:57"
 docs = ["docs/research/CURL_JURY_2_2026-09-24.md", "docs/research/breaking-foam-volume-2026-10-20.md"]
 done_when = [
   { id = "jury", text = "A jury sitting on the Sewers close camera and the cliff camera no longer names whitewater material as the first defect" },
   { id = "authority", text = "The foam still takes its extent and age from the model's breaking state; nothing in the port is a second break authority" },
 ]
-notes = "First in the sequence because every seat of the second curl jury named it first. Donor: src/foam-field.js and the whitewater mass behind the break sized by the water the wave carries (spray.js), plus the refined face lace. Round 1 brought froth normals and foam antialiasing; this is the body of the foam, not its edge."
+notes = "First in the sequence because every seat of the second curl jury named it first. Donor: src/foam-field.js and the whitewater mass behind the break sized by the water the wave carries (spray.js), plus the refined face lace. Round 1 brought froth normals and foam antialiasing; this is the body of the foam, not its edge. 2026-12-29: spec in docs/WHITEWATER_SPEC.md, shared with one-foam-definition. Foam white is set in at least six places and foam age in three. Andy on this foam: \"foam still seems bolted on\" (2026-08-25); \"foam still feels like a little bug walking the wave tip (breaking foam)\" (2026-09-10). c439dd2 (2026-12-16) added a lace pattern and the lingering foam field with no item trailer; it is related work and no criterion was checked from it."
 
 [item.bp-crest-veil]
 area = "water"
@@ -319,7 +321,7 @@ done_when = [
   { id = "sized", text = "The veil scales with crest height and with the offshore wind component, and is absent in an onshore wind" },
   { id = "small-day", text = "On a small card day the veil does not make a waist-high wave read as a big one" },
 ]
-notes = "Donor: src/spray.js (crest veil per break) and src/spray-rainbow.js. The donor sizes it for 40 to 60 ft faces; here it has to stay honest at Pleasure Point sizes. Status 2026-12-10: staged in v0.1.0 (web-three/js/crest-veil.js): 9,000 stateless puffs that sample the model's own crest, strength from the wind, fogged (b1620fe), with the donor's sea-water rainbow where the sun's position allows (d458ee2). Both criteria are met by test and render; Andy has not judged the look. Changed from the donor: the size gate (0.5 m to 2 m of physical face, donor 0.8 m to 3 m) and the rainbow mix (0.3, donor 0.8)."
+notes = "Donor: src/spray.js (crest veil per break) and src/spray-rainbow.js. The donor sizes it for 40 to 60 ft faces; here it has to stay honest at Pleasure Point sizes. Status 2026-12-10: staged in v0.1.0 (web-three/js/crest-veil.js): 9,000 stateless puffs that sample the model's own crest, strength from the wind, fogged (b1620fe), with the donor's sea-water rainbow where the sun's position allows (d458ee2). Both criteria are met by test and render; Andy has not judged the look. Changed from the donor: the size gate (0.5 m to 2 m of physical face, donor 0.8 m to 3 m) and the rainbow mix (0.3, donor 0.8). 2026-12-29: what is left: Andy looks at the veil on a card day and an overhead day with a north-east wind. Both criteria were met by test and render on 2026-12-10."
 
 [[item.bp-crest-veil.receipt]]
 criterion = "sized"
@@ -348,13 +350,15 @@ kind = "feature"
 phase = "backport-2"
 rank = 15
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+spec = "docs/OBSERVED_WIND_SPEC.md"
+relates = ["second-peak-season-replay"]
 origin = "TODO.md:2296"
 done_when = [
   { id = "one-state", text = "One wind speed and direction feeds the open-sea chop, the whitecaps and the crest veil, with no second wind constant anywhere" },
   { id = "live", text = "With live conditions on, the wind comes from a named station record beside the SC116 swell" },
   { id = "glassy", text = "A zero-wind state draws a glassy sea, the morning the site is known for" },
 ]
-notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make. Status 2026-12-10: staged in v0.1.0 as climatology, not observation: medians by month and hour from NDBC 46092 (web-three/js/wind.js, data/climatology/pp_wind_hourly.js) set the chop, turn the FFT wind sea, and drive whitecaps (d458ee2) and the crest veil. Glassy criterion met. One-state is partly met: the value-noise ripple and the ten Gerstner trains keep their authored directions. Live is open: no observed wind. Andy, 2026-12-10: \"NE is offshore and clean\", applied in 9164aa0 (a wind is off the land by the break's shore or the regional coast). The fetch factor, the speed-to-chop mapping and the whitecap coverage formula (written from memory, not looked up) are assumptions."
+notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make. Status 2026-12-10: staged in v0.1.0 as climatology, not observation: medians by month and hour from NDBC 46092 (web-three/js/wind.js, data/climatology/pp_wind_hourly.js) set the chop, turn the FFT wind sea, and drive whitecaps (d458ee2) and the crest veil. Glassy criterion met. One-state is partly met: the value-noise ripple and the ten Gerstner trains keep their authored directions. Live is open: no observed wind. Andy, 2026-12-10: \"NE is offshore and clean\", applied in 9164aa0 (a wind is off the land by the break's shore or the regional coast). The fetch factor, the speed-to-chop mapping and the whitecap coverage formula (written from memory, not looked up) are assumptions. 2026-12-29: spec in docs/OBSERVED_WIND_SPEC.md. What is left: live, using the National Weather Service station at Watsonville airport (KWVI), which a web page can read directly, while buoy 46092 and the Monterey tide station cannot serve it; and one-state, by turning the ripple texture and the ten wave trains to the wind."
 
 [[item.bp-wind-data.receipt]]
 criterion = "glassy"
@@ -397,13 +401,14 @@ kind = "feature"
 phase = "backport-2"
 rank = 40
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+docs = ["docs/TOUR_DIRECTOR_SPEC.md"]
 relates = ["bp-seabed-under", "bp-auto-director"]
 origin = "TODO.md:2321"
 done_when = [
   { id = "varied", text = "Ten consecutive tour cuts use at least three different transitions" },
   { id = "measured-cams", text = "Lookout and pov stay out of the tour, as CONTROLS.md says" },
 ]
-notes = "Donor: src/waveTour.js and src/tour-transition.js (variable transitions, and the underwater scene that watches the waves go over; the animal scenes do not come across). The screensaver has been this repo's stated mission since 2026-08-11 and the hero read failed on 2026-08-14. Status 2026-12-10: screensaver mode is on staging (9b09768, touch in b363423): #screensaver=1 or the drawer button hides the interface, runs the Tour (now Drone, Cliff, Follow, Dive) on the wall clock, steps breaks with left and right or a swipe with a corner toast, zooms with the wheel or a pinch, and leaves on any other key or a tap. Andy asked for it synced to local time with a constant light at night for v1. Both criteria here are still open: the Tour cuts on a fixed cadence with no varied transitions, and the gliding flight of the donor was not built. Touch was driven with emulated events only."
+notes = "Donor: src/waveTour.js and src/tour-transition.js (variable transitions, and the underwater scene that watches the waves go over; the animal scenes do not come across). The screensaver has been this repo's stated mission since 2026-08-11 and the hero read failed on 2026-08-14. Status 2026-12-10: screensaver mode is on staging (9b09768, touch in b363423): #screensaver=1 or the drawer button hides the interface, runs the Tour (now Drone, Cliff, Follow, Dive) on the wall clock, steps breaks with left and right or a swipe with a corner toast, zooms with the wheel or a pinch, and leaves on any other key or a tap. Andy asked for it synced to local time with a constant light at night for v1. Both criteria here are still open: the Tour cuts on a fixed cadence with no varied transitions, and the gliding flight of the donor was not built. Touch was driven with emulated events only. 2026-12-29: what is left: both criteria. The spec is shared with bp-auto-director because both change the same lines: moves happen in the lull after a wave is spent."
 
 [[item.bp-tour-transitions.receipt]]
 kind = "commit"
@@ -424,11 +429,13 @@ kind = "feature"
 phase = "backport-2"
 rank = 50
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+spec = "docs/UNDERWATER_SPEC.md"
+relates = ["bp-kelp-from-naip"]
 done_when = [
   { id = "bed", text = "The underwater view draws the same CUDEM bed the model breaks on, not a second authored floor" },
   { id = "flora", text = "Flora sits where the survey or imagery puts it, with the source named" },
 ]
-notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view. Survey 2026-12-10 (Andy: \"our underwater experience and seabed floor seem weak compared to elnino, what can we import?\"): today's underwater view is a looking-up pass on the surface with one flat murk tint, and a bed shader built to be seen from above. Four things to bring, in order of gain: (1) src/dolphin/seabed-detail.js, the lit seabed whose rockiness comes from measured slope and ridge curvature, with per-break bedrock shading and low outcrops; its Steamer Lane profile (flat bedded mudstone ledges) is the same geology three miles west; (2) src/dolphin/seabed-flora.js, kelp and surfgrass on the surveyed bed, to stand where this repo's kelp canopy mask already is; (3) the underwater optics in src/water.js (UNDER_EXTINCTION, colour and visibility falling off with distance, glints in the window overhead); (4) the camera-under-wave rule, so the tour can go under on purpose. The donor's sunbeams are Cortes-only and tied to its fish schools. Status 2026-12-10: a first pass is on staging (9e3a105): cam=dive, one underwater optical law (UNDER_GLSL), an underwater seabed path (rockiness measured from the survey's slope and ridge curvature; ledges, ripples, algae and surfgrass generated), and an instanced kelp forest under the canopy mask. The bed criterion is met. The flora criterion is partly met: plants stand where the photo-tuned canopy mask is on, but each plant's exact place is generated. None of the donor's code was used. Open: the kelp is sparse single stems, the bed is bright and low in rock-to-sand contrast, no light shafts."
+notes = "Donor: the surveyed seabed flora and the sculpted reefs (src/seabed.js, src/seafloor.js). Plants and rock only. experiments/aquarium-cutaway-mock.html is this repo's earlier sketch of the same view. Survey 2026-12-10 (Andy: \"our underwater experience and seabed floor seem weak compared to elnino, what can we import?\"): today's underwater view is a looking-up pass on the surface with one flat murk tint, and a bed shader built to be seen from above. Four things to bring, in order of gain: (1) src/dolphin/seabed-detail.js, the lit seabed whose rockiness comes from measured slope and ridge curvature, with per-break bedrock shading and low outcrops; its Steamer Lane profile (flat bedded mudstone ledges) is the same geology three miles west; (2) src/dolphin/seabed-flora.js, kelp and surfgrass on the surveyed bed, to stand where this repo's kelp canopy mask already is; (3) the underwater optics in src/water.js (UNDER_EXTINCTION, colour and visibility falling off with distance, glints in the window overhead); (4) the camera-under-wave rule, so the tour can go under on purpose. The donor's sunbeams are Cortes-only and tied to its fish schools. Status 2026-12-10: a first pass is on staging (9e3a105): cam=dive, one underwater optical law (UNDER_GLSL), an underwater seabed path (rockiness measured from the survey's slope and ridge curvature; ledges, ripples, algae and surfgrass generated), and an instanced kelp forest under the canopy mask. The bed criterion is met. The flora criterion is partly met: plants stand where the photo-tuned canopy mask is on, but each plant's exact place is generated. None of the donor's code was used. Open: the kelp is sparse single stems, the bed is bright and low in rock-to-sand contrast, no light shafts. 2026-12-29: what is left: the flora criterion, and the look (rock and sand contrast, kelp with body). Order of work and what to copy from the game are in docs/UNDERWATER_SPEC.md. bp-kelp-from-naip supplies the canopy positions that the flora criterion asks for."
 
 [[item.bp-seabed-under.receipt]]
 criterion = "bed"
@@ -444,11 +451,12 @@ kind = "feature"
 phase = "backport-2"
 rank = 60
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+relates = ["bp-peel-framing"]
 done_when = [
   { id = "touch", text = "On a phone every tour-eligible preset is one touch away, with no URL edit" },
   { id = "still", text = "The dial sits outside layout flow and nothing moves when it fades in" },
 ]
-notes = "Donor: src/camera-dial.js (hover-revealed and touch dial, 1.8 s idle fade, proximity wake) and the controls shrunk to glyphs. Ten presets here are reachable only through #cam=."
+notes = "Donor: src/camera-dial.js (hover-revealed and touch dial, 1.8 s idle fade, proximity wake) and the controls shrunk to glyphs. Ten presets here are reachable only through #cam=. 2026-12-29: the note above is out of date: the top bar has a camera menu and the drawer has camera buttons, so presets no longer need #cam=. What is left is a dial with an idle fade, and whether it is still wanted beside that menu is a question for Andy."
 
 [item.bp-thermal]
 area = "platform"
@@ -457,11 +465,12 @@ kind = "feature"
 phase = "backport-2"
 rank = 70
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+relates = ["bp-phone-benchmark"]
 done_when = [
   { id = "halt", text = "A hidden tab draws no frames" },
   { id = "phone", text = "Ten minutes of the tour on a phone, off the charger, holds its frame rate or steps down visibly instead of stuttering" },
 ]
-notes = "Donor: src/thermal.js and src/visibility.js. A screensaver is the case that runs longest."
+notes = "Donor: src/thermal.js and src/visibility.js. A screensaver is the case that runs longest. 2026-12-29: halt is probably already true, because drawing runs on animation frames, which browsers stop in a hidden tab; nobody has recorded a check. For phone: the quality step-down only acts during the first seconds and then locks (considerQuality in main.js), so a device that heats up later gets no relief. bp-phone-benchmark is the way to measure it."
 
 # ---- Camera work from the donor (Andy, 2026-12-10). Ranks continue the round 2 sequence. ----
 
@@ -472,13 +481,14 @@ kind = "feature"
 phase = "backport-2"
 rank = 42
 asked = "i think we could also bring some of the camera magic from ENS?"
+spec = "docs/TOUR_DIRECTOR_SPEC.md"
 relates = ["bp-tour-transitions"]
 done_when = [
   { id = "events", text = "Cuts are keyed to model events (a set arriving, the head peeling, a section shutting, the bore running in), read from the model's own state" },
   { id = "hold", text = "No shot is shorter than a stated minimum hold, and the tour never cuts while the head is mid-frame" },
   { id = "measured", text = "Lookout and pov stay out of the rotation and are never re-aimed" },
 ]
-notes = "Donor: the AUTO mode in src/camera.js (autoPick, AUTO_EDIT: opening wide, chase, wide vantage, the exit, with a minimum hold) and finishingTourWave, which keeps the tour on a wave until it is spent. The donor keys its edit to the rider's phase; here the wave's phase is the subject. #cam=tour is today a timed auto-cut."
+notes = "Donor: the AUTO mode in src/camera.js (autoPick, AUTO_EDIT: opening wide, chase, wide vantage, the exit, with a minimum hold) and finishingTourWave, which keeps the tour on a wave until it is spent. The donor keys its edit to the rider's phase; here the wave's phase is the subject. #cam=tour is today a timed auto-cut. 2026-12-29: the donor named above has changed. On 2026-12-19 El Niño Surfer replaced AUTO's rotation of shots (AUTO_EDIT) with one chase that varies its distance (AUTO_BREATHE); the comment there says players disliked the hard cuts. finishingTourWave and tour-transition.js are still current, and the spec uses those."
 
 [item.bp-peel-framing]
 area = "camera"
@@ -487,12 +497,14 @@ kind = "feature"
 phase = "backport-2"
 rank = 44
 asked = "i think we could also bring some of the camera magic from ENS?"
+spec = "docs/PEEL_FRAMING_SPEC.md"
+relates = ["bp-camera-dial"]
 done_when = [
   { id = "portrait", text = "At 390x844 the breaking head is inside the frame at the set peak for every tour-eligible preset at every break" },
   { id = "wide", text = "On an ultrawide window the horizontal field of view is capped, so the wave does not shrink to a strip" },
   { id = "size", text = "Shot distance scales with wave height, so a knee-high month and an overhead day both fill the frame" },
 ]
-notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. Since 2026-12-10 the default is physical scale (physical-scale-default), and the presets were framed for a wave 3.2x taller: the cover camera shows a low swell near the horizon. This item is now what makes the default view read. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before. Status 2026-12-10 (a4cbeef, staged): the size criterion is met for the close-up, which scales with the drawn wave and floats on the surface. Found on the way: the cliff camera stood inside a house at Second Peak since the houses were added, breaking Cliff, Follow and two Tour legs; it now clears the footprints and stands at the cliff edge where blocked. The portrait criterion is open: the fixes were checked in landscape, and the tour's drone leg is a dark, mostly empty frame at 390x844."
+notes = "Donor: titleFov and fitFov (the 16:9 cap), sizeScale, peelPoint and the idle camera that films a breaking wave at every break framed for its screen. Since 2026-12-10 the default is physical scale (physical-scale-default), and the presets were framed for a wave 3.2x taller: the cover camera shows a low swell near the horizon. This item is now what makes the default view read. This repo's cover camera already aims at the set-peak crossing (bakedCoverAim) and scripts/measure_cover_aim.mjs measures in-frame at one aspect; the port extends that check to portrait. Clamp after smoothing, not before. Status 2026-12-10 (a4cbeef, staged): the size criterion is met for the close-up, which scales with the drawn wave and floats on the surface. Found on the way: the cliff camera stood inside a house at Second Peak since the houses were added, breaking Cliff, Follow and two Tour legs; it now clears the footprints and stands at the cliff edge where blocked. The portrait criterion is open: the fixes were checked in landscape, and the tour's drone leg is a dark, mostly empty frame at 390x844. 2026-12-29: what is left: portrait and wide. At 390x844 the presets give about 13 to 31 degrees of horizontal view, by geometry; the numbers and the approach are in docs/PEEL_FRAMING_SPEC.md."
 
 [[item.bp-peel-framing.receipt]]
 criterion = "size"
@@ -521,10 +533,11 @@ kind = "feature"
 phase = "backport-2"
 rank = 62
 asked = "i think we could also bring some of the camera magic from ENS?"
+relates = ["bp-time-scrub"]
 done_when = [
   { id = "moves", text = "A paused frame cycles through several named moves with rests between, and returns to the exact pre-pause pose on resume" },
 ]
-notes = "Donor: src/pauseCam.js (PAUSE_MOVES, glide 6 s, hold 3 s). A frozen breaking wave orbited slowly is the simulation's best still-life, and it is 49 lines."
+notes = "Donor: src/pauseCam.js (PAUSE_MOVES, glide 6 s, hold 3 s). A frozen breaking wave orbited slowly is the simulation's best still-life, and it is 49 lines. 2026-12-29: the donor file still has the four moves, a 6 s glide and a 3 s hold (src/pauseCam.js). Check against bp-time-scrub: dragging the time bar has to hold the camera still."
 
 [item.bp-free-flight]
 area = "camera"
@@ -538,7 +551,7 @@ done_when = [
   { id = "clip", text = "The world-collision clamp still keeps the eye out of the mesh and above the bed" },
   { id = "link", text = "A framed pose can be copied as a URL that reopens on the same view" },
 ]
-notes = "Donor: Q and Z elevation, zoomStep, pinch zoom, and the retained manually framed camera. The permalink criterion is this repo's own: an open-source simulation should let someone send the view they found."
+notes = "Donor: Q and Z elevation, zoomStep, pinch zoom, and the retained manually framed camera. The permalink criterion is this repo's own: an open-source simulation should let someone send the view they found. 2026-12-29: the keys and clip criteria look built: e689dbd and ed16d70 (2026-12-16) added keyboard flight, zoom by wheel and pinch, and region limits, and docs/CONTROLS.md lists them. Neither message has an item trailer, and no criterion was checked. On touch the camera orbits, pans and zooms but does not fly. What is left: link. No URL key carries a camera pose; setView(pos, target) and url-params.js are the places to add one. Found while reading: in the Free and fixed cameras D and S are flight keys, so their shortcuts for condition day and surfer do nothing there."
 
 [item.bp-time-scrub]
 area = "camera"
@@ -547,20 +560,28 @@ kind = "feature"
 phase = "backport-2"
 rank = 66
 asked = "i think we could also bring some of the camera magic from ENS?"
+spec = "docs/TIME_SCRUB_SPEC.md"
+relates = ["bp-pause-moves", "bp-share-clip"]
 depends_on = ["tide-season-clock"]
 done_when = [
   { id = "deterministic", text = "Scrubbing back to a time redraws the same wave as the first pass, to the pixel on a fixed camera" },
   { id = "rate", text = "Speed changes go through the one global speed scale; no constant bakes in a frame rate" },
   { id = "keys", text = "Pause, frame step and one-second step have keys, and the controls cover little of the wave" },
 ]
-notes = "Donor: the replay scrub (timeline, frame steps, 0.5x / 1x / 2x) and its keys. The donor scrubs a recording; here the model is a function of time, so the scrub is the simulation itself. It is also the short-range end of the tide and season clock."
+notes = "Donor: the replay scrub (timeline, frame steps, 0.5x / 1x / 2x) and its keys. The donor scrubs a recording; here the model is a function of time, so the scrub is the simulation itself. It is also the short-range end of the tide and season clock. 2026-12-29: the wave is a function of time but the lingering foam is not: foam-field.js carries it from frame to frame and rebuilds only 24 s after a jump. docs/TIME_SCRUB_SPEC.md says how to make a scrub match."
 
 [item.bp-inset-view]
 area = "camera"
 title = "An inset shows the far vantage while the main view is close, or the reverse"
 kind = "feature"
 asked = "i think we could also bring some of the camera magic from ENS?"
-notes = "Unplaced. Donor: the picture-in-picture wide view (src/pip.js). Here the natural inset is the map or drone view locating the close-up on the point; docs/MAP_VIEW_SPEC.md specifies a map view that was never built, and that comes first."
+docs = ["docs/MAP_VIEW_SPEC.md"]
+notes = "Unplaced. Donor: the picture-in-picture wide view (src/pip.js). Here the natural inset is the map or drone view locating the close-up on the point; docs/MAP_VIEW_SPEC.md specifies a map view that was never built, and that comes first. 2026-12-29: docs/MAP_VIEW_SPEC.md comes first, as the note above says."
+done_when = [
+  { id = "find", text = "With a close camera on, a small inset shows where on the point it is looking, and with a far camera on it shows the breaking head. Checked in a browser at 16:9 and at 390x844." },
+  { id = "cost", text = "The inset draws the scene no more than 10 times a second, and frame time with it on and off is recorded at the Drone camera on the development Mac." },
+  { id = "off", text = "The inset is absent from the screensaver and from the embedded essay views." },
+]
 
 # ---- This repo's own open work, from the head of TODO.md ----
 
@@ -568,9 +589,15 @@ notes = "Unplaced. Donor: the picture-in-picture wide view (src/pip.js). Here th
 area = "water"
 title = "Decide which curl flags become default: gapfix, sectioncurl, bore"
 kind = "decision"
+relates = ["bp-whitewater-body"]
 origin = "TODO.md:53"
 docs = ["docs/research/CURL_JURY_2_2026-09-24.md", "docs/research/SECTION_GAP_FOAM_2026-09-24.md", "docs/research/BORE_2026-09-24.md"]
 waiting_on = { who = "owner", since = 2026-09-24, question = "Promote #gapfix=1 (no cost found), #sectioncurl=1 (Sewers knuckle, invisible from the cliff) and #bore=1 (passes the site test, costs composition until its extent is fixed)?" }
+done_when = [
+  { id = "ruling", text = "Andy has said on, off or delete for sectioncurl and bore after seeing each flag in motion at Sewers and at the Second Peak cliff." },
+  { id = "clean", text = "Each flag ruled on is either the default with its revert listed in CONTROLS.md, or removed from the shader. npm test passes." },
+]
+notes = "2026-12-29: the question above is partly out of date. gapfix has been on by default since 08536d2 (2026-12-16), with #gapfix=0 as the revert, so sectioncurl and bore are the two left. The whitewater spec recommends turning bore on together with the new foam material."
 
 [item.bore-extent]
 area = "water"
@@ -578,7 +605,13 @@ title = "The bore is thick for the head's life and confined to the live head's l
 kind = "fix"
 origin = "TODO.md:59"
 relates = ["curl-promotions", "bp-whitewater-body"]
-docs = ["docs/research/BORE_2026-09-24.md"]
+docs = ["docs/research/BORE_2026-09-24.md", "docs/WHITEWATER_SPEC.md"]
+done_when = [
+  { id = "size", text = "At the Second Peak cliff rig used by the bore study, the roll measures 0.5 to 0.65 of the face height for 7.5 s behind the head, using scripts/measure_bore_frames.py on fresh captures." },
+  { id = "live-head", text = "From the cliff only the line with a live head carries a full roll; inner lines carry aged foam. Checked on the same captures." },
+  { id = "crest", text = "The top of the roll sits 0.05 to 0.1 of a face height below the crest, so the lip still stands above it." },
+]
+notes = "2026-12-29: the finish line uses the sizes in the second jury report and the bore study. Best done as step 3 of docs/WHITEWATER_SPEC.md."
 
 [item.face-shading]
 area = "water"
@@ -596,6 +629,11 @@ title = "The knuckle carries a scalloped bright lip line on the grid, not only o
 kind = "fix"
 origin = "TODO.md:64"
 relates = ["bp-tube-look"]
+done_when = [
+  { id = "edge", text = "On the grid at the Second Peak cliff rig, the knuckle carries a bright uneven edge a few percent of the face height thick, with no tube ribbon drawn. Checked on captures at the jury clocks." },
+  { id = "life", text = "Hooks along that edge last 0.3 to 0.7 s, measured on a frame sequence at 30 frames a second." },
+  { id = "andy", text = "Andy watches it in motion and says whether it reads as a lip or as an outline." },
+]
 
 [item.lip-to-trough-curve]
 area = "water"
@@ -604,11 +642,24 @@ kind = "fix"
 asked = "Also the curve is too right angle — we could mod that eh?"
 origin = "https://www.youtube.com/watch?v=HlsFcffM-y4&t=290s"
 relates = ["lip-line-knuckle", "bp-whitewater-body", "bp-crest-veil", "bp-swept-breaker"]
-notes = "Follow-up after crest irregularity, whitewater volume and spray continuity. In the 36th Ave comparison around 04:50, the steep face meets the flats too abruptly. Check the underlying profile and the foam edge separately. Use the footage as a visual reference only. Review the result for El Niño Surfer before considering any changes to ride physics. 2026-12-20: a first pass is live behind #scoop=1, off by default (524578e, QA set in qa/pocket-scoop-2026-12-20, 38053b8), on staging and production. Flag-off parity was captured; neither criterion is met until Andy reviews it in motion."
+notes = "Follow-up after crest irregularity, whitewater volume and spray continuity. In the 36th Ave comparison around 04:50, the steep face meets the flats too abruptly. Check the underlying profile and the foam edge separately. Use the footage as a visual reference only. Review the result for El Niño Surfer before considering any changes to ride physics. 2026-12-20: a first pass is live behind #scoop=1, off by default (524578e, QA set in qa/pocket-scoop-2026-12-20, 38053b8), on staging and production. Flag-off parity was captured; neither criterion is met until Andy reviews it in motion. 2026-12-29: receipts added for 524578e and 38053b8. No criterion was checked when this receipt was added. What is left: Andy watches #scoop=1 against the default in motion at Second Peak, then a small spilling day. No spec was written because the work is built."
 done_when = [
   { id = "curve", text = "Compare the current and revised profiles in motion at the same camera, swell and clock. The lip pitches forward, the pocket scoops inward and the trough eases into the flats without a sharp corner." },
   { id = "spilling", text = "Repeat on a small spilling day and confirm that the softer wave keeps its open face." },
 ]
+
+[[item.lip-to-trough-curve.receipt]]
+kind = "commit"
+ref = "524578e"
+at = 2026-12-20
+by = "agent"
+
+[[item.lip-to-trough-curve.receipt]]
+criterion = "curve"
+kind = "commit"
+ref = "38053b8"
+at = 2026-12-20
+by = "agent"
 
 # ---- Unplaced backport candidates ----
 
@@ -620,6 +671,11 @@ asked = "what should we prop back to pleasure point from el nino?"
 relates = ["lip-line-knuckle"]
 docs = ["docs/research/CURL_TRUTH_2026-09-24.md", "docs/research/TUBE_V2_2026-09-24.md"]
 notes = "Unplaced on purpose. CURL_TRUTH found the bed crosses the plunging threshold only at First Peak x1.3 and the 08-15 footage never opens a tube, so the tube stays behind #tube=1. A better-looking tube is worth having only where the site makes one."
+done_when = [
+  { id = "where", text = "The new look appears only with #tube=1 and only where the model says the wave is plunging, checked at First Peak at 1.3 times the card height and at Second Peak on the card day, where it must be absent." },
+  { id = "look", text = "A matched pair at First Peak x1.3 shows ripples on the ceiling, drops off the lip and light through a thin lip, beside the present ribbon. Needs Andy to judge." },
+  { id = "default", text = "Pictures with the flag off match the previous build at the seven break cards." },
+]
 
 [item.bp-swept-breaker]
 area = "water"
@@ -628,7 +684,11 @@ kind = "decision"
 asked = "what should we prop back to pleasure point from el nino?"
 docs = ["docs/research/LIP_FACETS_2026-09-24.md", "docs/research/TUBE_MESH_2026-09-24.md", "docs/research/BREAKER_PROFILE_V2_2026-09-24.md"]
 waiting_on = { who = "owner", since = 2026-12-10, question = "Track D showed the heightfield cannot hold a tube and the white plate is the fold itself. The donor draws its wave as a swept curve (src/waveMesh.js, src/breaker.js). Extend the existing ribbon (web-three/js/tube.js) toward that, or leave the head on the grid?" }
-notes = "The largest thing the donor has that this repo lacks, and the one most likely to split the break authority. shared/model-glsl.js stays the source of truth either way; the donor's authored keyframes do not come across."
+notes = "The largest thing the donor has that this repo lacks, and the one most likely to split the break authority. shared/model-glsl.js stays the source of truth either way; the donor's authored keyframes do not come across. 2026-12-29: recommendation, not a decision: stay on the grid for now. The bed reaches plunging only at First Peak at 1.3 times the card, and the foam material is the larger visible fault. bp-baked-breaker-profile and shared-breaker-anatomy wait on this."
+done_when = [
+  { id = "ruling", text = "Andy has chosen: keep the head on the grid, extend the ribbon, or draw it from a baked profile. The answer and its date are written in this item." },
+  { id = "evidence", text = "The choice was made with one matched pair in front of Andy at Second Peak and one at First Peak x1.3: the present head and the best available ribbon or profile, at the same clock." },
+]
 
 [item.bp-baked-breaker-profile]
 area = "water"
@@ -654,18 +714,25 @@ area = "platform"
 title = "The QA and jury sheets become traced artifacts that record the commit and inputs that made them"
 kind = "feature"
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
+relates = ["bp-phase-matched-ab"]
 done_when = [
   { id = "summary", text = "Each sheet family writes a summary.json with its commit, input paths and output hashes, and the plan names the folder in roadmap.artifacts" },
   { id = "stale", text = "A sheet whose inputs changed since it was made reads as stale in the roadmap viewer" },
 ]
-notes = "Donor: the artifacts/ families with a reproduction gate (shapes, maneuvers, store shots). This repo has about forty capture and build scripts under scripts/ and no record of which sheet came from which commit. TODO.md:1897 and :1932 are two cases where a sheet, not the model, was wrong."
+notes = "Donor: the artifacts/ families with a reproduction gate (shapes, maneuvers, store shots). This repo has about forty capture and build scripts under scripts/ and no record of which sheet came from which commit. TODO.md:1897 and :1932 are two cases where a sheet, not the model, was wrong. 2026-12-29: bp-phase-matched-ab would reduce the number of sheet families to trace, so do that first if both are planned."
 
 [item.bp-share-clip]
 area = "platform"
 title = "Save a clip of the tour from the page"
 kind = "feature"
 asked = "what should we prop back to pleasure point from el nino?"
-notes = "Donor: src/replay-video.js (Share Clip, hard camera cuts). Low priority: the donor records a ride, and here there is no ride to record, only the tour."
+relates = ["bp-time-scrub"]
+notes = "Donor: src/replay-video.js (Share Clip, hard camera cuts). Low priority: the donor records a ride, and here there is no ride to record, only the tour. 2026-12-29: the donor's recorder is src/replay-video.js. A clip of a chosen moment needs bp-time-scrub first."
+done_when = [
+  { id = "file", text = "One control records 15 s of the current camera to a video file that plays on an iPhone and in desktop Chrome and Safari. Needs a device check." },
+  { id = "clean", text = "The clip has no interface in it and names the break and the date in the file name." },
+  { id = "none", text = "Where the browser cannot record, the control is not shown." },
+]
 
 # ---- Releases ----
 
@@ -702,7 +769,7 @@ done_when = [
   { id = "no-input", text = "No key, pointer or touch input changes the surfer's line, trim or speed in the shipped page" },
   { id = "automatic", text = "With the surfer shown it rides the automatic line the model gives, the same on every load at the same clock" },
 ]
-notes = "Unplaced. Andy first asked to remove the surfer, then revised it the same day: keep the idea of a surfer, ship no control. What goes: the steering input in web-three/js/main.js (held keys integrated per frame into riderTrim, around line 928 to 985). What stays: the procedural rider (web-three/js/surfer.js, behind #surfer=1, off by default), the follow and pov cameras, and the headless reference surfer the research milestones use (scripts/measure_makeability.mjs). An uncontrolled surfer is a scale figure and a makeability witness: it shows whether the reference surfer makes the section. The item keeps its id from the first ask."
+notes = "Unplaced. Andy first asked to remove the surfer, then revised it the same day: keep the idea of a surfer, ship no control. What goes: the steering input in web-three/js/main.js (held keys integrated per frame into riderTrim, around line 928 to 985). What stays: the procedural rider (web-three/js/surfer.js, behind #surfer=1, off by default), the follow and pov cameras, and the headless reference surfer the research milestones use (scripts/measure_makeability.mjs). An uncontrolled surfer is a scale figure and a makeability witness: it shows whether the reference surfer makes the section. The item keeps its id from the first ask. 2026-12-29: what is left to remove at 290b829: the W, S and arrow trim keys and their integration (trimKey, tickTrim, riderTrim in main.js), the ride row in the readout, and the \"Riding it\" part of docs/CONTROLS.md. Steering already does nothing unless #board= is above 0, so the shipped default has none. Keep #board= for the makeability instruments or move it to their scripts; that is a choice to make while doing it."
 
 [item.breaking-water-controls]
 area = "water"
@@ -711,7 +778,7 @@ kind = "feature"
 asked = "Let's tackle /Users/andyed/Documents/dev/pointbreak/docs/BREAKING_WATER_SPEC.md"
 spec = "docs/BREAKING_WATER_SPEC.md"
 relates = ["bp-crest-veil", "bp-whitewater-body", "lip-to-trough-curve"]
-notes = "Andy, 2026-12-17. Unplaced. The spec (proposed v1, written the same day) covers this repo and El Niño Surfer; this repo owns the profile table, the validation rules and the shared test cases. Rollout order from the spec: resolver and baseline checks, then each effect alone, then the controls and the matched review. Original stays the default until the visual, behaviour and device checks pass. 2026-12-17: the settings contract landed on feat/water-detail-resolver (web-three/js/water-detail.js, tests/fixtures/water-detail-cases.json). The four link keys are read at boot and on a live hash edit, written back, and never reload. Headless Chrome: the spec's link examples resolve as specified, a water-only edit keeps the page alive beside boot-only flags, and a water-only link opens the live ocean. Nothing draws from the values yet, and the captured Original baseline is still to do. 2026-12-20: the crest breakup and foam depth optical preview (a397f11, 806c902, Codex 12-17/18) is merged to main and live on staging and production, drawing only when waterCrest or waterFoam is set. Default boots matched the previous main in 8 of 8 parity captures. No criterion is claimed from this."
+notes = "Andy, 2026-12-17. Unplaced. The spec (proposed v1, written the same day) covers this repo and El Niño Surfer; this repo owns the profile table, the validation rules and the shared test cases. Rollout order from the spec: resolver and baseline checks, then each effect alone, then the controls and the matched review. Original stays the default until the visual, behaviour and device checks pass. 2026-12-17: the settings contract landed on feat/water-detail-resolver (web-three/js/water-detail.js, tests/fixtures/water-detail-cases.json). The four link keys are read at boot and on a live hash edit, written back, and never reload. Headless Chrome: the spec's link examples resolve as specified, a water-only edit keeps the page alive beside boot-only flags, and a water-only link opens the live ocean. Nothing draws from the values yet, and the captured Original baseline is still to do. 2026-12-20: the crest breakup and foam depth optical preview (a397f11, 806c902, Codex 12-17/18) is merged to main and live on staging and production, drawing only when waterCrest or waterFoam is set. Default boots matched the previous main in 8 of 8 parity captures. No criterion is claimed from this. 2026-12-29: receipts added for 57d16d2 (the spec), c7d1d83 (the settings contract) and a397f11 (crest breakup). 806c902 (foam depth) belongs here too but its message has no item trailer. No criterion was checked when this receipt was added. What is left: the Original baseline, wave spray, the controls, the motion review and the cost runs. First decide whether this page keeps a viewer control at all: in El Niño Surfer Andy ruled on 2026-12-17 \"this shouldn't be a setting, should be part of the wave model.\" That ruling was about the game."
 done_when = [
   { id = "resolver", text = "The settings contract passes the shared cases, and the four link keys apply live without restarting the ocean." },
   { id = "baseline", text = "Original matches the unmodified build at the same seed, clock, view and quality, and allocates no additional active passes." },
@@ -723,6 +790,26 @@ done_when = [
   { id = "cost", text = "Three matched 60-second runs on desktop and a phone show at most 10% p95 overhead versus Original at fixed quality, inside the 22 ms median target." },
 ]
 
+[[item.breaking-water-controls.receipt]]
+kind = "commit"
+ref = "57d16d2"
+at = 2026-12-17
+by = "agent"
+
+[[item.breaking-water-controls.receipt]]
+criterion = "resolver"
+kind = "commit"
+ref = "c7d1d83"
+at = 2026-12-17
+by = "agent"
+
+[[item.breaking-water-controls.receipt]]
+criterion = "crest"
+kind = "commit"
+ref = "a397f11"
+at = 2026-12-17
+by = "agent"
+
 # ---- Milestones 2 and 3 (ROADMAP.md) ----
 
 [item.second-peak-season-replay]
@@ -730,9 +817,10 @@ area = "science"
 title = "Revisit any local day of one Second Peak season"
 kind = "feature"
 asked = "I went out to Pleasure Point, you know, and I had a good day. And if I could go back in the simulator and play that day again, that would be interesting."
-relates = ["historical-baseline", "bp-swell-archive"]
+spec = "docs/DAY_REPLAY_SPEC.md"
+relates = ["historical-baseline", "bp-swell-archive", "bp-wind-data"]
 docs = ["ROADMAP.md"]
-notes = "Pointbreak owns the hourly conditions and reef response. A playable ride can consume that record in El Niño Surfer. Preserve small days and distinguish missing observations from a genuinely quiet morning."
+notes = "Pointbreak owns the hourly conditions and reef response. A playable ride can consume that record in El Niño Surfer. Preserve small days and distinguish missing observations from a genuinely quiet morning. 2026-12-29: the hourly SC116 record is readable from a web page for every hour from 2000-01-01 (hindcast file to 2025-03-31, nowcast file after), checked today. So the first slice fetches the chosen day and stores nothing. bp-swell-archive is the smaller, related job of keeping chosen days in the repository."
 done_when = [
   { id = "archive", text = "Backfill one complete season by local calendar date. Retain time-stamped swell height, period, direction, tide and available wind with units, quality flags and source. Label offshore observations and nearshore hindcasts." },
   { id = "revisit", text = "Pick a remembered date and hour. Rerun the same forcing and repeatable wave sequence, then compare the afternoon tide on the same bed. A returning local can compare the modeled takeoff and open section with their recollection." },
@@ -759,7 +847,8 @@ area = "science"
 title = "Compare Pleasure Point today and 30 years from now in the app"
 kind = "feature"
 asked = "backlog modeling +30 years at pleasrue point in the app"
-relates = ["water-level-sensitivity", "second-peak-validation"]
+spec = "docs/THIRTY_YEARS_SPEC.md"
+relates = ["water-level-sensitivity", "second-peak-validation", "bp-sea-level-protocol"]
 done_when = [
   { id = "replay", text = "At Second Peak, a viewer can switch the same swell and tide between 2026 and 2056 and see where the wave starts to break and how the open shoulder changes on the same reef." },
   { id = "depth", text = "Apply the projected change in local mean sea level between those years to the water depth used by the wave model. Keep the tidal variation the same in both replays." },
@@ -770,7 +859,9 @@ notes = """
 Use the California Ocean Protection Council’s Monterey scenarios (2024, Appendix 2, Table 8, https://opc.ca.gov/wp-content/uploads/2024/05/California-Sea-Level-Rise-Guidance-2024-508.pdf#page=89). Interpolate both years on the same curve and subtract. The Intermediate scenario adds about 19 cm from 2026 to 2056.
 Save The Waves and partners (2025, Figure 5.C, https://www.savethewaves.org/wp-content/uploads/2025/09/Climate-Vulnerability-of-Californias-Natural-Surfing-Capital_2025_SaveTheWavesCoalition.pdf#page=21) put both peaks above 65% of daylight hours historically and at 50–65% with one foot of rise under historical swell and no additional adaptation. The published bins leave the exact 2056 share open.
 For a separate check on where waves break, the East Cliff permit exhibit models a 1 m breaker on a 2% slope (Exhibit F, https://documents.coastal.ca.gov/reports/2007/12/Th13a-s-12-2007-a2.pdf#page=75). Its 19 m shoreward shift assumes 0.38 m of rise. Compare geometry under those assumptions before interpreting a particular reef section.
-"""
+
+
+2026-12-29: spec in docs/THIRTY_YEARS_SPEC.md. The rise must bypass the tide limit of 0.764 m, or it is clipped at high tide."""
 
 [item.water-level-sensitivity]
 area = "science"
@@ -779,6 +870,7 @@ kind = "milestone"
 phase = "water-level"
 rank = 10
 spec = "ROADMAP.md"
+relates = ["bp-sea-level-protocol"]
 origin = "ROADMAP.md:34"
 depends_on = ["historical-baseline"]
 done_when = [
@@ -786,6 +878,7 @@ done_when = [
   { id = "sessions", text = "Gained, lost, shortened and shifted sessions are reported by season, each traced to the takeoff or section responsible" },
   { id = "range", text = "The range across reef fits and surfer thresholds is reported, including where the sign of change is unresolved" },
 ]
+notes = "2026-12-29: bp-sea-level-protocol holds the method for this milestone and could be folded into it. Not merged."
 
 # ---- Documentation quality ----
 
@@ -796,12 +889,18 @@ kind = "epic"
 asked = "The readme for point break is insanely bad - so big fetosh, ai speak, and a lack of utility for human"
 origin = "README.md"
 docs = ["docs/research/README_REVIEW_2026-12-10.md"]
-notes = "The 198-line README buries the run instructions after the product philosophy and detailed model internals. Get separate Muriel and Science Agent reviews before rewriting. Keep the model rationale and exact test evidence in linked docs, not in the first screen. 2026-12-20: README rewritten following the 12-10 review (commits after 8bbe64b: model link and one experiment first, run steps next, audit history removed; later reworded to call El Niño Surfer a separate project, 3511323). Not yet done: the quickstart run from a clean checkout, a check of every public link, and a read by two new readers."
+notes = "The 198-line README buries the run instructions after the product philosophy and detailed model internals. Get separate Muriel and Science Agent reviews before rewriting. Keep the model rationale and exact test evidence in linked docs, not in the first screen. 2026-12-20: README rewritten following the 12-10 review (commits after 8bbe64b: model link and one experiment first, run steps next, audit history removed; later reworded to call El Niño Surfer a separate project, 3511323). Not yet done: the quickstart run from a clean checkout, a check of every public link, and a read by two new readers. 2026-12-29: receipt added for 8bbe64b. No criterion was checked when this receipt was added. What is left is listed above."
 done_when = [
   { id = "first-screen", text = "A first-time reader can tell what this is, open the model, and try one useful interaction without hunting." },
   { id = "quickstart", text = "The local quickstart works from a clean checkout, and public links land where their labels say." },
   { id = "evidence", text = "Measured inputs, simulated behavior, artistic choices, and unvalidated predictions are plainly distinguished with links to the evidence." },
 ]
+
+[[item.readme-epic-fail.receipt]]
+kind = "commit"
+ref = "8bbe64b"
+at = 2026-12-20
+by = "agent"
 
 # ---- From the 2026-12-11 donor survey: the science and essay side ----
 
@@ -816,7 +915,13 @@ done_when = [
   { id = "notes", text = "Numbers taken from a research note fail the test when the note stops saying them" },
   { id = "ungated", text = "A number in the prose with no entry fails npm test, so the staging gate refuses it" },
 ]
-notes = "Donor: research/steamer-lane/check_essay_numbers.py and research/ocean/check_numbers.py. Here it is a node test so the existing staging gate runs it. Built on branch docs/essay-short. On 2026-12-14, 883c6f2 replaced the fixed First Peak example in the opening with the embedded simulator’s reading. Tests check the live link, Pacific timestamp, predicted tide and cached, unavailable and manual states. The static prose checks still apply to the rest of the essay."
+notes = "Donor: research/steamer-lane/check_essay_numbers.py and research/ocean/check_numbers.py. Here it is a node test so the existing staging gate runs it. Built on branch docs/essay-short. On 2026-12-14, 883c6f2 replaced the fixed First Peak example in the opening with the embedded simulator’s reading. Tests check the live link, Pacific timestamp, predicted tide and cached, unavailable and manual states. The static prose checks still apply to the rest of the essay. 2026-12-29: receipt added for 0bac8dd, now on main, which adds the test. No criterion was checked when this receipt was added. What is left: confirm each criterion by breaking one number of each kind and watching npm test fail."
+
+[[item.essay-number-gate.receipt]]
+kind = "commit"
+ref = "0bac8dd"
+at = 2026-12-11
+by = "agent"
 
 [item.fidelity-scorecard]
 area = "science"
@@ -829,21 +934,41 @@ done_when = [
   { id = "pinned", text = "The card names the commit it was reviewed at" },
   { id = "linked", text = "The README and the essay link to it" },
 ]
-notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail."
+notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail. 2026-12-29: receipt added for 0bac8dd, now on main. No criterion was checked when this receipt was added. What is left: a search of README.md and docs/figures/index.html at 290b829 found no link to docs/SCORECARD.md, so the linked criterion looks open."
+
+[[item.fidelity-scorecard.receipt]]
+kind = "commit"
+ref = "0bac8dd"
+at = 2026-12-11
+by = "agent"
 
 [item.bp-sea-level-protocol]
 area = "science"
 title = "The water-level milestone uses the donor's sea-level sensitivity protocol"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: docs/plans/SEA_LEVEL_BREAK_SENSITIVITY.md sets +0.2, +0.5 and +1.0 m offsets applied to depth before tracing, with datum rules. A ready method for water-level-sensitivity."
+relates = ["water-level-sensitivity", "pleasure-point-plus-30-years"]
+docs = ["docs/THIRTY_YEARS_SPEC.md"]
+notes = "Donor: docs/plans/SEA_LEVEL_BREAK_SENSITIVITY.md sets +0.2, +0.5 and +1.0 m offsets applied to depth before tracing, with datum rules. A ready method for water-level-sensitivity. 2026-12-29: likely duplicate in part: this is the method, water-level-sensitivity is the result it serves, and the first slice of pleasure-point-plus-30-years runs the same script. The donor offsets are sensitivity steps, not dates."
+done_when = [
+  { id = "steps", text = "One script runs +0.2, +0.5 and +1.0 m at Second Peak with the reef fitted once at the baseline, and first reproduces the zero-offset result already in the repository." },
+  { id = "datum", text = "Its output names the vertical datum, the baseline epoch and the constant used to convert between them." },
+  { id = "unresolved", text = "Shifts smaller than the grid spacing or the spread across reef fits are printed as unresolved, not as zero." },
+]
 
 [item.bp-kelp-from-naip]
 area = "scene"
 title = "Kelp canopy is mapped from NAIP near-infrared, with the source named"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: research/steamer-lane/kelp_canopy.py and KELP.md. Would meet the flora criterion of bp-seabed-under. The same folder's essay_swell.py reads the Monterey tide station this repo uses."
+relates = ["bp-seabed-under"]
+docs = ["docs/UNDERWATER_SPEC.md"]
+notes = "Donor: research/steamer-lane/kelp_canopy.py and KELP.md. Would meet the flora criterion of bp-seabed-under. The same folder's essay_swell.py reads the Monterey tide station this repo uses. 2026-12-29: likely duplicate in part of bp-seabed-under#flora: this is the data that criterion needs."
+done_when = [
+  { id = "grid", text = "A canopy grid for the seven breaks is rebuilt by one command from a saved image, and the file states the image date, source address and thresholds." },
+  { id = "overlay", text = "Laid over the image, the marked cells cover the visible canopy and no whitewater, pier or beach. Checked by eye on one saved figure." },
+  { id = "used", text = "The kelp seen from above and the plants seen from below both read this grid, and the credits name the source and year." },
+]
 
 [item.live-indicator]
 area = "platform"
@@ -858,7 +983,7 @@ done_when = [
   { id = "default", text = "Ordinary visits and both essay links request live SC116 swell and the current predicted tide. Fixed scenes keep their own conditions." },
   { id = "essay", text = "The opening explains where waves break and how fast they peel, then reports the embedded model’s swell estimate and predicted tide." },
 ]
-notes = "The Live badge and day cycle landed in 3d8e847. Phone width shows height and age. Andy requested Live by default on 2026-12-14. The simulator shipped in mindbendingpixels-www 17e02eb. The essay followed in 883c6f2 and 2916be5. Validation covered 382 tests on BIGFU and three Python-dependent checks on Mac. GitHub Pages ef8584f staged 2916be5. Production 5747983 (Cloudflare 4992b246) served the matching essay and simulator readings. Wind uses monthly and hourly medians. Observed wind and dated swell records remain separate work under bp-wind-data#live and bp-swell-archive."
+notes = "The Live badge and day cycle landed in 3d8e847. Phone width shows height and age. Andy requested Live by default on 2026-12-14. The simulator shipped in mindbendingpixels-www 17e02eb. The essay followed in 883c6f2 and 2916be5. Validation covered 382 tests on BIGFU and three Python-dependent checks on Mac. GitHub Pages ef8584f staged 2916be5. Production 5747983 (Cloudflare 4992b246) served the matching essay and simulator readings. Wind uses monthly and hourly medians. Observed wind and dated swell records remain separate work under bp-wind-data#live and bp-swell-archive. 2026-12-29: every criterion has a receipt, none with a stated result. What is left is Andy saying it can close."
 
 [[item.live-indicator.receipt]]
 criterion = "badge"
@@ -900,7 +1025,14 @@ area = "science"
 title = "Dated swell events are archived in the repo for held-out validation days"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: research/ocean/fetch_ndbc.sh, spectra.py and fetch_gfs.py keep dated spectra in git because realtime files expire after 45 days. This repo has a live fetch and a climatology. Not checked: whether dated events are already stored here."
+relates = ["second-peak-season-replay"]
+docs = ["docs/DAY_REPLAY_SPEC.md"]
+notes = "Donor: research/ocean/fetch_ndbc.sh, spectra.py and fetch_gfs.py keep dated spectra in git because realtime files expire after 45 days. This repo has a live fetch and a climatology. Not checked: whether dated events are already stored here. 2026-12-29: checked: data/ holds climatology and no dated events. Overlaps second-peak-season-replay; this item keeps a few chosen days for tests, that one serves any day."
+done_when = [
+  { id = "days", text = "At least three dated Pleasure Point days are in the repository, 2026-08-15 among them, each with hourly height, period, direction, quality flags, units, source address and fetch time." },
+  { id = "rebuild", text = "One command refetches a stored day and reports any value that differs." },
+  { id = "offline", text = "A test loads a stored day with no network and gets the same model input as the live path would." },
+]
 
 [item.bp-swell-long-period]
 area = "science"
@@ -922,21 +1054,38 @@ area = "platform"
 title = "One A/B harness matches frames by wave phase, in place of the separate capture scripts"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: tests/playtest/ab.mjs and render-baseline.mjs match frames by wave phase at a reference position. This repo has about fifteen scripts/capture_*_ab.mjs keyed on clock time. Pairs with bp-traced-sheets."
+relates = ["bp-traced-sheets"]
+notes = "Donor: tests/playtest/ab.mjs and render-baseline.mjs match frames by wave phase at a reference position. This repo has about fifteen scripts/capture_*_ab.mjs keyed on clock time. Pairs with bp-traced-sheets. 2026-12-29: there are nine scripts/capture_*_ab.mjs at 290b829; the fifteen above counts other capture scripts."
+done_when = [
+  { id = "match", text = "One command takes two builds or two sets of flags, a break and a camera, and saves pairs at the same stage of the same wave: pitch, landing, one second and three seconds after." },
+  { id = "null", text = "Run on one build against itself, the paired pictures are identical." },
+  { id = "replace", text = "At least three of the nine capture_*_ab.mjs scripts are deleted because this one reproduces their pairs." },
+]
 
 [item.bp-ocean-cutaway]
 area = "science"
 title = "An interactive cutaway shows water motion and pressure over the measured bed"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: docs/science/cutaway/ocean-physics.mjs and docs/science/build_cutaway.mjs. This repo has only experiments/aquarium-cutaway-mock.html. The donor's storm globe is large and strains a one-break essay."
+notes = "Donor: docs/science/cutaway/ocean-physics.mjs and docs/science/build_cutaway.mjs. This repo has only experiments/aquarium-cutaway-mock.html. The donor's storm globe is large and strains a one-break essay. 2026-12-29: Andy raised the idea on 2026-08-15: \"ideation -- could we visualize forces underwater in pointbreak?\""
+done_when = [
+  { id = "bed", text = "The cutaway draws a measured section of the Pleasure Point bed, with the water surface from the shared model at the same place and clock." },
+  { id = "motion", text = "Water particles move in loops that shrink with depth and flatten near the bed. A test compares their size at three depths with linear wave theory." },
+  { id = "reader", text = "A reader can drag to a depth and read the water speed and pressure there with units. One person who does not surf says what it shows without being told." },
+  { id = "limit", text = "The caption says that water motion inside the breaking zone is outside the theory used." },
+]
 
 [item.bp-seeded-variation]
 area = "water"
 title = "Waves vary one to the next from a seed, and sets have lulls, labelled as authored"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: src/breaker.js seeded per-wave variation and set scheduling. This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md)."
+notes = "Donor: src/breaker.js seeded per-wave variation and set scheduling. This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md). 2026-12-29: two unmerged branches hold a wave-set benchmark that would supply the second criterion: bench/duck-lidar-wave-sets (ba96c10, 1197d3b) and bench/cdip-wave-sets (bea1bba). Andy asked of it on 2026-12-10: \"does the sim still look too metronomic\". docs/research/PP_SPECTRAL_SETS.md found that the local spectra cannot supply the spacing of sets, so it stays authored."
+done_when = [
+  { id = "vary", text = "Ten waves in a row at Second Peak differ in height and in where they first break, and a reload at the same clock gives the same ten. Checked by a node test." },
+  { id = "benchmark", text = "The simulated height sequence is put through the wave-set benchmark beside the Duck and CDIP records, and the figure says whether it is still more regular than they are." },
+  { id = "label", text = "CONTROLS.md and the page say the variation is authored and is not a record of real sets." },
+]
 
 [item.bp-water-field]
 area = "water"
@@ -944,13 +1093,20 @@ title = "One water sample carries height, normal, velocity, aeration and depth f
 kind = "feature"
 asked = "backlog the rest"
 notes = "Donor: src/water-field.js. Here web-three/js/surface-query.js returns height and normal, beside a CPU replica in model-js.js. It would allow flow tracers and current layers; any current drawn here would be unmeasured."
+done_when = [
+  { id = "one-sample", text = "One call returns height, normal, water velocity, air content and depth at a place and time, and the value matches the drawn surface within a stated tolerance at Second Peak." },
+  { id = "callers", text = "The surfer, the cameras, the spray and the sound read it, and the separate replicas they used are deleted." },
+  { id = "label", text = "Any current it returns is marked as authored in the code and wherever it is drawn." },
+]
 
 [item.bp-stereo-scene]
 area = "scene"
 title = "The surf sounds in full stereo: El Niño Surfer's two-ear scene, heard from the camera"
 kind = "feature"
 asked = "have we fully imported our stereo sound?"
-notes = "Andy, 2026-12-20: \"add the full stereo to roadmap\". Only the mastering chain and deep bus came over (bp-cliff-audio). sound.js still has four noise voices, one per crest, each on a StereoPanner placed at the breaking point. Donor: src/surf-scene.js (left and right energy per layer, sources at the lip, the foam front and the impact, air and water propagation delay, tube occlusion and cavity tone) and src/surf-voices.js (two decorrelated sources per layer, the recorded wash and foam beds). Board sounds for the Pleasure Point surfer are out: Andy, 2026-12-20, \"No, we want to create some separation with ens\". Animal calls stay in the game too. Wind and the underwater rumble are bp-wind-sound."
+spec = "docs/STEREO_SURF_SPEC.md"
+relates = ["bp-wind-sound"]
+notes = "Andy, 2026-12-20: \"add the full stereo to roadmap\". Only the mastering chain and deep bus came over (bp-cliff-audio). sound.js still has four noise voices, one per crest, each on a StereoPanner placed at the breaking point. Donor: src/surf-scene.js (left and right energy per layer, sources at the lip, the foam front and the impact, air and water propagation delay, tube occlusion and cavity tone) and src/surf-voices.js (two decorrelated sources per layer, the recorded wash and foam beds). Board sounds for the Pleasure Point surfer are out: Andy, 2026-12-20, \"No, we want to create some separation with ens\". Animal calls stay in the game too. Wind and the underwater rumble are bp-wind-sound. 2026-12-29: spec in docs/STEREO_SURF_SPEC.md. surf-scene.js cannot be copied as it is because it reads the game's own wave; surf-voices.js can, without its two recordings."
 done_when = [
   { id = "two-ear", text = "Each breaking section is heard from its own position, left and right, from the camera in use" },
   { id = "layers", text = "Spray, whitewater and impact are separate sources at the lip, the foam front and the landing" },
@@ -963,14 +1119,27 @@ area = "scene"
 title = "The surf sound has a wind layer from the clock's wind, and an underwater rumble"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: src/audio.js offshore-wind layer and underwater rumble. This repo's sound.js has no wind term, though wind is now data."
+relates = ["bp-stereo-scene"]
+docs = ["docs/STEREO_SURF_SPEC.md"]
+notes = "Donor: src/audio.js offshore-wind layer and underwater rumble. This repo's sound.js has no wind term, though wind is now data. 2026-12-29: likely best built after bp-stereo-scene, which already includes the change of sound under water. wind.js has the speed this needs."
+done_when = [
+  { id = "wind", text = "Wind is heard above water, louder and brighter with the speed windState() gives, and silent at zero. A node test covers the level; Andy listens for the character." },
+  { id = "under", text = "Going under fades the wind out and a low rumble in within about half a second, and coming up reverses it. Needs a listener on headphones." },
+  { id = "off", text = "Sound still starts off, and no recording is added without a licence entry in LICENSES.md." },
+]
 
 [item.bp-phone-benchmark]
 area = "platform"
 title = "Phone frame-rate checks follow the donor's benchmark protocol"
 kind = "feature"
 asked = "backlog the rest"
+relates = ["bp-thermal"]
 notes = "Donor: docs/PHONE_BENCHMARKING.md. Serves the phone criterion of bp-thermal."
+done_when = [
+  { id = "protocol", text = "A page and a short guide run a fixed break, camera and clock for a stated time over HTTPS, three rides per setting in alternating order, and save the raw frame times." },
+  { id = "phones", text = "Results for one iPhone and the OnePlus tablet are written to docs/research with model, browser, resolution, median and slowest one percent. Needs the devices." },
+  { id = "repeat", text = "Two runs of the same build are reported together so the spread between runs is known before any two builds are compared." },
+]
 
 # ---- Decided: what does not come across ----
 
@@ -1010,11 +1179,17 @@ title = "The shared model and the drawn wave agree on the breaker's shape: the f
 kind = "fix"
 asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
 relates = ["bp-swept-breaker", "lip-to-trough-curve"]
-notes = "Leftover 1 of the 2026-12-26 cleanup. shared/model-glsl.js ocean() returns a height field; web-three/js/shaders.js choppyPos() then slides vertices toward the crest, cuts the concave face (the anatomy term, shaders.js:867 at ef4ce69) and throws the lip. None of that is in the shared model. The rider GPU query and, since f01064f, the Cover and Dive cameras read the drawn surface. web-three/js/model-js.js oceanH() and surfaceAt(), __pointbreak.surfaceRay and any measurement that transcribes ocean() without choppyPos still read the rounder, taller, unfolded wave. Depends on bp-swept-breaker: if the head becomes a swept mesh, moving the fold into the shared model is wasted work, so settle that decision first."
+notes = "Leftover 1 of the 2026-12-26 cleanup. shared/model-glsl.js ocean() returns a height field; web-three/js/shaders.js choppyPos() then slides vertices toward the crest, cuts the concave face (the anatomy term, shaders.js:867 at ef4ce69) and throws the lip. None of that is in the shared model. The rider GPU query and, since f01064f, the Cover and Dive cameras read the drawn surface. web-three/js/model-js.js oceanH() and surfaceAt(), __pointbreak.surfaceRay and any measurement that transcribes ocean() without choppyPos still read the rounder, taller, unfolded wave. Depends on bp-swept-breaker: if the head becomes a swept mesh, moving the fold into the shared model is wasted work, so settle that decision first. 2026-12-29: receipt added for f3df598, a probe of the drawn profile. It reports the face doubling back in 88 of 504 drawn cases after impact, and a drawn cavity ratio of 2.49 against 1.37 declared. No criterion was checked when this receipt was added. What is left: both criteria, after bp-swept-breaker is settled."
 done_when = [
   { id = "one-surface", text = "A probe and a camera at the same point and clock report the height of the water that is drawn, on a plunging face at Second Peak, within a stated tolerance." },
   { id = "callers", text = "Every caller of oceanH(), surfaceAt() and surfaceRay either reads the drawn surface or says in its output that it reads the unfolded height field." },
 ]
+
+[[item.shared-breaker-anatomy.receipt]]
+kind = "commit"
+ref = "f3df598"
+at = 2026-12-28
+by = "agent"
 
 [item.drawn-frame-gate]
 area = "platform"
@@ -1022,11 +1197,18 @@ title = "The staging gate draws frames: a shader edit that breaks the picture ca
 kind = "feature"
 asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
 relates = ["bp-traced-sheets", "bp-phone-benchmark"]
-notes = "Leftover 3 of the 2026-12-26 cleanup. npm test is Node only: model math, URL contracts, bake instruments and source-text pins (50 of 63 test files read source). It never opens WebGL and never reaches CDIP. First step, same day: scripts/deploy-staging.sh runs scripts/check_swash.mjs (goo and breathe over a full set cycle at Second Peak) against the exported tree after npm test, and refuses with exit 7; SWASH_SKIP=1 opts out. Still uncovered: the Cover camera's GPU readback (tests/camera-water.test.js checks the easing math and that main.js calls cameraWaterY(), not a frame), other presets, and the live CDIP path. Leftover 2 (the 5,086-line main.js and 4,402-line shaders.js) was not filed; a split breaks the source-text pins, and is safer once this gate covers more of the picture."
+notes = "Leftover 3 of the 2026-12-26 cleanup. npm test is Node only: model math, URL contracts, bake instruments and source-text pins (50 of 63 test files read source). It never opens WebGL and never reaches CDIP. First step, same day: scripts/deploy-staging.sh runs scripts/check_swash.mjs (goo and breathe over a full set cycle at Second Peak) against the exported tree after npm test, and refuses with exit 7; SWASH_SKIP=1 opts out. Still uncovered: the Cover camera's GPU readback (tests/camera-water.test.js checks the easing math and that main.js calls cameraWaterY(), not a frame), other presets, and the live CDIP path. Leftover 2 (the 5,086-line main.js and 4,402-line shaders.js) was not filed; a split breaks the source-text pins, and is safer once this gate covers more of the picture. 2026-12-29: receipt added for 27fae24, whose message names the swash criterion. No criterion was checked when this receipt was added. What is left: show a stage that is refused and one that passes, and write the drawn-frame check for the Cover camera."
 done_when = [
   { id = "swash", text = "deploy-staging.sh refuses to stage a commit whose swash check fails, and stages one that passes." },
   { id = "camera", text = "A drawn-frame check fails when the Cover camera's water readback is broken." },
 ]
+
+[[item.drawn-frame-gate.receipt]]
+criterion = "swash"
+kind = "commit"
+ref = "27fae24"
+at = 2026-12-26
+by = "agent"
 
 [item.deshoal-default]
 area = "science"
@@ -1035,15 +1217,21 @@ kind = "decision"
 asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
 origin = "TODO.md:175"
 docs = ["docs/research/FORCING_AUDIT_2026-09-23.md", "docs/SCORECARD.md"]
-notes = "Leftover 4 of the 2026-12-26 cleanup. u_H0 is declared as deep-water height and the shader shoals it at every station. CDIP SC116 waveHs is already the height at the 15.03 m MOP site, so the default live and monthly paths shoal it twice. #deshoal=1 (web-three/js/forcing.js deshoalH0, default off at main.js:297) divides by Ks(T, 15.03 m) first. SCORECARD records up to +7% on monthly heights; the audit's table is period-dependent (about +7% at 15 s, about +10% at 17 s, a small under-force below about 13 s). Turning it on changes every live and monthly permalink and every matched A/B against the old pictures; authored card H0s and typed h0= skip the path. A second convention sits on top: H0 is treated as a set peak while Hs is the mean of the highest third. The audit says the two errors should not be netted silently, so decide them together."
+notes = "Leftover 4 of the 2026-12-26 cleanup. u_H0 is declared as deep-water height and the shader shoals it at every station. CDIP SC116 waveHs is already the height at the 15.03 m MOP site, so the default live and monthly paths shoal it twice. #deshoal=1 (web-three/js/forcing.js deshoalH0, default off at main.js:297) divides by Ks(T, 15.03 m) first. SCORECARD records up to +7% on monthly heights; the audit's table is period-dependent (about +7% at 15 s, about +10% at 17 s, a small under-force below about 13 s). Turning it on changes every live and monthly permalink and every matched A/B against the old pictures; authored card H0s and typed h0= skip the path. A second convention sits on top: H0 is treated as a set peak while Hs is the mean of the highest third. The audit says the two errors should not be netted silently, so decide them together. 2026-12-29: recommendation, not a decision: turn it on, and state H0 as a set wave with its ratio to the reported height shown, in the same change. The audit's own table gives the over-force as about 2% at 14 s and 10% at 17 s."
+done_when = [
+  { id = "ruling", text = "Andy has chosen, in one decision, whether #deshoal is on by default and whether H0 means a set wave or the average of the highest third. Both answers are written in MODEL.md." },
+  { id = "table", text = "Andy decided with a table in view: drawn height at the seven breaks for each month and for one live reading, before and after each change, with any break that crosses its peel floor marked." },
+  { id = "applied", text = "The default and the live and monthly labels follow the ruling, and authored cards and typed heights are unchanged. npm test passes." },
+]
 
 [item.one-foam-definition]
 area = "water"
 title = "Whitewater has one definition of where foam is and how old it is, read by every foam layer"
 kind = "fix"
 asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
+docs = ["docs/WHITEWATER_SPEC.md"]
 relates = ["bp-whitewater-body", "breaking-water-controls", "bp-underwater-foam-underside"]
-notes = "Leftover 5 of the 2026-12-26 cleanup. Five cooperating layers: surface foam (ocean() and GRID_FRAG in shaders.js), the persistent carpet (foam-field.js, 256x256 GPU field, 12-32 s), the clump look (foam-rolls.js), breaking volumes (breaking-foam-volume.js) and their shading (breaking-foam-material.js). They are meant to share clocks and the break mask, but each defines foam presence and look separately, so a lifecycle change can update the mesh foam and leave the carpet or the volume on the old clock. El Niño Surfer has the same split; its 2026-12-18 review filed one-foam-definition there. Best taken with bp-whitewater-body, which touches every layer."
+notes = "Leftover 5 of the 2026-12-26 cleanup. Five cooperating layers: surface foam (ocean() and GRID_FRAG in shaders.js), the persistent carpet (foam-field.js, 256x256 GPU field, 12-32 s), the clump look (foam-rolls.js), breaking volumes (breaking-foam-volume.js) and their shading (breaking-foam-material.js). They are meant to share clocks and the break mask, but each defines foam presence and look separately, so a lifecycle change can update the mesh foam and leave the carpet or the volume on the old clock. El Niño Surfer has the same split; its 2026-12-18 review filed one-foam-definition there. Best taken with bp-whitewater-body, which touches every layer. 2026-12-29: covered by docs/WHITEWATER_SPEC.md as steps 1 and 2. El Niño Surfer settled the colour half on 2026-12-28 in src/whitewater-light.js (96d6c6fb), which this can reuse."
 done_when = [
   { id = "one-clock", text = "Changing the foam lifetime in one place changes the surface foam, the carpet and the volumes together, shown at the same clock." },
 ]
