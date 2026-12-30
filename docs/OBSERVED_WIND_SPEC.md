@@ -1,6 +1,6 @@
 # Today's wind on today's waves
 
-Plan item: `bp-wind-data`. Written 2026-12-29 from the code at 290b829 and from the public weather services as they answered that evening.
+Plan item: `bp-wind-data`. Written 2026-12-29 from the code at 27fae24 and from the public weather services as they answered that evening.
 
 Andy, 2026-12-10: "What about wind?" and "yes, NE is offshore and clean. can we bring in the wave spray now?" On 2026-12-13: "so what woudl it takle to make pleasurepoint sim pull live data (say daily) and then render accordingly?"
 

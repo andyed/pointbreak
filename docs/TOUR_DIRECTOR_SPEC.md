@@ -1,6 +1,6 @@
 # A tour that follows the wave
 
-Plan items: `bp-auto-director` and `bp-tour-transitions`. Written 2026-12-29 from the code at 290b829. The two items touch the same few lines, so they share this spec.
+Plan items: `bp-auto-director` and `bp-tour-transitions`. Written 2026-12-29 from the code at 27fae24. The two items touch the same few lines, so they share this spec.
 
 ## What the viewer sees
 

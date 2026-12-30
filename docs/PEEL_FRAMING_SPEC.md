@@ -1,6 +1,6 @@
 # Framing the breaking wave on every screen
 
-Plan item: `bp-peel-framing`. Written 2026-12-29 from the code at 290b829. Nothing was captured or run for this spec.
+Plan item: `bp-peel-framing`. Written 2026-12-29 from the code at 27fae24. Nothing was captured or run for this spec.
 
 ## What the viewer sees
 

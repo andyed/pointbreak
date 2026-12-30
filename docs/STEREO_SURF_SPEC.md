@@ -1,6 +1,6 @@
 # Hearing the wave from where you stand
 
-Plan item: `bp-stereo-scene`. Written 2026-12-29 from the code at 290b829. Nothing was listened to for this spec.
+Plan item: `bp-stereo-scene`. Written 2026-12-29 from the code at 27fae24. Nothing was listened to for this spec.
 
 Andy asked on 2026-12-20: "have we fully imported our stereo sound?" and then "add the full stereo to roadmap".
 

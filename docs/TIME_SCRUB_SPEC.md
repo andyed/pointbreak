@@ -1,6 +1,6 @@
 # Pausing, stepping and scrubbing the wave
 
-Plan item: `bp-time-scrub`. Written 2026-12-29 from the code at 290b829. No timing or pixel test was run for this spec.
+Plan item: `bp-time-scrub`. Written 2026-12-29 from the code at 27fae24. No timing or pixel test was run for this spec.
 
 ## What the viewer does
 

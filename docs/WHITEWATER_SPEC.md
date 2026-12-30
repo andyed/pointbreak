@@ -1,6 +1,6 @@
 # Broken water that looks like broken water
 
-Plan items: `bp-whitewater-body` and `one-foam-definition`. Written 2026-12-29 from the code at 290b829, the second curl jury's report and the bore study. Nothing was captured for this spec.
+Plan items: `bp-whitewater-body` and `one-foam-definition`. Written 2026-12-29 from the code at 27fae24, the second curl jury's report and the bore study. Nothing was captured for this spec.
 
 Andy, over the summer: "foam can be seen diagonally painting late int he waves life, anything we can do? distracting" (2026-08-18); "getting better, but foam still seems bolted on" (2026-08-25); "foam still feels like a little bug walking the wave tip (breaking foam)" (2026-09-10).
 

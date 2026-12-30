@@ -769,7 +769,7 @@ done_when = [
   { id = "no-input", text = "No key, pointer or touch input changes the surfer's line, trim or speed in the shipped page" },
   { id = "automatic", text = "With the surfer shown it rides the automatic line the model gives, the same on every load at the same clock" },
 ]
-notes = "Unplaced. Andy first asked to remove the surfer, then revised it the same day: keep the idea of a surfer, ship no control. What goes: the steering input in web-three/js/main.js (held keys integrated per frame into riderTrim, around line 928 to 985). What stays: the procedural rider (web-three/js/surfer.js, behind #surfer=1, off by default), the follow and pov cameras, and the headless reference surfer the research milestones use (scripts/measure_makeability.mjs). An uncontrolled surfer is a scale figure and a makeability witness: it shows whether the reference surfer makes the section. The item keeps its id from the first ask. 2026-12-29: what is left to remove at 290b829: the W, S and arrow trim keys and their integration (trimKey, tickTrim, riderTrim in main.js), the ride row in the readout, and the \"Riding it\" part of docs/CONTROLS.md. Steering already does nothing unless #board= is above 0, so the shipped default has none. Keep #board= for the makeability instruments or move it to their scripts; that is a choice to make while doing it."
+notes = "Unplaced. Andy first asked to remove the surfer, then revised it the same day: keep the idea of a surfer, ship no control. What goes: the steering input in web-three/js/main.js (held keys integrated per frame into riderTrim, around line 928 to 985). What stays: the procedural rider (web-three/js/surfer.js, behind #surfer=1, off by default), the follow and pov cameras, and the headless reference surfer the research milestones use (scripts/measure_makeability.mjs). An uncontrolled surfer is a scale figure and a makeability witness: it shows whether the reference surfer makes the section. The item keeps its id from the first ask. 2026-12-29: what is left to remove at 27fae24: the W, S and arrow trim keys and their integration (trimKey, tickTrim, riderTrim in main.js), the ride row in the readout, and the \"Riding it\" part of docs/CONTROLS.md. Steering already does nothing unless #board= is above 0, so the shipped default has none. Keep #board= for the makeability instruments or move it to their scripts; that is a choice to make while doing it."
 
 [item.breaking-water-controls]
 area = "water"
@@ -934,7 +934,7 @@ done_when = [
   { id = "pinned", text = "The card names the commit it was reviewed at" },
   { id = "linked", text = "The README and the essay link to it" },
 ]
-notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail. 2026-12-29: receipt added for 0bac8dd, now on main. No criterion was checked when this receipt was added. What is left: a search of README.md and docs/figures/index.html at 290b829 found no link to docs/SCORECARD.md, so the linked criterion looks open."
+notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail. 2026-12-29: receipt added for 0bac8dd, now on main. No criterion was checked when this receipt was added. What is left: a search of README.md and docs/figures/index.html at 27fae24 found no link to docs/SCORECARD.md, so the linked criterion looks open."
 
 [[item.fidelity-scorecard.receipt]]
 kind = "commit"
@@ -1055,7 +1055,7 @@ title = "One A/B harness matches frames by wave phase, in place of the separate 
 kind = "feature"
 asked = "backlog the rest"
 relates = ["bp-traced-sheets"]
-notes = "Donor: tests/playtest/ab.mjs and render-baseline.mjs match frames by wave phase at a reference position. This repo has about fifteen scripts/capture_*_ab.mjs keyed on clock time. Pairs with bp-traced-sheets. 2026-12-29: there are nine scripts/capture_*_ab.mjs at 290b829; the fifteen above counts other capture scripts."
+notes = "Donor: tests/playtest/ab.mjs and render-baseline.mjs match frames by wave phase at a reference position. This repo has about fifteen scripts/capture_*_ab.mjs keyed on clock time. Pairs with bp-traced-sheets. 2026-12-29: there are nine scripts/capture_*_ab.mjs at 27fae24; the fifteen above counts other capture scripts."
 done_when = [
   { id = "match", text = "One command takes two builds or two sets of flags, a break and a camera, and saves pairs at the same stage of the same wave: pitch, landing, one second and three seconds after." },
   { id = "null", text = "Run on one build against itself, the paired pictures are identical." },
@@ -1179,7 +1179,7 @@ title = "The shared model and the drawn wave agree on the breaker's shape: the f
 kind = "fix"
 asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
 relates = ["bp-swept-breaker", "lip-to-trough-curve"]
-notes = "Leftover 1 of the 2026-12-26 cleanup. shared/model-glsl.js ocean() returns a height field; web-three/js/shaders.js choppyPos() then slides vertices toward the crest, cuts the concave face (the anatomy term, shaders.js:867 at ef4ce69) and throws the lip. None of that is in the shared model. The rider GPU query and, since f01064f, the Cover and Dive cameras read the drawn surface. web-three/js/model-js.js oceanH() and surfaceAt(), __pointbreak.surfaceRay and any measurement that transcribes ocean() without choppyPos still read the rounder, taller, unfolded wave. Depends on bp-swept-breaker: if the head becomes a swept mesh, moving the fold into the shared model is wasted work, so settle that decision first. 2026-12-29: receipt added for f3df598, a probe of the drawn profile. It reports the face doubling back in 88 of 504 drawn cases after impact, and a drawn cavity ratio of 2.49 against 1.37 declared. No criterion was checked when this receipt was added. What is left: both criteria, after bp-swept-breaker is settled."
+notes = "Leftover 1 of the 2026-12-26 cleanup. shared/model-glsl.js ocean() returns a height field; web-three/js/shaders.js choppyPos() then slides vertices toward the crest, cuts the concave face (the anatomy term, shaders.js:867 at ef4ce69) and throws the lip. None of that is in the shared model. The rider GPU query and, since f01064f, the Cover and Dive cameras read the drawn surface. web-three/js/model-js.js oceanH() and surfaceAt(), __pointbreak.surfaceRay and any measurement that transcribes ocean() without choppyPos still read the rounder, taller, unfolded wave. Depends on bp-swept-breaker: if the head becomes a swept mesh, moving the fold into the shared model is wasted work, so settle that decision first. 2026-12-29: receipt added for e774676, a probe of the drawn profile. It reports the face doubling back in 88 of 504 drawn cases after impact, and a drawn cavity ratio of 2.49 against 1.37 declared. No criterion was checked when this receipt was added. What is left: both criteria, after bp-swept-breaker is settled."
 done_when = [
   { id = "one-surface", text = "A probe and a camera at the same point and clock report the height of the water that is drawn, on a plunging face at Second Peak, within a stated tolerance." },
   { id = "callers", text = "Every caller of oceanH(), surfaceAt() and surfaceRay either reads the drawn surface or says in its output that it reads the unfolded height field." },
@@ -1187,7 +1187,7 @@ done_when = [
 
 [[item.shared-breaker-anatomy.receipt]]
 kind = "commit"
-ref = "f3df598"
+ref = "e774676"
 at = 2026-12-28
 by = "agent"
 

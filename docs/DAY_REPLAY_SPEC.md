@@ -1,6 +1,6 @@
 # Going back to a day at Second Peak
 
-Plan items: `second-peak-season-replay` and `bp-swell-archive`. Written 2026-12-29 from the code at 290b829 and from the public data services as they answered that evening.
+Plan items: `second-peak-season-replay` and `bp-swell-archive`. Written 2026-12-29 from the code at 27fae24 and from the public data services as they answered that evening.
 
 Andy's words for it: "I went out to Pleasure Point, you know, and I had a good day. And if I could go back in the simulator and play that day again, that would be interesting."
 

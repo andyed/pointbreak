@@ -1,6 +1,6 @@
 # Pleasure Point now and in thirty years
 
-Plan item: `pleasure-point-plus-30-years`. Written 2026-12-29 from the code at 290b829. No model runs were made for this spec.
+Plan item: `pleasure-point-plus-30-years`. Written 2026-12-29 from the code at 27fae24. No model runs were made for this spec.
 
 Andy asked: "backlog modeling +30 years at pleasrue point in the app", and on 2026-12-17: "we've recently documented some professional projections of the impact of sea level rise on pleasure point --- what can we learn from them?"
 

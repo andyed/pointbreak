@@ -1,6 +1,6 @@
 # What is under the wave
 
-Plan items: `bp-seabed-under` and `bp-kelp-from-naip`. Written 2026-12-29 from the code at 290b829. Nothing was captured for this spec; what the present view looks like is taken from the item's own status notes.
+Plan items: `bp-seabed-under` and `bp-kelp-from-naip`. Written 2026-12-29 from the code at 27fae24. Nothing was captured for this spec; what the present view looks like is taken from the item's own status notes.
 
 Andy, 2026-12-10: "our underwater experience and seabed floor seem weak compared to elnino, what can we import?" and, the same day, "fix the camera, invest in underwater".
 
