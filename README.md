@@ -6,6 +6,8 @@ seabed grid, with live swell and tide.
 
 **[Open the wave model](https://mindbendingpixels.com/pleasurepoint/sim/web-three/#preset=firstpeak&cam=cliff&controls=1)**
 · **[Read the essay](https://mindbendingpixels.com/pleasurepoint/)**
+· **[Whole-point swell map](https://mindbendingpixels.com/pleasurepoint/sim/experiments/point-map.html)**
+· **[Underwater cutaway](https://mindbendingpixels.com/pleasurepoint/sim/experiments/ocean-cutaway.html)**
 
 [![Pleasure Point: the coastline, the seabed under it, and the model built on both](docs/figures/og-card.png)](https://mindbendingpixels.com/pleasurepoint/sim/web-three/#preset=firstpeak&cam=cliff&controls=1)
 
@@ -41,6 +43,7 @@ you see: `#preset=firstpeak&cam=cliff&section=1&bed=plane&tide=-0.5&controls=1`.
 npm test              # model, data and essay checks
 npm run check:geo     # generated profiles match their sources
 npm run check:depth   # generated seabed patches match theirs
+npm run check:map     # generated whole-point map grid matches its sources
 ```
 
 ## What is measured, modelled and authored
@@ -102,8 +105,9 @@ Companion wave-science and audio work on the game's side:
 ## Layout
 
 - `web-three/` — the three.js simulator
+- `experiments/` — standalone and embedded explorers (`point-map.html` whole-point swell rays and break lines, `ocean-cutaway.html` underwater orbital loops and wave pressure, `tube-profile.html` breaking-crest cross-section)
 - `shared/` — model source shared by the simulator and its tools
-  (`model-glsl.js`, `params.js`, `cdip.js`)
+  (`model-glsl.js`, `params.js`, `cdip.js`, `point-map-model.js`, `ocean-cutaway-model.js`)
 - `data/` — raw pulls and processing for the coastline, seabed, tide and
   climatology, plus the generated profiles in `data/model/`
 - `docs/figures/` — the essay and its figure generators

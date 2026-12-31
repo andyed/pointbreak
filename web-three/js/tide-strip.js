@@ -458,7 +458,32 @@ export function createTideStrip(canvas, { tideRange = DEFAULT_TIDE_RANGE, onSele
 
     ctx.restore();
 
-    // 5. High / Low extrema dots + non-overlapping high-contrast pills
+    // 5. Active time vertical hairline (drawn BEFORE extrema text pills so no line crosses text)
+    const spanMs = Math.max(1, curve.endMs - curve.startMs);
+    const cursorFrac = Math.min(1, Math.max(0, (refMs - curve.startMs) / spanMs));
+    const cx = sx(cursorFrac);
+    const predTide = tideAt(refMs);
+    const cy = Math.min(pad.t + ph, Math.max(pad.t, sy(predTide)));
+
+    if (props.clockActive) {
+      ctx.strokeStyle = 'rgba(238, 242, 243, 0.62)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, pad.t);
+      ctx.lineTo(cx, pad.t + ph);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(197, 200, 190, 0.26)';
+      ctx.setLineDash([2, 3]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx, pad.t);
+      ctx.lineTo(cx, pad.t + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 6. High / Low extrema dots + non-overlapping high-contrast pills
     ctx.font = '650 10px ui-monospace, SFMono-Regular, Menlo, monospace';
     const placedBoxes = [];
     for (const ext of curve.extrema) {
@@ -500,21 +525,8 @@ export function createTideStrip(canvas, { tideRange = DEFAULT_TIDE_RANGE, onSele
       ctx.fillText(txt, lx, ly);
     }
 
-    // 6. Active time cursor (solid when clock is On, muted wall-clock reference when Off)
-    const spanMs = Math.max(1, curve.endMs - curve.startMs);
-    const cursorFrac = Math.min(1, Math.max(0, (refMs - curve.startMs) / spanMs));
-    const cx = sx(cursorFrac);
-    const predTide = tideAt(refMs);
-    const cy = Math.min(pad.t + ph, Math.max(pad.t, sy(predTide)));
-
+    // 7. Active time cursor dot (drawn on top of curve and pills)
     if (props.clockActive) {
-      ctx.strokeStyle = 'rgba(238, 242, 243, 0.62)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(cx, pad.t);
-      ctx.lineTo(cx, pad.t + ph);
-      ctx.stroke();
-
       const clamped = clampTide(predTide, tideRange);
       if (clamped.clamped) {
         const cDrawnY = sy(clamped.drawn);
@@ -533,15 +545,6 @@ export function createTideStrip(canvas, { tideRange = DEFAULT_TIDE_RANGE, onSele
       ctx.strokeStyle = BG;
       ctx.stroke();
     } else {
-      ctx.strokeStyle = 'rgba(197, 200, 190, 0.26)';
-      ctx.setLineDash([2, 3]);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx, pad.t);
-      ctx.lineTo(cx, pad.t + ph);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
       ctx.beginPath();
       ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = BG;

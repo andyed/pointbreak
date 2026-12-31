@@ -69,9 +69,14 @@ ITEMS = [
     ('shared/model-glsl.js',           'sim/shared/model-glsl.js'),
     ('shared/cdip.js',                 'sim/shared/cdip.js'),
     ('shared/breaker-profile-glsl.js', 'sim/shared/breaker-profile-glsl.js'),  # imported by the profile explorer
-    ('experiments/tube-profile.html',  'sim/experiments/tube-profile.html'),   # essay §06 embed; resolves ../shared/ under sim/
+    ('shared/point-map-model.js',      'sim/shared/point-map-model.js'),       # imported by the whole-point swell map
+    ('shared/ocean-cutaway-model.js',  'sim/shared/ocean-cutaway-model.js'),   # imported by the underwater cutaway
+    ('experiments/tube-profile.html',  'sim/experiments/tube-profile.html'),   # essay §08 embed; resolves ../shared/ under sim/
+    ('experiments/point-map.html',     'sim/experiments/point-map.html'),      # essay §02 embed: whole-point swell rays & break lines
+    ('experiments/ocean-cutaway.html', 'sim/experiments/ocean-cutaway.html'),  # essay §04 embed: underwater orbital motion & pressure
     ('data/model/pp_geo_profiles.js',  'sim/data/model/pp_geo_profiles.js'),
     ('data/model/pp_depth_patches.js', 'sim/data/model/pp_depth_patches.js'),
+    ('data/model/pp_point_map.js',     'sim/data/model/pp_point_map.js'),      # point-map.html whole-point NCEI + OSM grid
     ('data/model/pp_reef_fit.json',    'sim/data/model/pp_reef_fit.json'),   # bed.js JSON import (2026-09-24 refit)
     ('data/osm/pp_buildings.json',     'sim/data/osm/pp_buildings.json'),    # buildings.js coastal houses
     ('data/osm/pp_paths.json',         'sim/data/osm/pp_paths.json'),        # paths.js OSM roads/paths/stairs

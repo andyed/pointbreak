@@ -429,22 +429,28 @@
     display: none;
   }
   .embed .workspace {
-    grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.95fr);
+    grid-template-columns: minmax(0, 1.18fr) minmax(265px, 0.92fr);
     gap: 10px;
   }
   .embed .canvas-wrap {
-    max-height: 62svh;
+    max-height: 410px;
   }
   .embed .controls-bar {
     margin-top: 8px;
     padding: 8px 10px;
-    gap: 8px 12px;
-    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 6px 10px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
   .embed .ctl-note {
     display: none;
   }
-  @media (max-width: 860px) {
+  .embed .lineup-table th:nth-child(3),
+  .embed .lineup-table td:nth-child(3),
+  .embed .lineup-table th:nth-child(5),
+  .embed .lineup-table td:nth-child(5) {
+    display: none;
+  }
+  @media (max-width: 640px) {
     .embed .workspace {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -458,7 +464,7 @@
       <p class="kicker">Pleasure Point · Whole-Point Plan Map</p>
       <h1>One Reef, Seven Breaks</h1>
       <p class="sub">
-        Two kilometres of continuous Purisima shore platform from Sewers to Privates (`0–9 m` surf-band bathymetry ramp),
+        Two kilometres of continuous Purisima shore platform from Sewers to Privates (0–9 m surf-band bathymetry ramp),
         with live Monterey tide, linear-dispersion swell rays, advancing wave crests, and each break’s reef-owned vs bare-DEM break line.
       </p>
     </div>
@@ -613,7 +619,7 @@
   <p class="provenance">
     <b>Data &amp; DEM provenance:</b> NOAA NCEI Monterey Bay 1/3&Prime; Coastal DEM (NAVD88; MSL = NAVD88 + 0.905 m at NOAA CO-OPS 9413450 Monterey, public domain)
     and OpenStreetMap coastline &amp; surf-spot nodes (&copy; OpenStreetMap contributors, ODbL 1.0).
-    Underwater colour ramp is clipped strictly to the <b>0–9 m surf band</b> and land to <b>0–22 m</b> (`docs/MAP_VIEW_SPEC.md`).
+    Underwater colour ramp is clipped strictly to the <b>0–9 m surf band</b> and land to <b>0–22 m</b> (<code>docs/MAP_VIEW_SPEC.md</code>).
     The 0–9 m surf band and intertidal beach are 100% unsmoothed (0.000 m modification); gentle Gaussian de-stippling applies only on the bluff terrace (&gt; +1.5 m MSL, house/tree lidar) and offshore (&gt; 9 m depth, survey track lines).
   </p>
 </main>
@@ -1037,11 +1043,27 @@ function drawMap() {
   // 8. ALL spot dots & leader lines drawn BEFORE any opaque plate (MAP_VIEW_SPEC Rule #5)
   const labelFont = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   g.font = labelFont;
+  const barPxForObstacle = 500 * vp.s;
+  const hudObstacles = [
+    { left: vp.ox, top: vp.oy, w: 236, h: 38 },
+    { left: vp.ox + vp.drawW - barPxForObstacle - 18, top: vp.oy, w: barPxForObstacle + 18, h: 44 },
+    { left: vp.ox, top: vp.oy + vp.drawH - 38, w: 245, h: 38 },
+  ];
   latestPlates = layoutSpotPlates(
     bed.spots,
     (e, n) => [vp.toX(e), vp.toY(n)],
     (txt) => g.measureText(txt).width,
-    { boundsW: vp.w, boundsH: vp.h, plateHeight: 24, padX: 8, gapPx: 5, dotRadiusPx: 6 }
+    {
+      minX: vp.ox + 6,
+      minY: vp.oy + 6,
+      maxX: vp.ox + vp.drawW - 6,
+      maxY: vp.oy + vp.drawH - 6,
+      obstacles: hudObstacles,
+      plateHeight: 24,
+      padX: 8,
+      gapPx: 5,
+      dotRadiusPx: 6,
+    }
   );
 
   for (const pl of latestPlates) {

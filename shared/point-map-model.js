@@ -1277,13 +1277,22 @@ const PREFERRED_OFFSETS = Object.freeze({
 });
 
 export function layoutSpotPlates(spots, projectFn, measureWidthFn, {
+  minX = 6,
+  minY = 6,
   boundsW = 960,
   boundsH = 640,
+  maxX = null,
+  maxY = null,
+  obstacles = [],
   plateHeight = 24,
   padX = 8,
   gapPx = 5,
   dotRadiusPx = 6,
 } = {}) {
+  const xLo = minX;
+  const yLo = minY;
+  const xHi = maxX ?? (boundsW - 6);
+  const yHi = maxY ?? (boundsH - 6);
   const dots = spots.map((s) => {
     const [px, py] = projectFn(s.x, s.y);
     return { spot: s, px, py };
@@ -1296,6 +1305,7 @@ export function layoutSpotPlates(spots, projectFn, measureWidthFn, {
     || a.top + a.h + pad <= b.top
     || b.top + b.h + pad <= a.top
   );
+  const overlapsObstacle = (rect) => obstacles.some((ob) => overlapsRect(rect, ob, 4));
   const overlapsAnyDot = (rect) => dots.some((d) => (
     d.px + dotRadiusPx + 3 > rect.left
     && d.px - dotRadiusPx - 3 < rect.left + rect.w
@@ -1312,13 +1322,14 @@ export function layoutSpotPlates(spots, projectFn, measureWidthFn, {
     // Candidate offsets around the landward NW quadrant first, expanding if tight
     const candidates = [
       [prefDx, prefDy],
+      [prefDx, prefDy + 18],
+      [prefDx, prefDy + 34],
+      [prefDx - 28, prefDy + 12],
       [prefDx, prefDy - 26],
-      [prefDx, prefDy + 26],
       [prefDx - 34, prefDy - 14],
-      [prefDx - 34, prefDy + 18],
       [-w - 14, -h / 2],
-      [-w - 14, -h - 14],
       [-w - 14, 14],
+      [-w - 14, -h - 14],
       [-w / 2, -h - 22],
       [-w - 46, -h - 32],
       [-w - 46, 26],
@@ -1327,10 +1338,10 @@ export function layoutSpotPlates(spots, projectFn, measureWidthFn, {
 
     let chosen = null;
     for (const [dx, dy] of candidates) {
-      const left = Math.min(Math.max(d.px + dx, 6), Math.max(6, boundsW - w - 6));
-      const top = Math.min(Math.max(d.py + dy, 6), Math.max(6, boundsH - h - 6));
+      const left = Math.min(Math.max(d.px + dx, xLo), Math.max(xLo, xHi - w));
+      const top = Math.min(Math.max(d.py + dy, yLo), Math.max(yLo, yHi - h));
       const rect = { left, top, w, h };
-      if (!overlapsAnyDot(rect) && !placed.some((p) => overlapsRect(rect, p))) {
+      if (!overlapsAnyDot(rect) && !overlapsObstacle(rect) && !placed.some((p) => overlapsRect(rect, p))) {
         chosen = rect;
         break;
       }
@@ -1340,10 +1351,10 @@ export function layoutSpotPlates(spots, projectFn, measureWidthFn, {
       // Deterministic vertical sweep fallback on the landward side
       for (let step = 1; step <= 24; step++) {
         const dy = (step % 2 ? -1 : 1) * Math.ceil(step / 2) * (h + gapPx + 2);
-        const left = Math.min(Math.max(d.px - w - 18, 6), Math.max(6, boundsW - w - 6));
-        const top = Math.min(Math.max(d.py + dy - h / 2, 6), Math.max(6, boundsH - h - 6));
+        const left = Math.min(Math.max(d.px - w - 18, xLo), Math.max(xLo, xHi - w));
+        const top = Math.min(Math.max(d.py + dy - h / 2, yLo), Math.max(yLo, yHi - h));
         const rect = { left, top, w, h };
-        if (!overlapsAnyDot(rect) && !placed.some((p) => overlapsRect(rect, p))) {
+        if (!overlapsAnyDot(rect) && !overlapsObstacle(rect) && !placed.some((p) => overlapsRect(rect, p))) {
           chosen = rect;
           break;
         }
@@ -1351,8 +1362,8 @@ export function layoutSpotPlates(spots, projectFn, measureWidthFn, {
     }
     if (!chosen) {
       chosen = {
-        left: Math.min(Math.max(d.px - w - 14, 6), Math.max(6, boundsW - w - 6)),
-        top: Math.min(Math.max(d.py - h / 2, 6), Math.max(6, boundsH - h - 6)),
+        left: Math.min(Math.max(d.px - w - 14, xLo), Math.max(xLo, xHi - w)),
+        top: Math.min(Math.max(d.py - h / 2, yLo), Math.max(yLo, yHi - h)),
         w, h,
       };
     }

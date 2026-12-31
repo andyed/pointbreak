@@ -246,6 +246,32 @@ body.menu-open .control-drawer { transform: translateX(0); visibility: visible; 
   cursor: ew-resize;
   touch-action: none;
 }
+
+.companion-links {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.companion-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.companion-links a:hover {
+  border-color: var(--accent);
+}
+.companion-links a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 /* Two lines are reserved whether the clock is on or off, so the controls
    below never move when the readout changes length. */
 .clock-note { display: block; min-height: calc(2 * 1.4em); }

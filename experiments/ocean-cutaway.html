@@ -479,15 +479,28 @@
   .embed .explanation-grid {
     display: none;
   }
+  .embed .workspace {
+    grid-template-columns: minmax(0, 1.32fr) minmax(255px, 0.88fr);
+  }
+  .embed .sidebar {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    max-height: 540px;
+    overflow-y: auto;
+  }
   .embed .stage-viewport {
-    height: clamp(320px, 44vw, 440px);
+    height: clamp(290px, 38vw, 370px);
+  }
+  @media (max-width: 640px) {
+    .embed .workspace { grid-template-columns: 1fr; }
+    .embed .sidebar { border-left: 0; border-top: 1px solid var(--line); max-height: none; }
   }
 
   @media (max-width: 980px) {
-    .workspace {
+    html:not(.embed) .workspace {
       grid-template-columns: 1fr;
     }
-    .sidebar {
+    html:not(.embed) .sidebar {
       border-left: 0;
       border-top: 1px solid var(--line);
     }
@@ -1493,16 +1506,19 @@ function drawSectionCutaway() {
   ctx.restore(); // end plot clip
 
   // ---- High-contrast on-stage pills (>= 11:1 contrast on #0b1117) -----------
-  drawPill('← Offshore · wave travel →', pad.l + 8, 21, {
+  const offshorePill = drawPill('← Offshore · wave travel →', pad.l + 8, 21, {
     textColor: CUTAWAY_PALETTE.foregrounds.accent,
   });
 
   if (transect.zBreak !== null && transect.zBreak >= z0 && transect.zBreak <= z1) {
     const bx = sx(transect.zBreak);
+    const breakText = `Breaks (H = 0.78 h · ${transect.breakDepth.toFixed(1)} m)`;
+    const estHalfW = 104;
+    const breakY = bx - estHalfW < offshorePill.x + offshorePill.w + 10 ? 49 : 21;
     drawPill(
-      `Breaks (H = 0.78 h · ${transect.breakDepth.toFixed(1)} m)`,
+      breakText,
       bx,
-      21,
+      breakY,
       {
         align: 'center',
         borderColor: CUTAWAY_PALETTE.foregrounds.amber,
@@ -1512,7 +1528,7 @@ function drawSectionCutaway() {
 
     const surfMidX = 0.5 * (bx + sx(Math.min(z1, transect.shorelineZ)));
     if (sx(Math.min(z1, transect.shorelineZ)) - bx > 135) {
-      drawPill('Breaking zone · outside linear theory', surfMidX, pad.t + 22, {
+      drawPill('Breaking zone · outside linear theory', surfMidX, Math.max(pad.t + 22, breakY + 27), {
         align: 'center',
         borderColor: '#566c7c',
         textColor: CUTAWAY_PALETTE.foregrounds.cream,

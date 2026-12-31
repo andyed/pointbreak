@@ -38,6 +38,7 @@ Data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 | `data/osm/pp_trees.json` | public-domain USGS NAIPPlus 4-band NIR tree crown detections projected onto the OSM apex frame (arrangement is ODbL 1.0) |
 | `data/model/pp_geo_profiles.js` | generated from `pp_geometry.json`; encodes OSM node positions and OSM-derived stage frames |
 | `data/model/pp_depth_patches.js` | NCEI elevations (public domain) **resampled onto an OSM-derived frame**, so the arrangement is a derivative database |
+| `data/model/pp_point_map.js` | whole-point NCEI elevation crop (public domain) **arranged on the OSM-derived ENU apex frame** with OSM coastline and break nodes, so the arrangement is a derivative database |
 
 If you redistribute those files, or a database derived from them, ODbL requires
 you to attribute OpenStreetMap and to offer the derived database under ODbL.
