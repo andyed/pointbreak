@@ -469,6 +469,7 @@
    "id": "surf",
    "title": "Surf games and wave models with open source",
    "intro": "On 30 December 2026 we read the source of 44 surf games. In 9 a seabed decides where or how the wave breaks, and several of those seabeds are made up. In 34 the swell period is not used at all. Two carry survey or buoy data: our own El Niño Surfer, which is not open source, and Surfwave. That reading has not been checked a second time. Games whose source is public but states no licence are not listed.",
+   "counts": "fieldnotes:surf-games/wave-games 44 · fieldnotes:surf-games/seabed-all 9/44 · fieldnotes:surf-games/period-absent 34/44",
    "entries": [
     {
      "id": "nazarewaves", "when": "Dec 2025", "sort": "2025-12-20",
