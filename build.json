@@ -1,7 +1,7 @@
 {
-  "version": "v0.1.0-86-gbe8930a",
-  "commit": "be8930a63d54c64e895580e30d9f461bee599c9c",
-  "short": "be8930a",
-  "subject": "Improve live storm fidelity: observed marine wind, storm surge, and H1/10 set scale",
-  "builtAt": "2026-12-31T15:06:48Z"
+  "version": "v0.2.0",
+  "commit": "3dbd0a781955f260c6affa2ab7f7e81b480db055",
+  "short": "3dbd0a7",
+  "subject": "docs(release): v0.2.0 changelog",
+  "builtAt": "2026-12-31T15:18:21Z"
 }
