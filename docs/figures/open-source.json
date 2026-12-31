@@ -495,6 +495,22 @@
      "status": "ours"
     },
     {
+     "id": "surf-lab", "when": "8 Oct 2026", "sort": "2026-10-08",
+     "name": "Surf Lab",
+     "url": "https://github.com/dan-slater/surf-lab",
+     "maker": "Daniel Slater",
+     "licence": "MIT for code, ODbL for OpenStreetMap coastline data",
+     "date_kind": "Repository created 8 October 2026.",
+     "date_source": "https://api.github.com/repos/dan-slater/surf-lab",
+     "licence_source": "https://github.com/dan-slater/surf-lab/blob/022ae20d0e7d9939cc4c86d4fc5ff1e4fb70ecee/LICENSE",
+     "references": {
+      "coastline credit": "https://github.com/dan-slater/surf-lab/blob/022ae20d0e7d9939cc4c86d4fc5ff1e4fb70ecee/src/lib/spots/coasts/teahupoo.json#L1",
+      "peel calculation": "https://github.com/dan-slater/surf-lab/blob/022ae20d0e7d9939cc4c86d4fc5ff1e4fb70ecee/src/lib/sim/render/fronts.ts#L181-L233"
+     },
+     "gives": "Surf Lab estimates depth from the shape of the coastline and runs a shallow-water model in the browser. It tracks the ends of fresh whitewater to measure how fast a wave peels. From the depth and the angle of the breaking crest it also estimates how fast a surfer would have to ride to keep up.",
+     "status": "known"
+    },
+    {
      "id": "swell-window", "when": "21 Dec 2026", "sort": "2026-12-21",
      "name": "swell-window",
      "url": "https://github.com/b3dgs/swell-window",
@@ -538,8 +554,12 @@
      "licence": "MIT",
      "date_kind": "Repository created 26 December 2026.",
      "date_source": "https://api.github.com/repos/Razumihin/Surfwave",
-     "licence_source": "https://api.github.com/repos/Razumihin/Surfwave, read 2026-12-30",
-     "gives": "A stepped solver in Rust and Bevy. Each arriving wave carries a period, the seabed bends the line by slowing the wave, and the code names NDBC stations to fetch. The buoy files are not in the repository.",
+     "licence_source": "https://github.com/Razumihin/Surfwave/blob/03a8570b5c4eefd72aba6c0edf102da26678ec49/LICENSE",
+     "references": {
+      "buoy readings": "https://github.com/Razumihin/Surfwave/blob/03a8570b5c4eefd72aba6c0edf102da26678ec49/app/data/buoys.json",
+      "data sources": "https://github.com/Razumihin/Surfwave/blob/03a8570b5c4eefd72aba6c0edf102da26678ec49/data/fetch_buoys.py#L1-L16"
+     },
+     "gives": "Surfwave builds sets from buoy readings off Oʻahu and American Samoa. For Iceland it uses a wave model. It computes cross-sections of the curling wave and the whitewater after impact ahead of time. As you ride, those sections play back at different times along the reef.",
      "status": "known"
     },
     {

@@ -110,7 +110,8 @@ def entry_html(e):
     tag_html = f' <span class="tag {e["status"]}">{tag}</span>' if tag else ''
     date_src = src_link(e['date_source'], 'date source')
     lic_src = src_link(e['licence_source'], 'licence source')
-    links = ' · '.join(x for x in (date_src, lic_src) if x)
+    refs = [src_link(url, esc(label)) for label, url in e.get('references', {}).items()]
+    links = ' · '.join(x for x in (date_src, lic_src, *refs) if x)
     out = [f'<article class="entry" id="{e["id"]}">',
            f'  <div class="when">{esc(e["when"])}</div>',
            '  <div>',
