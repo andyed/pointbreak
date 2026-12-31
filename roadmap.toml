@@ -307,7 +307,7 @@ done_when = [
   { id = "jury", text = "A jury sitting on the Sewers close camera and the cliff camera no longer names whitewater material as the first defect" },
   { id = "authority", text = "The foam still takes its extent and age from the model's breaking state; nothing in the port is a second break authority" },
 ]
-notes = "First in the sequence because every seat of the second curl jury named it first. Donor: src/foam-field.js and the whitewater mass behind the break sized by the water the wave carries (spray.js), plus the refined face lace. Round 1 brought froth normals and foam antialiasing; this is the body of the foam, not its edge. 2026-12-29: spec in docs/WHITEWATER_SPEC.md, shared with one-foam-definition. Foam white is set in at least six places and foam age in three. Andy on this foam: \"foam still seems bolted on\" (2026-08-25); \"foam still feels like a little bug walking the wave tip (breaking foam)\" (2026-09-10). c439dd2 (2026-12-16) added a lace pattern and the lingering foam field with no item trailer; it is related work and no criterion was checked from it."
+notes = "First in the sequence because every seat of the second curl jury named it first. Donor: src/foam-field.js and the whitewater mass behind the break sized by the water the wave carries (spray.js), plus the refined face lace. Round 1 brought froth normals and foam antialiasing; this is the body of the foam, not its edge. 2026-12-29: spec in docs/WHITEWATER_SPEC.md, shared with one-foam-definition. Foam white is set in at least six places and foam age in three. Andy on this foam: \"foam still seems bolted on\" (2026-08-25); \"foam still feels like a little bug walking the wave tip (breaking foam)\" (2026-09-10). c439dd2 (2026-12-16) added a lace pattern and the lingering foam field with no item trailer; it is related work and no criterion was checked from it. 2026-12-30: the #bore=1 decision moved here from curl-promotions. It stays off for now; look at it again once the new foam material exists. Agent captures that day at true wave height (vis=1) showed inner waves also getting bright stripes at the Second Peak cliff, and a hard-edged strip from the Sewers drone."
 
 [item.bp-crest-veil]
 area = "water"
@@ -592,12 +592,12 @@ kind = "decision"
 relates = ["bp-whitewater-body"]
 origin = "TODO.md:53"
 docs = ["docs/research/CURL_JURY_2_2026-09-24.md", "docs/research/SECTION_GAP_FOAM_2026-09-24.md", "docs/research/BORE_2026-09-24.md"]
-waiting_on = { who = "owner", since = 2026-09-24, question = "Promote #gapfix=1 (no cost found), #sectioncurl=1 (Sewers knuckle, invisible from the cliff) and #bore=1 (passes the site test, costs composition until its extent is fixed)?" }
+parked = { reason = "Ruled on 2026-12-30: gapfix stays on, sectioncurl and bore stay off. Parked at Andy's word; the bore decision moved to bp-whitewater-body.", since = 2026-12-30 }
 done_when = [
   { id = "ruling", text = "Andy has said on, off or delete for sectioncurl and bore after seeing each flag in motion at Sewers and at the Second Peak cliff." },
-  { id = "clean", text = "Each flag ruled on is either the default with its revert listed in CONTROLS.md, or removed from the shader. npm test passes." },
+  { id = "clean", text = "Each flag ruled on matches its ruling: on means the default with its revert listed in CONTROLS.md, off means an opt-in flag listed there as off, delete means removed from the shader. npm test passes." },
 ]
-notes = "2026-12-29: the question above is partly out of date. gapfix has been on by default since 08536d2 (2026-12-16), with #gapfix=0 as the revert, so sectioncurl and bore are the two left. The whitewater spec recommends turning bore on together with the new foam material."
+notes = "2026-12-29: the question then waiting on Andy (promote gapfix, sectioncurl and bore?) is partly out of date. gapfix has been on by default since 08536d2 (2026-12-16), with #gapfix=0 as the revert, so sectioncurl and bore are the two left. The whitewater spec recommends turning bore on together with the new foam material. 2026-12-30: ruled and parked. Andy asked, \"I think enough has changed we'd have to retest this -- is it worth or?\" An agent recommended no further testing, gapfix staying on, sectioncurl and bore staying off, neither deleted because #breaking=1 uses both, and bore looked at again with the foam work. Andy: \"yes, park it that way\". Andy has not said whether they watched the flags in motion, so the ruling criterion is not marked as met. The clean finish line was reworded so that off is a valid outcome. No shader or default changed."
 
 [item.bore-extent]
 area = "water"
