@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { MODEL_GLSL } from '../../shared/model-glsl.js';
+import { compileFor } from './compile.js';
 
 export const FOAM_FIELD_SIZE = 256;
 // Bounds cover the entire 600x500 m core grid and every mapped spot's
@@ -246,6 +247,12 @@ export function createFoamField(renderer, sharedUniforms, defines = {}, {
     renderer.setRenderTarget(prevTarget);
   }
 
+  // Resolves once the step pass can draw without stalling (compile.js).
+  function compile() {
+    quad.material = stepMaterial;
+    return compileFor(renderer, passScene, passCamera, ping[0]);
+  }
+
   function stepOnce(tStep, dt) {
     const writeIdx = 1 - readIdx;
     ffPrevUniform.value = ping[readIdx].texture;
@@ -309,6 +316,7 @@ export function createFoamField(renderer, sharedUniforms, defines = {}, {
   return {
     get texture() { return ping[readIdx].texture; },
     bounds: boundsVec,
+    compile,
     update,
     reset,
     dispose,

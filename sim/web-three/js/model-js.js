@@ -112,8 +112,8 @@ export function coastCurveSlope(x, P) {
 export function swellPhi(P) {
   const a  = clamp(P.alphaRad, 0.06, 1.45);
   const hb = Math.max(P.H0 / GAMMA, 0.4);         // depth-limited breaking depth
-  const c0 = 9.81 * P.T / (2 * PI);
-  const cb = Math.sqrt(9.81 * hb);
+  const c0 = G * P.T / (2 * PI);
+  const cb = Math.sqrt(G * hb);
   const s  = Math.sin(a) * clamp(cb / Math.max(c0, 0.1), 0, 1);
   return clamp(Math.asin(clamp(s, 0, 1)), 0.04, 1.45);
 }
@@ -432,7 +432,7 @@ export function surfaceAt(x, z, t, P) {
 export const PUMP_PERIOD = 6.0;   // seconds, same cycle the wake/lean shaders use
 
 export function surferState(t, P) {
-  // MODEL-TWIN of model-glsl surferState()'s u_breakMix branch: with an
+  // The u_breakMix branch: with an
   // emergent break line the crest/line crossing has no closed form, so main.js
   // solves it once per frame (m4RideSolve below) and passes the result through
   // P.m4Ride — the same value it uploads as u_surferPos, so mesh and shader

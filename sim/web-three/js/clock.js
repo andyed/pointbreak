@@ -90,11 +90,40 @@ const ARGUMENT = {
   MF:  { nodal: 'MF',  V: (a) => 2 * a.s },
 };
 
+// Shallow-water compounds: the sum of their parents' arguments, with the
+// parents' nodal factors multiplied and phase shifts added, each counted `n`
+// times (negative: subtracted).
+const COMPOUND = {
+  M4: [['M2', 2]], M6: [['M2', 3]], M8: [['M2', 4]],
+  MS4: [['M2', 1], ['S2', 1]], MN4: [['M2', 1], ['N2', 1]],
+  MK3: [['M2', 1], ['K1', 1]], '2MK3': [['M2', 2], ['K1', -1]],
+  '2SM2': [['S2', 2], ['M2', -1]],
+};
+
+// [V + u in degrees, f] for a constituent at an instant, or null when it has
+// no argument here.
+function term(name, a, t15) {
+  const arg = ARGUMENT[name];
+  if (arg) {
+    const [f, u] = NODAL[arg.nodal](a.N);
+    return [arg.V(a, t15) + u, f];
+  }
+  const parts = COMPOUND[name];
+  if (!parts) return null;
+  let v = 0, f = 1;
+  for (const [parent, n] of parts) {
+    const [pv, pf] = term(parent, a, t15);
+    v += n * pv;
+    f *= pf ** Math.abs(n);
+  }
+  return [v, f];
+}
+
 // Constituents in the station table with no argument above. Their amplitudes
 // are what this prediction leaves out; the NOAA gate in tests/clock.test.js
 // bounds the total error, these name where it comes from.
 export const TIDE_OMITTED = Object.freeze(
-  TIDE_CONSTITUENTS.filter((c) => !ARGUMENT[c.name]).map((c) => ({ name: c.name, amp: c.amp })));
+  TIDE_CONSTITUENTS.filter((c) => !ARGUMENT[c.name] && !COMPOUND[c.name]).map((c) => ({ name: c.name, amp: c.amp })));
 
 // ---- tide ---------------------------------------------------------------------
 
@@ -107,10 +136,8 @@ export function tideAt(utcMs) {
   const t15 = dayMs / 3600000 * 15;
   let h = 0;
   for (const c of TIDE_CONSTITUENTS) {
-    const arg = ARGUMENT[c.name];
-    if (!arg) continue;
-    const [f, u] = NODAL[arg.nodal](a.N);
-    h += f * c.amp * Math.cos((arg.V(a, t15) + u - c.phase) * DEG);
+    const at = term(c.name, a, t15);
+    if (at) h += at[1] * c.amp * Math.cos((at[0] - c.phase) * DEG);
   }
   return Number.isFinite(h) ? h : 0;
 }
@@ -121,6 +148,130 @@ export function clampTide(tideM, range) {
   const lo = range[0], hi = range[1];
   const drawn = Math.min(hi, Math.max(lo, tideM));
   return { predicted: tideM, drawn, clamped: drawn !== tideM };
+}
+
+const TIDE_DIFF_MS = 10 * 60000;
+const TIDE_SCAN_STEP_MS = 10 * 60000;
+const GOLDEN_INV = (Math.sqrt(5) - 1) / 2;
+
+// Instantaneous tide rate in metres per hour (central difference over ±10 min).
+export function tideRateAt(utcMs) {
+  if (!Number.isFinite(utcMs)) return 0;
+  const hPlus = tideAt(utcMs + TIDE_DIFF_MS);
+  const hMinus = tideAt(utcMs - TIDE_DIFF_MS);
+  const rate = (hPlus - hMinus) / ((2 * TIDE_DIFF_MS) / 3600000);
+  return Number.isFinite(rate) ? rate : 0;
+}
+
+// Golden-section extremum refinement on [loMs, hiMs] (~11 ms precision in 24 steps).
+function refineTideExtremum(loMs, hiMs, kind) {
+  let a = loMs, b = hiMs;
+  let c = b - GOLDEN_INV * (b - a);
+  let d = a + GOLDEN_INV * (b - a);
+  let fc = tideAt(c);
+  let fd = tideAt(d);
+  const better = kind === 'high' ? (x, y) => x > y : (x, y) => x < y;
+  for (let i = 0; i < 24; i++) {
+    if (better(fc, fd)) {
+      b = d; d = c; fd = fc;
+      c = b - GOLDEN_INV * (b - a);
+      fc = tideAt(c);
+    } else {
+      a = c; c = d; fc = fd;
+      d = a + GOLDEN_INV * (b - a);
+      fd = tideAt(d);
+    }
+  }
+  const mid = 0.5 * (a + b);
+  return { kind, utcMs: Math.round(mid), tideM: tideAt(mid) };
+}
+
+function formatTimeLocal(utcMs) {
+  const p = siteParts(utcMs);
+  return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+}
+
+function scanTideExtrema(fromMs, toMs) {
+  const out = [];
+  let tPrev = fromMs - TIDE_SCAN_STEP_MS;
+  let hPrev = tideAt(tPrev);
+  let tCurr = fromMs;
+  let hCurr = tideAt(tCurr);
+  for (let tNext = fromMs + TIDE_SCAN_STEP_MS; tNext <= toMs + TIDE_SCAN_STEP_MS; tNext += TIDE_SCAN_STEP_MS) {
+    const hNext = tideAt(tNext);
+    let kind = null;
+    if (hCurr >= hPrev && hCurr > hNext) kind = 'high';
+    else if (hCurr <= hPrev && hCurr < hNext) kind = 'low';
+    if (kind) {
+      const ext = refineTideExtremum(tPrev, tNext, kind);
+      if (!out.length || Math.abs(ext.utcMs - out[out.length - 1].utcMs) > 60000) {
+        out.push(ext);
+      }
+    }
+    tPrev = tCurr; hPrev = hCurr;
+    tCurr = tNext; hCurr = hNext;
+  }
+  return out;
+}
+
+// Tide direction, arrow, rate, and next turning point ahead of `utcMs`.
+// Scans up to 24 h ahead (covering mixed-semidiurnal stands where a minor turn
+// flattens out, while normally returning the turn within 1–16 h).
+export function tideTrendAt(utcMs, { slackRateMPerH = 0.03 } = {}) {
+  if (!Number.isFinite(utcMs)) {
+    return { rateMPerH: 0, state: 'slack', arrow: '\u2192', next: null };
+  }
+  const rateMPerH = tideRateAt(utcMs);
+  const thresh = Number.isFinite(slackRateMPerH) && slackRateMPerH >= 0 ? slackRateMPerH : 0.03;
+  const state = rateMPerH > thresh ? 'rising' : rateMPerH < -thresh ? 'falling' : 'slack';
+  const arrow = state === 'rising' ? '\u2191' : state === 'falling' ? '\u2193' : '\u2192';
+  const candidates = scanTideExtrema(utcMs, utcMs + 24 * 3600000);
+  const found = candidates.find((e) => e.utcMs > utcMs + 30000) || null;
+  const next = found
+    ? { kind: found.kind, utcMs: found.utcMs, tideM: found.tideM, timeLocal: formatTimeLocal(found.utcMs) }
+    : null;
+  return { rateMPerH, state, arrow, next };
+}
+
+// Full Pacific local calendar day (`00:00` to next day `00:00` wall time) so
+// 23-hour spring-forward and 25-hour fall-back DST days span `[0, 1]` cleanly.
+export function tideDayCurve(utcMs, { stepMinutes = 15, tideRange = null } = {}) {
+  if (!Number.isFinite(utcMs)) {
+    return { dateStr: '', startMs: 0, endMs: 0, samples: [], extrema: [] };
+  }
+  const p = siteParts(utcMs);
+  const z = (n) => String(n).padStart(2, '0');
+  const dateStr = `${p.year}-${z(p.month)}-${z(p.day)}`;
+  const startMs = parseClock(`${dateStr}T00:00`);
+  const nextDayUtc = new Date(Date.UTC(p.year, p.month - 1, p.day + 1, 12, 0, 0));
+  const nextDateStr = `${nextDayUtc.getUTCFullYear()}-${z(nextDayUtc.getUTCMonth() + 1)}-${z(nextDayUtc.getUTCDate())}`;
+  const endMs = parseClock(`${nextDateStr}T00:00`);
+  const spanMs = Math.max(1, endMs - startMs);
+  const stepMs = Math.max(1, Number.isFinite(stepMinutes) && stepMinutes > 0 ? stepMinutes : 15) * 60000;
+
+  const samples = [];
+  for (let t = startMs; t <= endMs; t += stepMs) {
+    const tideM = tideAt(t);
+    const clamped = tideRange ? clampTide(tideM, tideRange).clamped : false;
+    samples.push({ utcMs: t, frac: (t - startMs) / spanMs, tideM, clamped });
+  }
+  if (!samples.length || samples[samples.length - 1].utcMs < endMs) {
+    const tideM = tideAt(endMs);
+    const clamped = tideRange ? clampTide(tideM, tideRange).clamped : false;
+    samples.push({ utcMs: endMs, frac: 1, tideM, clamped });
+  }
+
+  const extrema = scanTideExtrema(startMs, endMs)
+    .filter((e) => e.utcMs >= startMs && e.utcMs <= endMs)
+    .map((e) => ({
+      kind: e.kind,
+      utcMs: e.utcMs,
+      frac: (e.utcMs - startMs) / spanMs,
+      tideM: e.tideM,
+      timeLocal: formatTimeLocal(e.utcMs),
+    }));
+
+  return { dateStr, startMs, endMs, samples, extrema };
 }
 
 // ---- calendar -----------------------------------------------------------------

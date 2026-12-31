@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Pleasure Point — Underwater orbital motion &amp; wave pressure cutaway</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../web-three/vendor/three.module.js"
+  }
+}
+</script>
+<!--
+  CONTRAST AUDIT (WCAG 2.x relative luminance, verified by tests/ocean-cutaway.test.js):
+    Every text/background pair clears the 8:1 target with margin:
+      foam   #eef2f3 on page #0b1117 -> 16.92:1 | on panel #101820 -> 15.85:1 | on control #131d27 -> 15.10:1
+      cream  #e6e4d2 on page #0b1117 -> 14.68:1 | on panel #101820 -> 13.75:1 | on control #131d27 -> 13.10:1
+      accent #a9ead9 on page #0b1117 -> 13.99:1 | on panel #101820 -> 13.10:1 | on control #131d27 -> 12.48:1
+      amber  #f2cb86 on page #0b1117 -> 12.37:1 | on panel #101820 -> 11.58:1 | on control #131d27 -> 11.04:1
+      muted  #c4d0d8 on page #0b1117 -> 12.10:1 | on panel #101820 -> 11.33:1 | on control #131d27 -> 10.79:1
+      active button #091815 ink on #bfece0 fill -> 14.12:1
+    Minimum text size across CSS and canvas labels: 14px.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b1117;
+    --panel: #101820;
+    --control: #131d27;
+    --hud: #0b1117;
+    --line: #283a48;
+    --line-strong: #3d5669;
+    --fg-foam: #eef2f3;
+    --fg-cream: #e6e4d2;
+    --fg-muted: #c4d0d8;
+    --fg-accent: #a9ead9;
+    --fg-amber: #f2cb86;
+    --active-bg: #bfece0;
+    --active-fg: #091815;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg-cream);
+    font: 400 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .cutaway-page {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 22px 24px 36px;
+  }
+
+  .cutaway-header {
+    margin-bottom: 18px;
+    max-width: 880px;
+  }
+
+  .eyebrow {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--fg-accent);
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-weight: 400;
+    font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+    line-height: 1.2;
+    color: var(--fg-foam);
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--fg-muted);
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .stage-column {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  .stage-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .view-tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  button, select {
+    font: inherit;
+    font-size: 14px;
+    color: var(--fg-foam);
+    background: var(--control);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    min-height: 38px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+
+  button:hover, select:hover {
+    border-color: var(--fg-accent);
+  }
+
+  button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible {
+    outline: 2px solid var(--fg-amber);
+    outline-offset: 2px;
+  }
+
+  button[aria-pressed="true"] {
+    background: var(--active-bg);
+    color: var(--active-fg);
+    border-color: var(--active-bg);
+    font-weight: 600;
+  }
+
+  .stage-spot-tag {
+    font-size: 14px;
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stage-spot-tag strong {
+    color: var(--fg-foam);
+    font-weight: 600;
+  }
+
+  .stage-viewport {
+    position: relative;
+    width: 100%;
+    height: clamp(390px, 46vw, 560px);
+    background: #071018;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #section-canvas, #block-stage {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #block-stage[hidden], #section-canvas[hidden] {
+    display: none;
+  }
+
+  #block-stage {
+    position: relative;
+  }
+
+  #block-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .block-overlay-hint {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    background: var(--hud);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 14px;
+    color: var(--fg-cream);
+    pointer-events: none;
+  }
+
+  .timeline-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+
+  .timeline-bar label {
+    font-size: 14px;
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }
+
+  .timeline-bar input[type="range"] {
+    flex: 1 1 140px;
+    min-width: 100px;
+  }
+
+  .timeline-bar output {
+    min-width: 96px;
+    font-size: 14px;
+    color: var(--fg-foam);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .legend-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    color: var(--fg-muted);
+  }
+
+  .legend-scale {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-foam);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #legend-ramp {
+    display: inline-block;
+    width: 128px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid var(--line-strong);
+    background: linear-gradient(90deg, #3b82d6, #496773, #ffc07a);
+  }
+
+  .limit-caption {
+    margin: 0;
+    padding: 11px 14px;
+    background: var(--hud);
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--fg-cream);
+  }
+
+  .limit-caption strong {
+    color: var(--fg-amber);
+    font-weight: 600;
+  }
+
+  .sidebar {
+    padding: 16px;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .probe-card {
+    background: var(--hud);
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    padding: 13px 14px;
+  }
+
+  .probe-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .probe-card-head .eyebrow {
+    margin: 0;
+    color: var(--fg-amber);
+  }
+
+  .mini-btn {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 14px;
+  }
+
+  .probe-dl {
+    margin: 0;
+    display: grid;
+    gap: 7px;
+  }
+
+  .probe-dl > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .probe-dl dt {
+    color: var(--fg-muted);
+  }
+
+  .probe-dl dd {
+    margin: 0;
+    color: var(--fg-foam);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .probe-sub {
+    margin: 8px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--fg-amber);
+  }
+
+  .probe-sliders {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 8px;
+  }
+
+  .controls-group {
+    display: grid;
+    gap: 12px;
+  }
+
+  .control-field {
+    display: grid;
+    gap: 5px;
+    font-size: 14px;
+    color: var(--fg-cream);
+  }
+
+  .control-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .control-row output {
+    color: var(--fg-accent);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tide-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .field-note {
+    margin: 0;
+    font-size: 14px;
+    color: var(--fg-muted);
+    line-height: 1.4;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--fg-accent);
+    height: 22px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .explanation-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 24px;
+    margin-top: 24px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+
+  .explanation-grid h2 {
+    margin: 4px 0 10px;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-weight: 400;
+    font-size: 1.45rem;
+    color: var(--fg-foam);
+  }
+
+  .explanation-grid p {
+    margin: 0 0 12px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--fg-cream);
+  }
+
+  .orbit-box {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px;
+  }
+
+  .orbit-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .orbit-box-head h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--fg-foam);
+  }
+
+  .orbit-box-head span {
+    font-size: 14px;
+    color: var(--fg-accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #orbit-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 225px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+
+  .orbit-caption {
+    margin: 10px 0 0;
+    font-size: 14px;
+    color: var(--fg-muted);
+    line-height: 1.45;
+  }
+
+  /* ?embed=1 compact essay mode for docs/figures/index.html */
+  .embed .cutaway-page {
+    max-width: none;
+    padding: 8px;
+  }
+  .embed .cutaway-header,
+  .embed .explanation-grid {
+    display: none;
+  }
+  .embed .workspace {
+    grid-template-columns: minmax(0, 1.32fr) minmax(255px, 0.88fr);
+  }
+  .embed .sidebar {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    max-height: 540px;
+    overflow-y: auto;
+  }
+  .embed .stage-viewport {
+    height: clamp(290px, 38vw, 370px);
+  }
+  @media (max-width: 640px) {
+    .embed .workspace { grid-template-columns: 1fr; }
+    .embed .sidebar { border-left: 0; border-top: 1px solid var(--line); max-height: none; }
+  }
+
+  @media (max-width: 980px) {
+    html:not(.embed) .workspace {
+      grid-template-columns: 1fr;
+    }
+    html:not(.embed) .sidebar {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+    .controls-group {
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px 18px;
+    }
+    .explanation-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .cutaway-page {
+      padding: 12px;
+    }
+    .stage-viewport {
+      height: 340px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="cutaway-page">
+  <header class="cutaway-header">
+    <p class="eyebrow">Pleasure Point · Underwater Wave Mechanics</p>
+    <h1>Water moves in loops that shrink and flatten over the measured reef</h1>
+    <p class="subtitle">
+      Waves travel toward the cliff while each parcel of water orbits in place. Drag the gold probe anywhere in the water column to read water speed and pressure: loops are tall near the surface, shrink with depth, and flatten into a horizontal back-and-forth surge right against the Purisima rock bed.
+    </p>
+  </header>
+
+  <main>
+    <div class="workspace">
+      <div class="stage-column">
+        <div class="stage-topbar">
+          <div class="view-tabs" role="group" aria-label="Cutaway view">
+            <button type="button" data-view="section" aria-pressed="true">Section cutaway</button>
+            <button type="button" data-view="block" aria-pressed="false">3D reef slab</button>
+          </div>
+          <div class="stage-spot-tag" id="spot-summary">
+            <strong id="spot-title">Second Peak</strong> · <span id="spot-meta">measured NCEI + fitted reef · keys 1–7</span>
+          </div>
+        </div>
+
+        <div class="stage-viewport" id="stage-viewport">
+          <canvas
+            id="section-canvas"
+            tabindex="0"
+            role="application"
+            aria-label="Interactive Pleasure Point shore-normal underwater cutaway. Drag inside the water column or press arrow keys to move the depth probe."
+          ></canvas>
+          <div id="block-stage" hidden>
+            <div class="block-overlay-hint" id="block-hint">Drag to orbit 3D reef · scroll to zoom · gold slice = cutaway transect</div>
+          </div>
+        </div>
+
+        <div class="timeline-bar">
+          <button type="button" id="play-btn" aria-label="Pause wave animation">Pause</button>
+          <label for="phase-slider">Wave clock</label>
+          <input id="phase-slider" type="range" min="0" max="1" step="0.002" value="0">
+          <output id="clock-output" for="phase-slider">0.0 s / 14.0 s</output>
+          <select id="speed-select" aria-label="Playback speed">
+            <option value="0.5">0.5× speed</option>
+            <option value="1" selected>1× real time</option>
+            <option value="2">2× speed</option>
+          </select>
+        </div>
+
+        <div class="legend-bar">
+          <span id="legend-title">Wave pressure along the seabed</span>
+          <div class="legend-scale">
+            <span id="legend-low">−10 kPa</span>
+            <i id="legend-ramp" aria-hidden="true"></i>
+            <span id="legend-high">+10 kPa</span>
+          </div>
+          <span id="legend-note">Crest adds pressure · trough reduces pressure</span>
+        </div>
+
+        <p class="limit-caption" id="theory-limit-caption">
+          <strong>Theory limit:</strong> Seaward of the break line (<em>H &lt; 0.78 h</em>), particle loops, speeds, and pressures use linear (Airy) wave theory at each local depth with shoaling and phase from the shared model. <strong>Water motion inside the breaking zone (shoreward of H = 0.78 h) is outside the theory used.</strong>
+        </p>
+      </div>
+
+      <aside class="sidebar" aria-label="Probe readout and wave controls">
+        <section class="probe-card" aria-labelledby="probe-heading">
+          <div class="probe-card-head">
+            <p class="eyebrow" id="probe-heading">At the Draggable Probe</p>
+            <button type="button" class="mini-btn" id="reset-probe-btn">Center probe</button>
+          </div>
+          <dl class="probe-dl">
+            <div>
+              <dt>Probe depth</dt>
+              <dd id="ro-depth">—</dd>
+            </div>
+            <div>
+              <dt>Local water depth</dt>
+              <dd id="ro-local-depth">—</dd>
+            </div>
+            <div>
+              <dt>Orbital loop (W × H)</dt>
+              <dd id="ro-loop">—</dd>
+            </div>
+            <div>
+              <dt>Water speed</dt>
+              <dd id="ro-speed">—</dd>
+            </div>
+            <div>
+              <dt>Wave pressure</dt>
+              <dd id="ro-dyn-pressure">—</dd>
+            </div>
+            <div>
+              <dt>Still-water pressure</dt>
+              <dd id="ro-hydro-pressure">—</dd>
+            </div>
+          </dl>
+          <p class="probe-sub" id="ro-note">Drag the gold probe up and down the water column to compare surface loops with bottom surge.</p>
+
+          <div class="probe-sliders">
+            <label class="control-field" for="probe-depth-slider">
+              <span class="control-row">
+                <span>Drag depth (0% surface → 100% bed)</span>
+                <output id="probe-depth-out" for="probe-depth-slider">35%</output>
+              </span>
+              <input id="probe-depth-slider" type="range" min="0" max="1" step="0.01" value="0.35">
+            </label>
+            <label class="control-field" for="probe-z-slider">
+              <span class="control-row">
+                <span>Offshore ↔ shore position (z)</span>
+                <output id="probe-z-out" for="probe-z-slider">−110 m</output>
+              </span>
+              <input id="probe-z-slider" type="range" min="-235" max="40" step="1" value="-110">
+            </label>
+          </div>
+        </section>
+
+        <div class="controls-group">
+          <label class="control-field" for="break-select">
+            <span>Pleasure Point break (1–7)</span>
+            <select id="break-select">
+              <option value="sewers">1 · Sewers</option>
+              <option value="firstpeak">2 · First Peak</option>
+              <option value="secondpeak" selected>3 · Second Peak</option>
+              <option value="jacks">4 · Jack's (38th)</option>
+              <option value="thehook">5 · The Hook</option>
+              <option value="sharks">6 · Sharks</option>
+              <option value="privates">7 · Privates</option>
+            </select>
+          </label>
+
+          <div class="control-field">
+            <div class="control-row">
+              <label for="tide-slider">Tide (Monterey MSL)</label>
+              <div class="tide-header-actions">
+                <output id="tide-out" for="tide-slider">+0.00 m</output>
+                <button type="button" class="mini-btn" id="live-tide-btn">Live tide</button>
+              </div>
+            </div>
+            <input id="tide-slider" type="range" min="-0.86" max="0.76" step="0.01" value="0">
+            <p class="field-note" id="tide-note">Station datum: MSL = +0.905 m NAVD88</p>
+          </div>
+
+          <label class="control-field" for="h0-slider">
+            <span class="control-row">
+              <span>Swell height H₀</span>
+              <output id="h0-out" for="h0-slider">1.50 m</output>
+            </span>
+            <input id="h0-slider" type="range" min="0.4" max="3.0" step="0.05" value="1.5">
+          </label>
+
+          <label class="control-field" for="period-slider">
+            <span class="control-row">
+              <span>Wave period T</span>
+              <output id="period-out" for="period-slider">14.0 s</output>
+            </span>
+            <input id="period-slider" type="range" min="8" max="18" step="0.5" value="14">
+          </label>
+
+          <label class="control-field" for="floor-select">
+            <span>Floor coloring</span>
+            <select id="floor-select">
+              <option value="pressure" selected>Wave pressure (± kPa)</option>
+              <option value="speed">Bottom surge speed (m/s)</option>
+              <option value="relief">Rock relief (NAVD88 m)</option>
+            </select>
+          </label>
+        </div>
+      </aside>
+    </div>
+
+    <section class="explanation-grid" aria-label="How underwater wave orbits work">
+      <div>
+        <p class="eyebrow">Waves Travel · Water Oscillates</p>
+        <h2>Why loops shrink downward and flatten at the rock floor</h2>
+        <p>
+          A passing ocean swell does not carry water parcels all the way to the beach. Seaward of the surf zone, each parcel moves forward under a crest, sinks behind it, retreats under the trough, and rises ahead of the next crest. Because water cannot pass through the solid Purisima mudstone seabed, vertical motion dies out completely at the bottom while horizontal back-and-forth surge continues.
+        </p>
+        <p>
+          As the swell climbs Pleasure Point's shallow shelf, group speed slows, wavelength compresses, and wave height grows by Green's law until <em>H = 0.78 × depth</em>. Past that threshold the crest pitches over into aerated whitewater — water motion inside the breaking zone is outside linear wave theory.
+        </p>
+      </div>
+      <div class="orbit-box">
+        <div class="orbit-box-head">
+          <h3>1:1 Orbit Comparison at Probe Station</h3>
+          <span id="orbit-station-label">z = −110 m</span>
+        </div>
+        <svg id="orbit-svg" viewBox="0 0 460 216" role="img" aria-label="True-scale comparison of particle orbits at the surface, mid-depth, and seabed"></svg>
+        <p class="orbit-caption">
+          Equal horizontal and vertical metre scale. At the seabed (bottom row), vertical excursion is 0.00 m — pure horizontal surge.
+        </p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import {
+  G,
+  RHO,
+  TAU,
+  GAMMA,
+  MSL_ABOVE_NAVD88,
+  TIDE_RANGE,
+  BREAK_ORDER,
+  CUTAWAY_PALETTE,
+  waveNumber,
+  columnCoefficients,
+  sampleColumn,
+  threeDepthComparison,
+  resolveBreak,
+  bedElevAtCutaway,
+  tideLabel,
+  liveTideState,
+  buildCutawayTransect,
+  sampleTransectAt,
+  sampleSurfaceAtCutaway,
+  probeCutawayColumn,
+} from '../shared/ocean-cutaway-model.js';
+import { PRESETS, DEFAULT_PRESET } from '../shared/params.js';
+import { parseClock, formatClock } from '../web-three/js/clock.js';
+
+const $ = (id) => document.getElementById(id);
+
+// ---- URL / hash parameter parsing -------------------------------------------
+const searchParams = new URLSearchParams(location.search);
+const rawHash = location.hash.replace(/^#/, '');
+const hashParams = new URLSearchParams(rawHash.includes('=') ? rawHash : '');
+
+if (searchParams.get('embed') === '1' || hashParams.get('embed') === '1') {
+  document.documentElement.classList.add('embed');
+}
+
+function initialPresetFromUrl() {
+  const candidate =
+    searchParams.get('spot') ||
+    searchParams.get('preset') ||
+    hashParams.get('preset') ||
+    hashParams.get('spot') ||
+    (rawHash && !rawHash.includes('=') ? rawHash : null);
+  return resolveBreak(candidate || DEFAULT_PRESET).presetKey;
+}
+
+const bootPreset = initialPresetFromUrl();
+const bootCard = PRESETS[bootPreset];
+const prefersReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const state = {
+  preset: bootPreset,
+  H0: Number.isFinite(Number(searchParams.get('H0'))) && searchParams.has('H0')
+    ? Math.min(Math.max(Number(searchParams.get('H0')), 0.4), 3.0)
+    : bootCard.H0,
+  T: Number.isFinite(Number(searchParams.get('T'))) && searchParams.has('T')
+    ? Math.min(Math.max(Number(searchParams.get('T')), 8), 18)
+    : bootCard.T,
+  tide: Number.isFinite(Number(searchParams.get('tide'))) && searchParams.has('tide')
+    ? Math.min(Math.max(Number(searchParams.get('tide')), TIDE_RANGE[0]), TIDE_RANGE[1])
+    : 0,
+  tSec: Number.isFinite(Number(searchParams.get('t'))) && searchParams.has('t')
+    ? Number(searchParams.get('t'))
+    : 0,
+  playing: searchParams.has('play')
+    ? searchParams.get('play') !== '0'
+    : !prefersReducedMotion,
+  speed: 1,
+  floor: ['pressure', 'speed', 'relief'].includes(searchParams.get('floor'))
+    ? searchParams.get('floor')
+    : 'pressure',
+  view: searchParams.get('view') === 'block' ? 'block' : 'section',
+  probeZ: -110,
+  probeDepthFrac: 0.35,
+  probeDepthM: 1.8,
+};
+
+if (searchParams.has('date') || hashParams.has('date')) {
+  const utc = parseClock(searchParams.get('date') || hashParams.get('date'));
+  if (utc !== null) {
+    const live = liveTideState(utc);
+    state.tide = Math.round(live.drawn * 100) / 100;
+    state.tSec = ((utc / 1000) % 3600 + 3600) % 3600;
+  }
+}
+
+let transect = null;
+let orbitStations = [];
+let viewTransform = null;
+let draggingProbe = false;
+let hoveringProbe = false;
+
+const canvas = $('section-canvas');
+const ctx = canvas.getContext('2d');
+const viewportEl = $('stage-viewport');
+let cssW = 920;
+let cssH = 480;
+
+// ---- Hatch pattern for breaking zone ----------------------------------------
+function createHatchPattern() {
+  const off = document.createElement('canvas');
+  off.width = 18;
+  off.height = 18;
+  const octx = off.getContext('2d');
+  octx.strokeStyle = 'rgba(238, 242, 243, 0.22)';
+  octx.lineWidth = 1.5;
+  octx.beginPath();
+  octx.moveTo(-2, 18);
+  octx.lineTo(18, -2);
+  octx.moveTo(7, 20);
+  octx.lineTo(20, 7);
+  octx.moveTo(-2, 9);
+  octx.lineTo(9, -2);
+  octx.stroke();
+  return ctx.createPattern(off, 'repeat');
+}
+const surfHatchPattern = createHatchPattern();
+
+// ---- Color ramps for seabed heatmap -----------------------------------------
+function lerpRgb(a, b, t) {
+  const u = Math.min(Math.max(t, 0), 1);
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * u),
+    Math.round(a[1] + (b[1] - a[1]) * u),
+    Math.round(a[2] + (b[2] - a[2]) * u),
+  ];
+}
+
+const COL_NEG = [59, 130, 214];     // #3b82d6 trough depression
+const COL_NEU = [73, 103, 115];     // #496773 still-water baseline
+const COL_POS = [255, 192, 122];    // #ffc07a crest overpressure / surge peak
+const COL_ROCK_LO = [26, 59, 73];   // #1a3b49 deep shelf
+const COL_ROCK_HI = [155, 179, 171];// #9bb3ab shallow Purisima bench
+
+function floorColorRgb(sample, tSec, mode = state.floor) {
+  if (mode === 'relief' || !sample.wet || sample.inBreakingZone) {
+    if (mode !== 'relief' && sample.inBreakingZone && sample.wet) {
+      return [94, 108, 116];
+    }
+    const u = (sample.bedNavd88 + 10) / 11.5;
+    return lerpRgb(COL_ROCK_LO, COL_ROCK_HI, u);
+  }
+  const c = columnCoefficients(sample.Hsh, transect.T, sample.depth, -sample.depth);
+  if (!c) return COL_NEU;
+  const theta = sample.psi - transect.omega * tSec;
+  if (mode === 'speed') {
+    const uNow = Math.abs(c.uAmplitude * Math.cos(theta));
+    return lerpRgb([39, 65, 78], COL_POS, uNow / 2.2);
+  }
+  const pKpa = c.pressureAmplitudeKpa * Math.cos(theta);
+  const norm = Math.min(Math.max(pKpa / 10, -1), 1);
+  return norm < 0
+    ? lerpRgb(COL_NEU, COL_NEG, -norm)
+    : lerpRgb(COL_NEU, COL_POS, norm);
+}
+
+// ---- Model rebuild & orbital column layout ----------------------------------
+function defaultProbeZForTransect(tr) {
+  const zb = tr.zBreak ?? -20;
+  return Math.round(Math.max(tr.zMin + 34, Math.min(zb - 52, -45)));
+}
+
+function rebuildModel({ recenterProbe = false } = {}) {
+  transect = buildCutawayTransect({
+    preset: state.preset,
+    xStation: 0,
+    H0: state.H0,
+    T: state.T,
+    tide: state.tide,
+    bedShape: 0,
+    zMin: -240,
+    zMax: 160,
+    n: 401,
+  });
+
+  const zSliderMax = Math.max(-40, Math.round(transect.shorelineZ - 4));
+  $('probe-z-slider').min = String(transect.zMin + 5);
+  $('probe-z-slider').max = String(zSliderMax);
+
+  if (recenterProbe) {
+    state.probeZ = defaultProbeZForTransect(transect);
+  } else {
+    state.probeZ = Math.min(Math.max(state.probeZ, transect.zMin + 5), zSliderMax);
+  }
+  syncProbeDepthFromFraction();
+  buildOrbitLattice();
+  updateStaticUiLabels();
+  if (threeBlock.ready) threeBlock.rebuildTerrain();
+}
+
+function syncProbeDepthFromFraction() {
+  const st = sampleTransectAt(transect, state.probeZ);
+  state.probeDepthFrac = Math.min(Math.max(state.probeDepthFrac, 0), 1);
+  state.probeDepthM = st.depth * state.probeDepthFrac;
+}
+
+function buildOrbitLattice() {
+  orbitStations = [];
+  const zb = transect.zBreak ?? transect.shorelineZ;
+  const zStart = transect.zMin + 24;
+  const zEnd = Math.min(zb - 14, transect.shorelineZ - 16);
+  if (zEnd <= zStart + 18) return;
+
+  const targetCols = Math.min(7, Math.max(3, Math.floor((zEnd - zStart) / 30) + 1));
+  const fractions = [0.14, 0.54, 1.0];
+  for (let i = 0; i < targetCols; i++) {
+    const z = targetCols === 1 ? 0.5 * (zStart + zEnd) : zStart + ((zEnd - zStart) * i) / (targetCols - 1);
+    const st = sampleTransectAt(transect, z);
+    if (!st.wet || st.depth < 0.75 || st.inBreakingZone) continue;
+    const rows = fractions
+      .map((frac) => {
+        const y = -st.depth * frac;
+        const coeff = columnCoefficients(st.Hsh, transect.T, st.depth, y);
+        return coeff ? { frac, y, coeff } : null;
+      })
+      .filter(Boolean);
+    orbitStations.push({ z, st, rows });
+  }
+}
+
+// ---- True-scale 3-depth SVG reference plot ----------------------------------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs = {}, text = '') {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  if (text) el.textContent = text;
+  return el;
+}
+
+let svgOrbitRefs = [];
+
+function renderOrbitComparisonSvg() {
+  const svg = $('orbit-svg');
+  if (!svg || !transect) return;
+  svg.replaceChildren();
+  svgOrbitRefs = [];
+
+  const st = sampleTransectAt(transect, state.probeZ);
+  $('orbit-station-label').textContent = st.inBreakingZone
+    ? `z = ${Math.round(state.probeZ)} m (breaking zone)`
+    : `z = ${Math.round(state.probeZ)} m · h = ${st.depth.toFixed(1)} m`;
+
+  if (!st.wet || st.inBreakingZone || st.depth < 0.25) {
+    svg.append(
+      svgEl(
+        'text',
+        { x: 24, y: 112, fill: CUTAWAY_PALETTE.foregrounds.amber, 'font-size': 15 },
+        'Probe is inside the breaking zone — drag seaward of H = 0.78 h for linear orbits.',
+      ),
+    );
+    return;
+  }
+
+  const cmp = threeDepthComparison(st.Hsh, transect.T, st.depth);
+  const rows = [
+    { label: 'Surface (0.0 m)', sub: '', c: cmp.surface, color: '#a9ead9' },
+    { label: `Mid-depth (${(0.5 * st.depth).toFixed(1)} m)`, sub: '', c: cmp.mid, color: '#a9ead9' },
+    { label: `At the bed (${st.depth.toFixed(1)} m)`, sub: '', c: cmp.bed, color: '#f2cb86' },
+  ];
+
+  const maxHoriz = Math.max(...rows.map((r) => r.c?.horizontal || 0.01), 0.05);
+  const maxVert = Math.max(...rows.map((r) => r.c?.vertical || 0.01), 0.02);
+  const scale = Math.min(72 / maxHoriz, 24 / maxVert, 65);
+  const cx = 255;
+
+  rows.forEach((row, idx) => {
+    const cy = 42 + idx * 66;
+    const c = row.c;
+    svg.append(
+      svgEl('line', {
+        x1: 165,
+        x2: 345,
+        y1: cy,
+        y2: cy,
+        stroke: '#283a48',
+        'stroke-dasharray': '3 5',
+      }),
+    );
+    svg.append(
+      svgEl(
+        'text',
+        { x: 14, y: cy + 5, fill: CUTAWAY_PALETTE.foregrounds.foam, 'font-size': 14 },
+        row.label,
+      ),
+    );
+
+    const rx = c.horizontal * scale;
+    const ry = c.vertical * scale;
+    if (c.vertical > 1e-6) {
+      svg.append(
+        svgEl('ellipse', {
+          cx,
+          cy,
+          rx: Math.max(rx, 1),
+          ry: Math.max(ry, 0.8),
+          fill: 'none',
+          stroke: row.color,
+          'stroke-width': 2,
+        }),
+      );
+    } else {
+      svg.append(
+        svgEl('line', {
+          x1: cx - Math.max(rx, 2),
+          x2: cx + Math.max(rx, 2),
+          y1: cy,
+          y2: cy,
+          stroke: row.color,
+          'stroke-width': 2.5,
+        }),
+      );
+    }
+
+    const dimText = `${(2 * c.horizontal).toFixed(2)} × ${(2 * c.vertical).toFixed(2)} m`;
+    svg.append(
+      svgEl(
+        'text',
+        {
+          x: 446,
+          y: cy + 5,
+          fill: CUTAWAY_PALETTE.foregrounds.muted,
+          'font-size': 14,
+          'text-anchor': 'end',
+        },
+        dimText,
+      ),
+    );
+
+    const dot = svgEl('circle', { cx, cy, r: 4.5, fill: row.color });
+    svg.append(dot);
+    svgOrbitRefs.push({ dot, coeff: c, cx, cy, scale, psi: st.psi });
+  });
+}
+
+function updateOrbitComparisonDots() {
+  if (!svgOrbitRefs.length || !transect) return;
+  for (const ref of svgOrbitRefs) {
+    const s = sampleColumn(ref.coeff, ref.psi - transect.omega * state.tSec);
+    if (!s) continue;
+    ref.dot.setAttribute('cx', (ref.cx + s.dz * ref.scale).toFixed(2));
+    ref.dot.setAttribute('cy', (ref.cy - s.dy * ref.scale).toFixed(2));
+  }
+}
+
+// ---- 2D Section Cutaway Canvas Renderer -------------------------------------
+function resizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cssW = Math.max(300, viewportEl.clientWidth);
+  cssH = Math.max(260, viewportEl.clientHeight);
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (threeBlock.ready) threeBlock.resize(cssW, cssH);
+}
+
+function drawPill(text, x, y, {
+  align = 'left',
+  borderColor = '#3d5669',
+  textColor = CUTAWAY_PALETTE.foregrounds.foam,
+  font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+} = {}) {
+  ctx.save();
+  ctx.font = font;
+  const padX = 9;
+  const h = 26;
+  const w = Math.ceil(ctx.measureText(text).width + padX * 2);
+  let rx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  rx = Math.min(Math.max(rx, 8), cssW - w - 8);
+  const ry = Math.min(Math.max(y - h / 2, 6), cssH - h - 6);
+  ctx.fillStyle = CUTAWAY_PALETTE.backgrounds.hud;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, w, h, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = textColor;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, rx + padX, ry + h / 2 + 0.5);
+  ctx.restore();
+  return { x: rx, y: ry, w, h };
+}
+
+function computeSectionLayout() {
+  const pad = { l: 54, r: 18, t: 42, b: 34 };
+  const z0 = transect.zMin;
+  const z1 = Math.min(transect.zMax, Math.max(36, transect.shorelineZ + 26));
+
+  let deepest = -8.5;
+  for (const s of transect.samples) {
+    if (s.z <= z1) deepest = Math.min(deepest, s.bedRelWater - 0.8);
+  }
+  const yMin = Math.max(deepest, -15.5);
+  const yMax = 3.8;
+
+  const pw = Math.max(120, cssW - pad.l - pad.r);
+  const ph = Math.max(120, cssH - pad.t - pad.b);
+  const sx = (z) => pad.l + ((z - z0) / (z1 - z0)) * pw;
+  const sy = (y) => pad.t + ph - ((y - yMin) / (yMax - yMin)) * ph;
+  const zx = (px) => z0 + ((px - pad.l) / pw) * (z1 - z0);
+  const yx = (py) => yMin + ((pad.t + ph - py) / ph) * (yMax - yMin);
+  const vScale = ph / (yMax - yMin);
+  const hScale = pw / (z1 - z0);
+
+  // Isotropic pixel-per-metre scale for orbital loops so circle vs flat-ellipse
+  // aspect ratios match linear wave theory while fitting cleanly inside columns.
+  let maxA = 0.4;
+  for (const col of orbitStations) {
+    if (col.rows[0]) maxA = Math.max(maxA, col.rows[0].coeff.horizontal);
+  }
+  const colSpacingPx = orbitStations.length > 1
+    ? Math.abs(sx(orbitStations[1].z) - sx(orbitStations[0].z))
+    : 90;
+  const orbScale = Math.min(
+    Math.max(8, (colSpacingPx * 0.34) / maxA),
+    vScale * 0.65,
+    22,
+  );
+
+  return { pad, pw, ph, z0, z1, yMin, yMax, sx, sy, zx, yx, vScale, hScale, orbScale };
+}
+
+function drawSectionCutaway() {
+  if (!transect) return;
+  const V = computeSectionLayout();
+  viewTransform = V;
+  const { pad, pw, ph, z0, z1, yMin, yMax, sx, sy, orbScale } = V;
+
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  // Sky / backdrop
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, cssH);
+  skyGrad.addColorStop(0, '#09141e');
+  skyGrad.addColorStop(1, '#060d14');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  // Depth grid & Y-axis labels (metres relative to still water)
+  ctx.font = '500 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const yStep = yMax - yMin > 13 ? 3 : 2;
+  for (let yVal = Math.ceil(yMin / yStep) * yStep; yVal <= Math.floor(yMax); yVal += yStep) {
+    const py = sy(yVal);
+    ctx.strokeStyle = yVal === 0 ? 'rgba(196, 208, 216, 0.36)' : 'rgba(143, 163, 173, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, py);
+    ctx.lineTo(pad.l + pw, py);
+    ctx.stroke();
+    const label = yVal === 0 ? '0 m' : `${yVal > 0 ? '+' : ''}${yVal} m`;
+    ctx.fillStyle = CUTAWAY_PALETTE.foregrounds.muted;
+    ctx.fillText(label, pad.l - 7, py);
+  }
+
+  // X-axis distance ticks (metres along shore-normal stage z)
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let zTick = Math.ceil(z0 / 50) * 50; zTick <= z1; zTick += 50) {
+    const px = sx(zTick);
+    ctx.strokeStyle = 'rgba(143, 163, 173, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(px, pad.t);
+    ctx.lineTo(px, pad.t + ph);
+    ctx.stroke();
+    ctx.fillStyle = CUTAWAY_PALETTE.foregrounds.muted;
+    ctx.fillText(`${zTick > 0 ? '+' : ''}${zTick} m`, px, pad.t + ph + 8);
+  }
+
+  // Pre-evaluate surface curve across visible z range
+  const surfPts = [];
+  for (const s of transect.samples) {
+    if (s.z > z1 + transect.dz) break;
+    const surf = sampleSurfaceAtCutaway(transect, s.z, state.tSec);
+    surfPts.push({ s, surf, px: sx(s.z), py: sy(surf.eta), bedPy: sy(s.bedRelWater) });
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pad.l, pad.t, pw, ph);
+  ctx.clip();
+
+  // Base water body fill
+  const wetPts = surfPts.filter((p) => p.s.wet);
+  if (wetPts.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(wetPts[0].px, wetPts[0].py);
+    for (const p of wetPts) ctx.lineTo(p.px, p.py);
+    for (let i = wetPts.length - 1; i >= 0; i--) ctx.lineTo(wetPts[i].px, wetPts[i].bedPy);
+    ctx.closePath();
+    const waterGrad = ctx.createLinearGradient(0, sy(1.5), 0, sy(yMin));
+    waterGrad.addColorStop(0, 'rgba(24, 72, 92, 0.90)');
+    waterGrad.addColorStop(1, 'rgba(9, 28, 42, 0.96)');
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Dynamic wave-pressure column field seaward of breaking (makes crest
+    // overpressure & trough depression visibly reach down toward the reef)
+    for (let i = 0; i < wetPts.length - 1; i += 2) {
+      const p = wetPts[i];
+      if (p.s.inBreakingZone || p.s.depth < 0.25) continue;
+      const cTop = columnCoefficients(p.s.Hsh, transect.T, p.s.depth, 0);
+      const cBot = columnCoefficients(p.s.Hsh, transect.T, p.s.depth, -p.s.depth);
+      if (!cTop || !cBot) continue;
+      const cosT = Math.cos(p.s.psi - transect.omega * state.tSec);
+      const pTop = (cTop.pressureAmplitudeKpa * cosT) / 11;
+      const pBot = (cBot.pressureAmplitudeKpa * cosT) / 11;
+      const next = wetPts[Math.min(i + 2, wetPts.length - 1)];
+      const colW = Math.max(2, next.px - p.px + 0.8);
+      const g = ctx.createLinearGradient(0, p.py, 0, p.bedPy);
+      if (cosT >= 0) {
+        g.addColorStop(0, `rgba(255, 196, 118, ${Math.min(0.32, Math.abs(pTop) * 0.30)})`);
+        g.addColorStop(1, `rgba(255, 184, 98, ${Math.min(0.24, Math.abs(pBot) * 0.24)})`);
+      } else {
+        g.addColorStop(0, `rgba(56, 130, 224, ${Math.min(0.30, Math.abs(pTop) * 0.28)})`);
+        g.addColorStop(1, `rgba(45, 108, 196, ${Math.min(0.22, Math.abs(pBot) * 0.22)})`);
+      }
+      ctx.fillStyle = g;
+      const topY = Math.min(p.py, next.py);
+      const botY = Math.max(p.bedPy, next.bedPy);
+      ctx.fillRect(p.px, topY, colW, Math.max(1, botY - topY));
+    }
+  }
+
+  // Breaking / surf zone shoreward of zBreak (hatched + aerated bore wash)
+  if (transect.zBreak !== null) {
+    const brkPts = wetPts.filter((p) => p.s.z >= transect.zBreak - transect.dz);
+    if (brkPts.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(sx(transect.zBreak), brkPts[0].py);
+      for (const p of brkPts) ctx.lineTo(p.px, p.py);
+      for (let i = brkPts.length - 1; i >= 0; i--) ctx.lineTo(brkPts[i].px, pBottom(brkPts[i]));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(220, 234, 240, 0.13)';
+      ctx.fill();
+      ctx.fillStyle = surfHatchPattern;
+      ctx.fill();
+    }
+  }
+
+  function pBottom(pt) { return pt.bedPy; }
+
+  // Still-water reference line (y = 0)
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = 'rgba(230, 228, 210, 0.48)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(sx(z0), sy(0));
+  ctx.lineTo(sx(Math.min(z1, transect.shorelineZ)), sy(0));
+  ctx.stroke();
+  ctx.restore();
+
+  // Particle orbital loops & animated parcels (seaward of zBreak only)
+  for (const col of orbitStations) {
+    const cx = sx(col.z);
+    const theta = col.st.psi - transect.omega * state.tSec;
+    for (let rIdx = 0; rIdx < col.rows.length; rIdx++) {
+      const row = col.rows[rIdx];
+      const isBed = rIdx === col.rows.length - 1;
+      const cy = isBed ? sy(-col.st.depth) - 6 : sy(row.y);
+      const rx = row.coeff.horizontal * orbScale;
+      const ry = row.coeff.vertical * orbScale;
+
+      ctx.beginPath();
+      if (!isBed && ry > 0.6) {
+        ctx.ellipse(cx, cy, Math.max(rx, 1.2), ry, 0, 0, TAU);
+        ctx.strokeStyle = 'rgba(169, 234, 217, 0.36)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      } else {
+        // Flattened bottom surge track at y = -h (vertical motion = 0)
+        const half = Math.max(rx, 3);
+        ctx.moveTo(cx - half, cy);
+        ctx.lineTo(cx + half, cy);
+        ctx.strokeStyle = 'rgba(242, 203, 134, 0.52)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      const samp = sampleColumn(row.coeff, theta);
+      if (!samp) continue;
+      const dotX = cx + samp.dz * orbScale;
+      const dotY = cy - samp.dy * orbScale;
+
+      // Velocity tail / direction vector
+      const vLen = Math.min(14, samp.speed * 11);
+      if (vLen > 1.5) {
+        const mag = Math.max(samp.speed, 1e-6);
+        const ux = samp.u / mag;
+        const uy = -samp.w / mag;
+        ctx.beginPath();
+        ctx.moveTo(dotX, dotY);
+        ctx.lineTo(dotX + ux * vLen, dotY + uy * vLen);
+        ctx.strokeStyle = isBed ? '#f2cb86' : '#bfece0';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, isBed ? 3.5 : 3.2, 0, TAU);
+      ctx.fillStyle = isBed ? '#f2cb86' : '#eef2f3';
+      ctx.fill();
+    }
+  }
+
+  // Purisima mudstone bedrock body below seabed contour
+  if (surfPts.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(surfPts[0].px, surfPts[0].bedPy);
+    for (const p of surfPts) ctx.lineTo(p.px, p.bedPy);
+    ctx.lineTo(surfPts[surfPts.length - 1].px, pad.t + ph + 4);
+    ctx.lineTo(surfPts[0].px, pad.t + ph + 4);
+    ctx.closePath();
+    ctx.fillStyle = '#161411';
+    ctx.fill();
+
+    // Subtle Purisima sedimentary bedding planes
+    ctx.strokeStyle = 'rgba(180, 152, 108, 0.16)';
+    ctx.lineWidth = 1;
+    for (let layer = 1; layer <= 3; layer++) {
+      ctx.beginPath();
+      for (let i = 0; i < surfPts.length; i += 3) {
+        const p = surfPts[i];
+        const strataY = p.bedPy + layer * 20 + 4 * Math.sin(p.s.z * 0.045 + layer * 1.1);
+        if (i === 0) ctx.moveTo(p.px, strataY);
+        else ctx.lineTo(p.px, strataY);
+      }
+      ctx.stroke();
+    }
+
+    // Active floor-coloring ribbon along the measured seabed surface
+    for (let i = 0; i < surfPts.length - 1; i++) {
+      const a = surfPts[i];
+      const b = surfPts[i + 1];
+      const rgb = floorColorRgb(a.s, state.tSec, state.floor);
+      ctx.strokeStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(a.px, a.bedPy + 2);
+      ctx.lineTo(b.px, b.bedPy + 2);
+      ctx.stroke();
+    }
+
+    // Crisp top rock edge
+    ctx.beginPath();
+    surfPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.px, p.bedPy) : ctx.lineTo(p.px, p.bedPy)));
+    ctx.strokeStyle = '#c9a86a';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+
+  // Water surface curve: shoaling green-aqua seaward of break, foamy white shoreward
+  if (wetPts.length > 1) {
+    ctx.beginPath();
+    let started = false;
+    for (const p of wetPts) {
+      if (transect.zBreak !== null && p.s.z > transect.zBreak + transect.dz) break;
+      if (!started) {
+        ctx.moveTo(p.px, p.py);
+        started = true;
+      } else {
+        ctx.lineTo(p.px, p.py);
+      }
+    }
+    ctx.strokeStyle = '#8ef0dc';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    if (transect.zBreak !== null) {
+      ctx.beginPath();
+      let brkStarted = false;
+      for (const p of wetPts) {
+        if (p.s.z < transect.zBreak - transect.dz) continue;
+        const ripple = 0.07 * Math.sin(p.s.z * 0.8 - state.tSec * 7.5);
+        const yFoam = sy(p.surf.eta + ripple);
+        if (!brkStarted) {
+          ctx.moveTo(p.px, yFoam);
+          brkStarted = true;
+        } else {
+          ctx.lineTo(p.px, yFoam);
+        }
+      }
+      ctx.strokeStyle = '#eef2f3';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+  }
+
+  // McCowan breaking line zBreak
+  if (transect.zBreak !== null && transect.zBreak >= z0 && transect.zBreak <= z1) {
+    const bx = sx(transect.zBreak);
+    const bBedY = sy(-transect.breakDepth);
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = CUTAWAY_PALETTE.foregrounds.amber;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx, pad.t + 6);
+    ctx.lineTo(bx, bBedY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Interactive Draggable Probe reticle, plumb line & highlighted live orbit
+  const probe = probeCutawayColumn(transect, state.probeZ, state.probeDepthM, state.tSec);
+  const pxProbe = sx(probe.z);
+  const pyProbe = sy(probe.y);
+  const pyBedHere = sy(-probe.localDepth);
+  const pySurfHere = sy(0);
+
+  // Probe vertical depth ruler
+  ctx.save();
+  ctx.strokeStyle = 'rgba(242, 203, 134, 0.55)';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(pxProbe, pySurfHere);
+  ctx.lineTo(pxProbe, pyBedHere);
+  ctx.stroke();
+  ctx.restore();
+
+  if (probe.valid && !probe.inBreakingZone) {
+    const rx = probe.aHoriz * orbScale;
+    const ry = probe.bVert * orbScale;
+    const loopCy = probe.depthFraction > 0.96 ? pyBedHere - 6 : pyProbe;
+
+    ctx.beginPath();
+    if (ry > 0.6) {
+      ctx.ellipse(pxProbe, loopCy, Math.max(rx, 2), ry, 0, 0, TAU);
+    } else {
+      ctx.moveTo(pxProbe - Math.max(rx, 4), loopCy);
+      ctx.lineTo(pxProbe + Math.max(rx, 4), loopCy);
+    }
+    ctx.strokeStyle = CUTAWAY_PALETTE.foregrounds.amber;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    const parcelX = pxProbe + probe.dz * orbScale;
+    const parcelY = loopCy - probe.dy * orbScale;
+
+    // Highlighted velocity vector at probe parcel
+    const arrowLen = Math.min(28, 6 + probe.speed * 18);
+    if (probe.speed > 0.02) {
+      const ux = probe.u / probe.speed;
+      const uy = -probe.w / probe.speed;
+      const tipX = parcelX + ux * arrowLen;
+      const tipY = parcelY + uy * arrowLen;
+      ctx.strokeStyle = '#eef2f3';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(parcelX, parcelY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+      // Arrowhead
+      const ang = Math.atan2(uy, ux);
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - 6 * Math.cos(ang - 0.5), tipY - 6 * Math.sin(ang - 0.5));
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - 6 * Math.cos(ang + 0.5), tipY - 6 * Math.sin(ang + 0.5));
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(parcelX, parcelY, 5, 0, TAU);
+    ctx.fillStyle = CUTAWAY_PALETTE.foregrounds.amber;
+    ctx.fill();
+  }
+
+  // Draggable Probe Handle
+  const handleR = draggingProbe || hoveringProbe ? 11.5 : 9.5;
+  ctx.beginPath();
+  ctx.arc(pxProbe, pyProbe, handleR, 0, TAU);
+  ctx.fillStyle = CUTAWAY_PALETTE.backgrounds.hud;
+  ctx.fill();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = CUTAWAY_PALETTE.foregrounds.amber;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(pxProbe, pyProbe, 3.5, 0, TAU);
+  ctx.fillStyle = CUTAWAY_PALETTE.foregrounds.foam;
+  ctx.fill();
+
+  ctx.restore(); // end plot clip
+
+  // ---- High-contrast on-stage pills (>= 11:1 contrast on #0b1117) -----------
+  const offshorePill = drawPill('← Offshore · wave travel →', pad.l + 8, 21, {
+    textColor: CUTAWAY_PALETTE.foregrounds.accent,
+  });
+
+  if (transect.zBreak !== null && transect.zBreak >= z0 && transect.zBreak <= z1) {
+    const bx = sx(transect.zBreak);
+    const breakText = `Breaks (H = 0.78 h · ${transect.breakDepth.toFixed(1)} m)`;
+    const estHalfW = 104;
+    const breakY = bx - estHalfW < offshorePill.x + offshorePill.w + 10 ? 49 : 21;
+    drawPill(
+      breakText,
+      bx,
+      breakY,
+      {
+        align: 'center',
+        borderColor: CUTAWAY_PALETTE.foregrounds.amber,
+        textColor: CUTAWAY_PALETTE.foregrounds.amber,
+      },
+    );
+
+    const surfMidX = 0.5 * (bx + sx(Math.min(z1, transect.shorelineZ)));
+    if (sx(Math.min(z1, transect.shorelineZ)) - bx > 135) {
+      drawPill('Breaking zone · outside linear theory', surfMidX, Math.max(pad.t + 22, breakY + 27), {
+        align: 'center',
+        borderColor: '#566c7c',
+        textColor: CUTAWAY_PALETTE.foregrounds.cream,
+      });
+    }
+  }
+
+  // Floating live probe badge right beside the draggable handle
+  const probeBadgeText = !probe.valid
+    ? 'Dry shore — drag probe seaward'
+    : probe.inBreakingZone
+      ? `Probe ${probe.depthBelowSurface.toFixed(1)} m · Breaking zone`
+      : `Drag probe · ${probe.depthBelowSurface.toFixed(1)} m · ${probe.speed.toFixed(2)} m/s · ${probe.dynamicPressureKpa >= 0 ? '+' : ''}${probe.dynamicPressureKpa.toFixed(1)} kPa`;
+  const badgeOffsetY = pyProbe < pad.t + 54 ? 26 : -24;
+  drawPill(probeBadgeText, pxProbe, pyProbe + badgeOffsetY, {
+    align: 'center',
+    borderColor: CUTAWAY_PALETTE.foregrounds.amber,
+    textColor: CUTAWAY_PALETTE.foregrounds.foam,
+  });
+}
+
+// ---- Pointer & Keyboard Interaction on Section Canvas -----------------------
+function pointerToStage(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    px: e.clientX - rect.left,
+    py: e.clientY - rect.top,
+  };
+}
+
+function moveProbeFromCanvasPoint(px, py) {
+  if (!viewTransform || !transect) return;
+  const zMaxWet = Math.max(transect.zMin + 10, transect.shorelineZ - 2);
+  const rawZ = viewTransform.zx(px);
+  state.probeZ = Math.round(Math.min(Math.max(rawZ, transect.zMin + 5), zMaxWet));
+  const st = sampleTransectAt(transect, state.probeZ);
+  const rawY = viewTransform.yx(py);
+  const depthM = Math.min(Math.max(-rawY, 0), Math.max(st.depth, 0.05));
+  state.probeDepthFrac = st.depth > 1e-6 ? Math.min(Math.max(depthM / st.depth, 0), 1) : 0;
+  state.probeDepthM = st.depth * state.probeDepthFrac;
+  renderOrbitComparisonSvg();
+  updateReadoutDom();
+  if (threeBlock.ready) threeBlock.updateProbeMarker();
+}
+
+function isNearProbeHandle(px, py) {
+  if (!viewTransform || !transect) return false;
+  const probe = probeCutawayColumn(transect, state.probeZ, state.probeDepthM, state.tSec);
+  const hx = viewTransform.sx(probe.z);
+  const hy = viewTransform.sy(probe.y);
+  return Math.hypot(px - hx, py - hy) <= 28;
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  const { px, py } = pointerToStage(e);
+  draggingProbe = true;
+  hoveringProbe = true;
+  canvas.style.cursor = 'grabbing';
+  canvas.focus({ preventScroll: true });
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+  moveProbeFromCanvasPoint(px, py);
+  e.preventDefault();
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const { px, py } = pointerToStage(e);
+  if (draggingProbe) {
+    moveProbeFromCanvasPoint(px, py);
+    return;
+  }
+  const near = isNearProbeHandle(px, py);
+  if (near !== hoveringProbe) {
+    hoveringProbe = near;
+    canvas.style.cursor = near ? 'grab' : 'crosshair';
+  }
+});
+
+function endProbeDrag(e) {
+  if (!draggingProbe) return;
+  draggingProbe = false;
+  try { canvas.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+  const { px, py } = pointerToStage(e);
+  hoveringProbe = isNearProbeHandle(px, py);
+  canvas.style.cursor = hoveringProbe ? 'grab' : 'crosshair';
+}
+
+canvas.addEventListener('pointerup', endProbeDrag);
+canvas.addEventListener('pointercancel', endProbeDrag);
+canvas.addEventListener('pointerleave', () => {
+  if (!draggingProbe) {
+    hoveringProbe = false;
+    canvas.style.cursor = 'crosshair';
+  }
+});
+
+canvas.addEventListener('keydown', (e) => {
+  if (!transect) return;
+  let handled = true;
+  if (e.key === 'ArrowUp') {
+    state.probeDepthFrac = Math.max(0, state.probeDepthFrac - 0.05);
+    syncProbeDepthFromFraction();
+  } else if (e.key === 'ArrowDown') {
+    state.probeDepthFrac = Math.min(1, state.probeDepthFrac + 0.05);
+    syncProbeDepthFromFraction();
+  } else if (e.key === 'ArrowLeft') {
+    state.probeZ = Math.max(transect.zMin + 5, state.probeZ - 5);
+    syncProbeDepthFromFraction();
+    renderOrbitComparisonSvg();
+  } else if (e.key === 'ArrowRight') {
+    state.probeZ = Math.min(Math.round(transect.shorelineZ - 2), state.probeZ + 5);
+    syncProbeDepthFromFraction();
+    renderOrbitComparisonSvg();
+  } else {
+    handled = false;
+  }
+  if (handled) {
+    e.preventDefault();
+    updateReadoutDom();
+    if (threeBlock.ready) threeBlock.updateProbeMarker();
+  }
+});
+
+// ---- Optional Lazy-Loaded 3D Reef Slab View (Three.js) ----------------------
+const threeBlock = {
+  loading: false,
+  ready: false,
+  failed: false,
+  THREE: null,
+  renderer: null,
+  scene: null,
+  camera: null,
+  controls: null,
+  bedMesh: null,
+  rockWall: null,
+  surfMesh: null,
+  sliceWall: null,
+  breakLineObj: null,
+  probeLine: null,
+  probeSphere: null,
+  nx: 73,
+  nz: 85,
+  x0: -180,
+  x1: 180,
+  z0: -240,
+  z1: 96,
+  baseY: -16,
+  bedSamples: [],
+
+  async ensureLoaded() {
+    if (this.ready || this.loading || this.failed) return;
+    this.loading = true;
+    try {
+      const [THREE, { OrbitControls }] = await Promise.all([
+        import('three'),
+        import('../web-three/vendor/OrbitControls.js'),
+      ]);
+      this.THREE = THREE;
+      const host = $('block-stage');
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      this.renderer.setClearColor(0x07121b);
+      this.renderer.setSize(cssW, cssH, false);
+      host.prepend(this.renderer.domElement);
+
+      this.scene = new THREE.Scene();
+      this.scene.fog = new THREE.FogExp2(0x07121b, 0.0016);
+      this.camera = new THREE.PerspectiveCamera(40, cssW / Math.max(cssH, 1), 0.5, 1600);
+      this.camera.position.set(220, 96, -185);
+
+      this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+      this.controls.enableDamping = true;
+      this.controls.dampingFactor = 0.08;
+      this.controls.target.set(0, -3, -55);
+      this.controls.minDistance = 40;
+      this.controls.maxDistance = 620;
+      this.controls.maxPolarAngle = Math.PI * 0.49;
+      this.controls.update();
+
+      this.scene.add(new THREE.HemisphereLight(0xc8f4ea, 0x1c3442, 2.2));
+      const sun = new THREE.DirectionalLight(0xfff0dc, 2.4);
+      sun.position.set(110, 180, -90);
+      this.scene.add(sun);
+
+      this.ready = true;
+      this.rebuildTerrain();
+    } catch (err) {
+      this.failed = true;
+      $('block-hint').textContent = '3D WebGL view unavailable in this browser — switch to Section cutaway.';
+    } finally {
+      this.loading = false;
+    }
+  },
+
+  disposeObj(obj) {
+    if (!obj || !this.scene) return;
+    this.scene.remove(obj);
+    obj.traverse((o) => {
+      o.geometry?.dispose();
+      if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+      else o.material?.dispose();
+    });
+  },
+
+  rebuildTerrain() {
+    if (!this.ready) return;
+    const { THREE, nx, nz, x0, x1, z0, z1, baseY } = this;
+    [this.bedMesh, this.rockWall, this.surfMesh, this.sliceWall, this.breakLineObj, this.probeLine, this.probeSphere]
+      .forEach((o) => this.disposeObj(o));
+
+    const wl = MSL_ABOVE_NAVD88 + state.tide;
+    const pos = new Float32Array(nx * nz * 3);
+    const col = new Float32Array(nx * nz * 3);
+    const indices = [];
+    this.bedSamples = new Array(nx * nz);
+
+    for (let j = 0; j < nz; j++) {
+      const z = z0 + ((z1 - z0) * j) / (nz - 1);
+      const trSample = sampleTransectAt(transect, z);
+      for (let i = 0; i < nx; i++) {
+        const x = x0 + ((x1 - x0) * i) / (nx - 1);
+        const idx = j * nx + i;
+        const bedNav = bedElevAtCutaway(state.preset, x, z, 0);
+        const y = bedNav - wl;
+        const depth = Math.max(-y, 0);
+        const wet = depth > 0.08;
+        const Hsh = wet ? columnCoefficients(
+          Math.min(transect.H0 * 1.8, sampleTransectAt(transect, z).Hsh),
+          state.T,
+          Math.max(depth, 0.35),
+          -Math.max(depth, 0.35),
+        ) : null;
+        pos[idx * 3] = x;
+        pos[idx * 3 + 1] = y;
+        pos[idx * 3 + 2] = z;
+        col[idx * 3] = 0.25;
+        col[idx * 3 + 1] = 0.38;
+        col[idx * 3 + 2] = 0.43;
+        this.bedSamples[idx] = {
+          x,
+          z,
+          y,
+          bedNav,
+          depth,
+          wet,
+          inBreakingZone: depth <= 0.35 || (Hsh ? sampleTransectAt(transect, z).Hsh >= GAMMA * depth : true),
+          psi: trSample.psi,
+          coeff: Hsh,
+        };
+      }
+    }
+
+    for (let j = 0; j < nz - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const a = j * nx + i;
+        const b = a + 1;
+        const c = a + nx;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const bedGeo = new THREE.BufferGeometry();
+    bedGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    bedGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    bedGeo.setIndex(indices);
+    bedGeo.computeVertexNormals();
+    this.bedMesh = new THREE.Mesh(
+      bedGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
+    );
+    this.scene.add(this.bedMesh);
+
+    // Solid rock sides around the 3D slab
+    const wallP = [];
+    const wallIdx = [];
+    const edges = [
+      Array.from({ length: nx }, (_, i) => i),
+      Array.from({ length: nx }, (_, i) => (nz - 1) * nx + i),
+      Array.from({ length: nz }, (_, j) => j * nx),
+      Array.from({ length: nz }, (_, j) => j * nx + nx - 1),
+    ];
+    for (const edge of edges) {
+      for (let k = 0; k < edge.length - 1; k++) {
+        const a = this.bedSamples[edge[k]];
+        const b = this.bedSamples[edge[k + 1]];
+        const n0 = wallP.length / 3;
+        wallP.push(a.x, a.y, a.z, b.x, b.y, b.z, a.x, baseY, a.z, b.x, baseY, b.z);
+        wallIdx.push(n0, n0 + 1, n0 + 2, n0 + 1, n0 + 3, n0 + 2);
+      }
+    }
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(wallP, 3));
+    wg.setIndex(wallIdx);
+    wg.computeVertexNormals();
+    this.rockWall = new THREE.Mesh(
+      wg,
+      new THREE.MeshStandardMaterial({ color: 0x1d2930, roughness: 1, side: THREE.DoubleSide }),
+    );
+    this.scene.add(this.rockWall);
+
+    // Translucent 3D water surface mesh
+    const sPos = new Float32Array(nx * nz * 3);
+    for (let idx = 0; idx < this.bedSamples.length; idx++) {
+      const s = this.bedSamples[idx];
+      sPos[idx * 3] = s.x;
+      sPos[idx * 3 + 1] = 0;
+      sPos[idx * 3 + 2] = s.z;
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    sGeo.setIndex(indices);
+    sGeo.computeVertexNormals();
+    this.surfMesh = new THREE.Mesh(
+      sGeo,
+      new THREE.MeshStandardMaterial({
+        color: 0x3b96a6,
+        roughness: 0.25,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.46,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    this.surfMesh.renderOrder = 2;
+    this.scene.add(this.surfMesh);
+
+    // Highlighted x = 0 cutaway transect plane
+    const slicePts = [];
+    for (const s of transect.samples) {
+      if (s.z < z0 || s.z > z1 || !s.wet) continue;
+      slicePts.push(new THREE.Vector3(0, 0.15, s.z));
+    }
+    if (slicePts.length > 1) {
+      this.sliceWall = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(slicePts),
+        new THREE.LineBasicMaterial({ color: 0xf2cb86 }),
+      );
+      this.sliceWall.renderOrder = 3;
+      this.scene.add(this.sliceWall);
+    }
+
+    // 3D probe column & sphere
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, -8, state.probeZ),
+      new THREE.Vector3(0, 3, state.probeZ),
+    ]);
+    this.probeLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf2cb86 }));
+    this.scene.add(this.probeLine);
+
+    this.probeSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.5, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xf2cb86 }),
+    );
+    this.scene.add(this.probeSphere);
+    this.updateProbeMarker();
+    this.updateFrame();
+  },
+
+  updateProbeMarker() {
+    if (!this.ready || !this.probeSphere || !this.probeLine) return;
+    const probe = probeCutawayColumn(transect, state.probeZ, state.probeDepthM, state.tSec);
+    this.probeSphere.position.set(0, probe.y, probe.z);
+    const lp = this.probeLine.geometry.attributes.position;
+    lp.setXYZ(0, 0, -probe.localDepth, probe.z);
+    lp.setXYZ(1, 0, 2.5, probe.z);
+    lp.needsUpdate = true;
+  },
+
+  updateFrame() {
+    if (!this.ready || !this.bedMesh || !this.surfMesh) return;
+    const bCol = this.bedMesh.geometry.attributes.color;
+    const sPos = this.surfMesh.geometry.attributes.position;
+    for (let idx = 0; idx < this.bedSamples.length; idx++) {
+      const s = this.bedSamples[idx];
+      const surf = sampleSurfaceAtCutaway(transect, s.z, state.tSec);
+      sPos.setY(idx, s.wet ? surf.eta : s.y - 0.12);
+
+      let rgb;
+      if (state.floor === 'relief' || !s.wet || s.inBreakingZone || !s.coeff) {
+        rgb = lerpRgb(COL_ROCK_LO, COL_ROCK_HI, (s.bedNav + 10) / 11.5);
+      } else if (state.floor === 'speed') {
+        const uNow = Math.abs(s.coeff.uAmplitude * Math.cos(s.psi - transect.omega * state.tSec));
+        rgb = lerpRgb([39, 65, 78], COL_POS, uNow / 2.2);
+      } else {
+        const pKpa = s.coeff.pressureAmplitudeKpa * Math.cos(s.psi - transect.omega * state.tSec);
+        const norm = Math.min(Math.max(pKpa / 10, -1), 1);
+        rgb = norm < 0 ? lerpRgb(COL_NEU, COL_NEG, -norm) : lerpRgb(COL_NEU, COL_POS, norm);
+      }
+      bCol.setXYZ(idx, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+    }
+    bCol.needsUpdate = true;
+    sPos.needsUpdate = true;
+    this.surfMesh.geometry.computeVertexNormals();
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  },
+
+  resize(w, h) {
+    if (!this.ready) return;
+    this.camera.aspect = w / Math.max(h, 1);
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+  },
+};
+
+// ---- DOM Readouts & Control Sync --------------------------------------------
+function updateStaticUiLabels() {
+  const info = resolveBreak(state.preset);
+  $('spot-title').textContent = info.preset.label;
+  $('spot-meta').textContent = `NCEI + Purisima reef (${info.spotName}) · keys 1–7`;
+  $('break-select').value = state.preset;
+  $('h0-slider').value = String(state.H0);
+  $('h0-out').textContent = `${state.H0.toFixed(2)} m`;
+  $('period-slider').value = String(state.T);
+  $('period-out').textContent = `${state.T.toFixed(1)} s`;
+  $('tide-slider').value = String(state.tide);
+  $('tide-out').textContent = `${state.tide >= 0 ? '+' : ''}${state.tide.toFixed(2)} m`;
+  $('floor-select').value = state.floor;
+
+  if (state.floor === 'pressure') {
+    $('legend-title').textContent = 'Wave pressure along the seabed';
+    $('legend-low').textContent = '−10 kPa';
+    $('legend-high').textContent = '+10 kPa';
+    $('legend-ramp').style.background = 'linear-gradient(90deg, #3b82d6, #496773, #ffc07a)';
+    $('legend-note').textContent = 'Dynamic wave pressure relative to still water';
+  } else if (state.floor === 'speed') {
+    $('legend-title').textContent = 'Bottom horizontal surge speed';
+    $('legend-low').textContent = '0.0 m/s';
+    $('legend-high').textContent = '2.2 m/s';
+    $('legend-ramp').style.background = 'linear-gradient(90deg, #27414e, #ffc07a)';
+    $('legend-note').textContent = 'Back-and-forth orbital sweep over the rock bed';
+  } else {
+    $('legend-title').textContent = 'Measured seabed relief (NAVD88)';
+    $('legend-low').textContent = '−10 m';
+    $('legend-high').textContent = '+1.5 m';
+    $('legend-ramp').style.background = 'linear-gradient(90deg, #1a3b49, #9bb3ab)';
+    $('legend-note').textContent = 'NOAA NCEI bathymetry + fitted Purisima reef ledge';
+  }
+
+  renderOrbitComparisonSvg();
+  updateReadoutDom();
+}
+
+function updatePlayButton() {
+  $('play-btn').textContent = state.playing ? 'Pause' : 'Play';
+  $('play-btn').setAttribute('aria-label', state.playing ? 'Pause wave animation' : 'Play wave animation');
+}
+
+function updateReadoutDom() {
+  if (!transect) return;
+  const probe = probeCutawayColumn(transect, state.probeZ, state.probeDepthM, state.tSec);
+
+  $('probe-depth-slider').value = String(state.probeDepthFrac.toFixed(2));
+  $('probe-depth-out').textContent = `${Math.round(state.probeDepthFrac * 100)}%`;
+  $('probe-z-slider').value = String(Math.round(state.probeZ));
+  $('probe-z-out').textContent = `${state.probeZ > 0 ? '+' : ''}${Math.round(state.probeZ)} m`;
+
+  const cyclePos = (((state.tSec % state.T) + state.T) % state.T) / state.T;
+  $('phase-slider').value = cyclePos.toFixed(3);
+  $('clock-output').textContent = `${(cyclePos * state.T).toFixed(1)} s / ${state.T.toFixed(1)} s`;
+
+  if (!probe.valid) {
+    $('ro-depth').textContent = '0.0 m (dry shore)';
+    $('ro-local-depth').textContent = '0.0 m';
+    $('ro-loop').textContent = '—';
+    $('ro-speed').textContent = '—';
+    $('ro-dyn-pressure').textContent = '—';
+    $('ro-hydro-pressure').textContent = '0.0 kPa';
+    $('ro-note').textContent = 'Probe is on dry land — drag left into the water column.';
+    return;
+  }
+
+  $('ro-depth').textContent = `${probe.depthBelowSurface.toFixed(2)} m`;
+  $('ro-local-depth').textContent = `${probe.localDepth.toFixed(2)} m (z = ${Math.round(probe.z)} m)`;
+  $('ro-hydro-pressure').textContent = `${probe.hydrostaticPressureKpa.toFixed(1)} kPa`;
+
+  if (probe.inBreakingZone) {
+    $('ro-loop').textContent = 'Outside linear theory';
+    $('ro-speed').textContent = 'Outside linear theory';
+    $('ro-dyn-pressure').textContent = 'Outside linear theory';
+    $('ro-note').textContent =
+      'Inside the breaking zone (H ≥ 0.78 h): turbulent whitewater is outside linear wave theory. Drag seaward (left) of the break line to measure orbital motion.';
+    return;
+  }
+
+  $('ro-loop').textContent = `${probe.loopWidth.toFixed(2)} m × ${probe.loopHeight.toFixed(2)} m`;
+  $('ro-speed').textContent = `${probe.speed.toFixed(2)} m/s (${probe.peakSpeed.toFixed(2)} m/s peak)`;
+  const sign = probe.dynamicPressureKpa >= 0 ? '+' : '';
+  $('ro-dyn-pressure').textContent =
+    `${sign}${probe.dynamicPressureKpa.toFixed(2)} kPa (±${probe.pressureAmplitudeKpa.toFixed(1)} kPa)`;
+  $('ro-hydro-pressure').textContent =
+    `${probe.hydrostaticPressureKpa.toFixed(1)} kPa (total ${probe.totalGaugePressureKpa.toFixed(1)} kPa)`;
+
+  if (probe.depthFraction >= 0.94) {
+    $('ro-note').textContent =
+      'Right at the Purisima rock bed: vertical loop height flattens to ~0.00 m — water surges horizontally back and forth across the reef.';
+  } else if (probe.depthFraction <= 0.2) {
+    $('ro-note').textContent =
+      Math.cos(probe.theta) > 0.35
+        ? 'Near the surface under a crest: water moves shoreward (+z) and dynamic wave pressure peaks.'
+        : Math.cos(probe.theta) < -0.35
+          ? 'Near the surface under a trough: water retreats seaward (−z) and wave pressure drops below still water.'
+          : 'Near the surface between crest and trough: water parcels climb or fall along tall orbital loops.';
+  } else {
+    $('ro-note').textContent =
+      `Mid-column (${Math.round(probe.depthFraction * 100)}% of depth): loops are smaller and flatter than at the surface, and pressure swings weaken downward.`;
+  }
+}
+
+// ---- Controls Wiring --------------------------------------------------------
+function setPreset(key) {
+  const info = resolveBreak(key);
+  state.preset = info.presetKey;
+  state.H0 = info.preset.H0;
+  state.T = info.preset.T;
+  rebuildModel({ recenterProbe: true });
+}
+
+function setView(view) {
+  state.view = view === 'block' ? 'block' : 'section';
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === state.view));
+  });
+  const isBlock = state.view === 'block';
+  canvas.hidden = isBlock;
+  $('block-stage').hidden = !isBlock;
+  if (isBlock) threeBlock.ensureLoaded();
+}
+
+function applyLiveTide(utcMs = Date.now()) {
+  const live = liveTideState(utcMs);
+  state.tide = Math.round(live.drawn * 100) / 100;
+  const clampMsg = live.clamped
+    ? ` (predicted ${live.predicted >= 0 ? '+' : ''}${live.predicted.toFixed(2)} m, clamped to model datum range)`
+    : '';
+  $('tide-note').textContent =
+    `Live Monterey tide (${formatClock(utcMs)} PT): ${state.tide >= 0 ? '+' : ''}${state.tide.toFixed(2)} m ${tideLabel(state.tide)}${clampMsg}`;
+  rebuildModel({ recenterProbe: false });
+  return live;
+}
+
+$('break-select').addEventListener('change', (e) => setPreset(e.target.value));
+
+$('h0-slider').addEventListener('input', (e) => {
+  state.H0 = Number(e.target.value);
+  rebuildModel({ recenterProbe: false });
+});
+
+$('period-slider').addEventListener('input', (e) => {
+  state.T = Number(e.target.value);
+  rebuildModel({ recenterProbe: false });
+});
+
+$('tide-slider').addEventListener('input', (e) => {
+  state.tide = Number(e.target.value);
+  $('tide-note').textContent =
+    `Tide ${state.tide >= 0 ? '+' : ''}${state.tide.toFixed(2)} m (${tideLabel(state.tide)}) · MSL = +${MSL_ABOVE_NAVD88} m NAVD88`;
+  rebuildModel({ recenterProbe: false });
+});
+
+$('live-tide-btn').addEventListener('click', () => applyLiveTide(Date.now()));
+
+$('floor-select').addEventListener('change', (e) => {
+  state.floor = e.target.value;
+  updateStaticUiLabels();
+});
+
+$('play-btn').addEventListener('click', () => {
+  state.playing = !state.playing;
+  updatePlayButton();
+});
+
+$('speed-select').addEventListener('change', (e) => {
+  state.speed = Number(e.target.value);
+});
+
+$('phase-slider').addEventListener('input', (e) => {
+  state.playing = false;
+  state.tSec = Number(e.target.value) * state.T;
+  updatePlayButton();
+  updateReadoutDom();
+  updateOrbitComparisonDots();
+});
+
+$('probe-depth-slider').addEventListener('input', (e) => {
+  state.probeDepthFrac = Number(e.target.value);
+  syncProbeDepthFromFraction();
+  updateReadoutDom();
+  if (threeBlock.ready) threeBlock.updateProbeMarker();
+});
+
+$('probe-z-slider').addEventListener('input', (e) => {
+  state.probeZ = Number(e.target.value);
+  syncProbeDepthFromFraction();
+  renderOrbitComparisonSvg();
+  updateReadoutDom();
+  if (threeBlock.ready) threeBlock.updateProbeMarker();
+});
+
+$('reset-probe-btn').addEventListener('click', () => {
+  state.probeZ = defaultProbeZForTransect(transect);
+  state.probeDepthFrac = 0.35;
+  syncProbeDepthFromFraction();
+  renderOrbitComparisonSvg();
+  updateReadoutDom();
+  if (threeBlock.ready) threeBlock.updateProbeMarker();
+});
+
+document.querySelectorAll('[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => setView(btn.dataset.view));
+});
+
+// Number keys 1-7 switch Pleasure Point breaks; Space toggles Play/Pause
+window.addEventListener('keydown', (e) => {
+  if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key >= '1' && e.key <= '7') {
+    const key = BREAK_ORDER[Number(e.key) - 1];
+    if (key) setPreset(key);
+  } else if (e.key === ' ' && e.target !== $('play-btn')) {
+    e.preventDefault();
+    state.playing = !state.playing;
+    updatePlayButton();
+  }
+});
+
+// ---- Animation Loop (rate-independent seconds clock) ------------------------
+let lastNow = null;
+let lastUiSync = 0;
+
+function tick(now) {
+  if (lastNow !== null && !document.hidden && state.playing) {
+    const dt = Math.min(0.08, (now - lastNow) / 1000);
+    state.tSec += dt * state.speed;
+  }
+  lastNow = now;
+
+  if (state.view === 'block' && threeBlock.ready) {
+    threeBlock.updateFrame();
+  } else {
+    drawSectionCutaway();
+  }
+  updateOrbitComparisonDots();
+
+  if (now - lastUiSync > 70) {
+    updateReadoutDom();
+    lastUiSync = now;
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---- Headless inspection & test bridge --------------------------------------
+window.__oceanCutaway = {
+  ready: false,
+  state,
+  palette: CUTAWAY_PALETTE,
+  get transect() {
+    return transect;
+  },
+  probe() {
+    return probeCutawayColumn(transect, state.probeZ, state.probeDepthM, state.tSec);
+  },
+  threeDepthsAtProbe() {
+    const st = sampleTransectAt(transect, state.probeZ);
+    return threeDepthComparison(st.Hsh, transect.T, st.depth);
+  },
+  setPreset(key) {
+    setPreset(key);
+    drawSectionCutaway();
+    updateReadoutDom();
+    return this.probe();
+  },
+  setProbe(z, depthM) {
+    state.probeZ = Math.min(Math.max(Number(z), transect.zMin + 5), transect.zMax - 5);
+    const st = sampleTransectAt(transect, state.probeZ);
+    const clamped = Math.min(Math.max(Number(depthM), 0), Math.max(st.depth, 0));
+    state.probeDepthFrac = st.depth > 1e-6 ? clamped / st.depth : 0;
+    state.probeDepthM = clamped;
+    renderOrbitComparisonSvg();
+    drawSectionCutaway();
+    updateReadoutDom();
+    if (threeBlock.ready) threeBlock.updateProbeMarker();
+    return this.probe();
+  },
+  setClock(tSec) {
+    state.playing = false;
+    state.tSec = Number(tSec) || 0;
+    updatePlayButton();
+    drawSectionCutaway();
+    updateOrbitComparisonDots();
+    updateReadoutDom();
+    return this.probe();
+  },
+  setTide(tideM) {
+    state.tide = Math.min(Math.max(Number(tideM) || 0, TIDE_RANGE[0]), TIDE_RANGE[1]);
+    rebuildModel({ recenterProbe: false });
+    drawSectionCutaway();
+    return transect;
+  },
+  useLiveTide(utcMs = Date.now()) {
+    const res = applyLiveTide(utcMs);
+    drawSectionCutaway();
+    return res;
+  },
+  setView(view) {
+    setView(view);
+  },
+};
+
+// ---- Boot -------------------------------------------------------------------
+new ResizeObserver(() => {
+  resizeCanvas();
+  if (state.view === 'section') drawSectionCutaway();
+}).observe(viewportEl);
+
+resizeCanvas();
+rebuildModel({ recenterProbe: !searchParams.has('probeZ') });
+if (searchParams.has('probeZ')) {
+  state.probeZ = Number(searchParams.get('probeZ'));
+  if (searchParams.has('probeDepth')) {
+    const st = sampleTransectAt(transect, state.probeZ);
+    state.probeDepthM = Math.min(Math.max(Number(searchParams.get('probeDepth')), 0), st.depth);
+    state.probeDepthFrac = st.depth > 1e-6 ? state.probeDepthM / st.depth : 0;
+  } else {
+    syncProbeDepthFromFraction();
+  }
+  renderOrbitComparisonSvg();
+  updateReadoutDom();
+}
+updatePlayButton();
+setView(state.view);
+drawSectionCutaway();
+window.__oceanCutaway.ready = true;
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

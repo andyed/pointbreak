@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { SURFACE_PRELUDE, SURFACE_GLSL } from './shaders.js';
+import { compileFor } from './compile.js';
 
 const QUERY_W = 3;
 
@@ -69,6 +70,7 @@ export function makeSurfaceQuery(renderer, sharedUniforms, defines = {}) {
   let calls = 0;
   let failures = 0;
   let pending = false;
+  let ready = null;   // null = never asked, then false until the shader has compiled
 
   function decode(meta, started) {
     result.position.fromArray(pixels, 0);
@@ -106,7 +108,13 @@ export function makeSurfaceQuery(renderer, sharedUniforms, defines = {}) {
     // Never wait for the GPU on the animation thread. Three's async read uses
     // a PIXEL_PACK_BUFFER + fence; while it is pending the caller consumes the
     // last completed result (and its matching ride-state metadata).
-    if (!pending) {
+    // The shader compiles in the background on first use (compile.js); until
+    // then there is no result, the same as before the first readback lands.
+    if (ready === null) {
+      ready = false;
+      compileFor(renderer, scene, camera, target).then(() => { ready = true; }, () => { failures++; });
+    }
+    if (ready && !pending) {
       // Resolve the compact shoulder at the adaptive grid's densest spacing.
       // These are local derivative taps, not an inverse mesh-coordinate map.
       const stepX = defines.BREAKING_BODY ? Math.min(cellX*0.30, 0.50) : cellX;

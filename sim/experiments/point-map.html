@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>One Reef, Seven Breaks · Pleasure Point Plan Map</title>
+<!--
+  Whole-Point Plan Map of Pleasure Point ("One Reef, Seven Breaks").
+  Honors docs/MAP_VIEW_SPEC.md and adapts El Nino Surfer's 2D bathymetry +
+  swell-ray + iso-travel-time crest + amber break-line visualization onto the
+  measured NOAA NCEI 1/3" DEM and OpenStreetMap coastline/spot canon.
+
+  Serve from repo root:  python3 scripts/serve.py 8131
+  Open standalone:       http://127.0.0.1:8131/experiments/point-map.html
+  Essay iframe embed:    http://127.0.0.1:8131/experiments/point-map.html?embed=1
+  Headless inspection:   window.__pointMap
+-->
+<style>
+  /* Contrast audit (WCAG 2.x relative luminance, all >= 8.0:1):
+     On --bg #0b1117 / --panel #0f141b / --card #0d131a:
+       --foam  #eef2f3 -> 16.4..16.8:1
+       --ink   #e6e4d2 -> 14.4..14.8:1
+       --soft  #c3d0d8 -> 11.7..12.1:1
+       --dim   #a8b8c4 ->  9.2.. 9.5:1
+       --cyan  #7df9ff -> 14.8..15.2:1
+       --amber #ffc24a -> 11.5..11.8:1
+       --sand  #d8b979 ->  9.8..10.1:1
+       --green #7ee2b8 -> 11.8..12.2:1
+       --rose  #ff9aa8 ->  9.2.. 9.4:1
+     All map labels sit on 100% opaque #0b1117 plates (zero alpha blending). */
+  :root {
+    color-scheme: dark;
+    --bg: #0b1117;
+    --panel: #0f141b;
+    --card: #0d131a;
+    --line: #2b4352;
+    --line-soft: #1d2d38;
+    --foam: #eef2f3;
+    --ink: #e6e4d2;
+    --soft: #c3d0d8;
+    --dim: #a8b8c4;
+    --cyan: #7df9ff;
+    --amber: #ffc24a;
+    --sand: #d8b979;
+    --green: #7ee2b8;
+    --rose: #ff9aa8;
+    --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --serif: Georgia, "Times New Roman", Times, serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 15px/1.45 var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 18px 20px 28px;
+  }
+
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 20px;
+    margin-bottom: 14px;
+  }
+  .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin: 0 0 4px;
+  }
+  h1 {
+    font: 400 clamp(22px, 3vw, 30px)/1.15 var(--serif);
+    color: var(--foam);
+    margin: 0;
+  }
+  .sub {
+    margin: 6px 0 0;
+    color: var(--soft);
+    max-width: 78ch;
+    font-size: 14px;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(340px, 0.92fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .map-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2133 / 1971;
+    max-height: 74svh;
+    background: #071018;
+  }
+  canvas#point-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 9px 12px;
+    background: var(--bg);
+    border-top: 1px solid var(--line-soft);
+    color: var(--soft);
+    font-size: 13px;
+  }
+  .legend-bar span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .sw-line {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    border-top: 2px solid var(--cyan);
+  }
+  .sw-line.crest { border-top: 2px solid #cdeef5; }
+  .sw-line.shelf { border-top: 2px solid var(--cyan); opacity: 0.85; }
+  .sw-line.reef { border-top: 3px solid var(--amber); }
+  .sw-line.bare { border-top: 2px dashed var(--amber); }
+  .sw-line.pin { border-top: 2px dotted var(--dim); }
+  .sw-band {
+    display: inline-block;
+    width: 14px;
+    height: 8px;
+    background: #c4b388;
+    border: 1px solid var(--line);
+  }
+
+  .controls-bar {
+    margin-top: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px 16px;
+  }
+  .ctl {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ctl-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--soft);
+  }
+  .ctl-top b {
+    color: var(--foam);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ctl-note {
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.25;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--cyan);
+    cursor: pointer;
+    margin: 2px 0;
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  button, .sim-link {
+    background: var(--bg);
+    color: var(--foam);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font: 600 13px/1.2 var(--body);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  button:hover, .sim-link:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  button[aria-pressed="true"] {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: #071018;
+  }
+  button:focus-visible, .sim-link:focus-visible, tr.spot-row:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+  button.mini {
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .spot-detail {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 13px 14px;
+  }
+  .detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .detail-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .detail-title h2 {
+    margin: 0;
+    font: 600 19px/1.15 var(--body);
+    color: var(--foam);
+  }
+  .detail-u {
+    font-size: 13px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .status-pill {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
+  .status-pill.working  { color: var(--green); border-color: #2c6a56; }
+  .status-pill.closeout { color: var(--amber); border-color: #705520; }
+  .status-pill.unbroken { color: var(--dim);   border-color: var(--line); }
+  .status-pill.awash    { color: var(--rose);  border-color: #703540; }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin: 10px 0 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .m-item {
+    background: var(--card);
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    padding: 7px 9px;
+  }
+  .m-lbl {
+    font-size: 12px;
+    color: var(--dim);
+    display: block;
+  }
+  .m-val {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--foam);
+  }
+  .m-val .accent { color: var(--amber); }
+  .m-val .cyan { color: var(--cyan); }
+
+  .detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sim-link {
+    border-color: var(--amber);
+    color: var(--amber);
+    padding: 7px 12px;
+  }
+  .sim-link:hover {
+    border-color: var(--foam);
+    color: var(--foam);
+  }
+
+  .table-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .table-head {
+    padding: 9px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line-soft);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .table-head h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .table-head span {
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .table-scroll {
+    overflow-x: auto;
+  }
+  table.lineup {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  table.lineup th {
+    text-align: left;
+    padding: 7px 8px;
+    color: var(--dim);
+    font-weight: 600;
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--bg);
+    white-space: nowrap;
+  }
+  table.lineup th.num, table.lineup td.num {
+    text-align: right;
+  }
+  table.lineup td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--line-soft);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  tr.spot-row {
+    cursor: pointer;
+    background: var(--panel);
+  }
+  tr.spot-row:hover {
+    background: var(--card);
+  }
+  tr.spot-row.selected {
+    background: var(--bg);
+  }
+  tr.spot-row.selected td:first-child {
+    box-shadow: inset 3px 0 0 var(--cyan);
+    color: var(--cyan);
+    font-weight: 600;
+  }
+
+  .provenance {
+    margin-top: 12px;
+    color: var(--dim);
+    font-size: 12.5px;
+    line-height: 1.5;
+    max-width: 105ch;
+  }
+  .provenance b { color: var(--soft); font-weight: 600; }
+
+  @media (max-width: 1020px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .canvas-wrap {
+      max-height: 66svh;
+    }
+  }
+
+  /* ?embed=1: compact chrome-less responsive layout for the Pleasure Point essay */
+  .embed main {
+    padding: 8px 10px 10px;
+    max-width: none;
+  }
+  .embed .page-head,
+  .embed .provenance {
+    display: none;
+  }
+  .embed .workspace {
+    grid-template-columns: minmax(0, 1.18fr) minmax(265px, 0.92fr);
+    gap: 10px;
+  }
+  .embed .canvas-wrap {
+    max-height: 410px;
+  }
+  .embed .controls-bar {
+    margin-top: 8px;
+    padding: 8px 10px;
+    gap: 6px 10px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .embed .ctl-note {
+    display: none;
+  }
+  .embed .lineup-table th:nth-child(3),
+  .embed .lineup-table td:nth-child(3),
+  .embed .lineup-table th:nth-child(5),
+  .embed .lineup-table td:nth-child(5) {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    .embed .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <div>
+      <p class="kicker">Pleasure Point · Whole-Point Plan Map</p>
+      <h1>One Reef, Seven Breaks</h1>
+      <p class="sub">
+        Two kilometres of continuous Purisima shore platform from Sewers to Privates (0–9 m surf-band bathymetry ramp),
+        with live Monterey tide, linear-dispersion swell rays, advancing wave crests, and each break’s reef-owned vs bare-DEM break line.
+      </p>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <section class="map-card" aria-label="Pleasure Point bathymetry and swell refraction map">
+      <div class="canvas-wrap">
+        <canvas id="point-canvas" width="960" height="888" role="img"
+          aria-label="Plan map of Pleasure Point showing seven surf breaks, bathymetry contours, swell rays, wave crests, and amber break lines"></canvas>
+      </div>
+      <div class="legend-bar" aria-label="Map key">
+        <span><i class="sw-line reef"></i>Reef-owned break</span>
+        <span><i class="sw-line bare"></i>Bare-DEM break</span>
+        <span><i class="sw-line pin"></i>Section gap</span>
+        <span><i class="sw-line"></i>Swell rays</span>
+        <span><i class="sw-line crest"></i>Wave crests</span>
+        <span><i class="sw-line shelf"></i>9 m platform edge (<i>h<sub>s</sub></i>)</span>
+        <span><i class="sw-band"></i>Waterline (|<i>d</i>| &lt; 0.45 m)</span>
+      </div>
+    </section>
+
+    <aside class="side-col" aria-label="Selected break metrics and seven-break lineup">
+      <section class="spot-detail" id="spot-detail" aria-live="polite">
+        <div class="detail-head">
+          <div class="detail-title">
+            <h2 id="d-name">3 Second Peak</h2>
+            <span class="detail-u" id="d-u">u = 668 m</span>
+          </div>
+          <span class="status-pill working" id="d-status">Working</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="m-item">
+            <span class="m-lbl">Shoaled face / break depth</span>
+            <span class="m-val" id="d-face">—</span>
+          </div>
+          <div class="m-item">
+            <span class="m-lbl">Peel angle α / speed Vp</span>
+            <span class="m-val" id="d-peel">—</span>
+          </div>
+          <div class="m-item">
+            <span class="m-lbl">Ray arrival / refraction turn</span>
+            <span class="m-val" id="d-arrival">—</span>
+          </div>
+          <div class="m-item">
+            <span class="m-lbl">Focusing Kr / reef authority</span>
+            <span class="m-val" id="d-focus">—</span>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button type="button" id="btn-card-swell" class="mini">Use spot’s card H0 / T</button>
+          <a id="sim-link" class="sim-link" href="../web-three/#preset=secondpeak&cam=cliff&controls=1">Open in 3D simulator &nearr;</a>
+        </div>
+      </section>
+
+      <section class="table-card" aria-label="All seven breaks live comparison">
+        <div class="table-head">
+          <h3>Apex &rarr; Down-Point Lineup</h3>
+          <span id="tide-clock-note">MSL +0.00 m</span>
+        </div>
+        <div class="table-scroll">
+          <table class="lineup">
+            <thead>
+              <tr>
+                <th>Break</th>
+                <th class="num">Face</th>
+                <th class="num"><i>h<sub>b</sub></i></th>
+                <th class="num">Peel &alpha;</th>
+                <th class="num"><i>V<sub>p</sub></i></th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="lineup-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="controls-bar" aria-label="Ocean and terrain controls">
+    <div class="ctl">
+      <div class="ctl-top">
+        <label for="ctl-tide">Tide (Monterey 9413450)</label>
+        <b id="val-tide">+0.00 m MSL</b>
+      </div>
+      <input id="ctl-tide" type="range" min="-0.862" max="0.764" step="0.01" value="0">
+      <div class="btn-row">
+        <button type="button" class="mini" id="btn-tide-now">Now</button>
+        <button type="button" class="mini" id="btn-tide-msl">MSL 0</button>
+        <button type="button" class="mini" id="btn-tide-low">MLLW &minus;0.86</button>
+        <button type="button" class="mini" id="btn-tide-high">MHHW +0.76</button>
+      </div>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-top">
+        <label for="ctl-h0">Offshore swell <i>H</i><sub>0</sub></label>
+        <b id="val-h0">1.50 m</b>
+      </div>
+      <input id="ctl-h0" type="range" min="0.40" max="3.00" step="0.05" value="1.50">
+      <span class="ctl-note">Deep-water height before bay refraction &amp; shoaling</span>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-top">
+        <label for="ctl-t">Period <i>T</i></label>
+        <b id="val-t">14.0 s</b>
+      </div>
+      <input id="ctl-t" type="range" min="8" max="20" step="0.5" value="14">
+      <span class="ctl-note">Longer period feels the 15 &rarr; 9 m shelf earlier</span>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-top">
+        <label for="ctl-dir">Incoming swell direction</label>
+        <b id="val-dir">210&deg; SSW</b>
+      </div>
+      <input id="ctl-dir" type="range" min="175" max="245" step="1" value="210">
+      <div class="btn-row">
+        <button type="button" class="mini" data-dir="185">185&deg; S</button>
+        <button type="button" class="mini" data-dir="210">210&deg; SSW</button>
+        <button type="button" class="mini" data-dir="238">238&deg; WSW</button>
+      </div>
+      <span class="ctl-note">Ray-trace exploration over the Pointbreak bed (or drag arrow on map)</span>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-top">
+        <label for="ctl-ve">Relief exaggeration (VE)</label>
+        <b id="val-ve">&times;12</b>
+      </div>
+      <input id="ctl-ve" type="range" min="1" max="20" step="1" value="12">
+      <span class="ctl-note">Hillshade fixed NW sun 300&deg; / alt 35&deg;; &times;1 is unexaggerated</span>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-top">
+        <span>Bed &amp; wave crests</span>
+        <b id="val-bed">Measured + reefs</b>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-bed-reefs" aria-pressed="true">Measured + reefs</button>
+        <button type="button" id="btn-bed-raw" aria-pressed="false">Measured NCEI only</button>
+      </div>
+      <div class="btn-row" style="margin-top:2px">
+        <button type="button" id="btn-play-crests" aria-pressed="true">Pause crests</button>
+        <button type="button" id="btn-toggle-rays" aria-pressed="true">Rays on</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="provenance">
+    <b>Data &amp; DEM provenance:</b> NOAA NCEI Monterey Bay 1/3&Prime; Coastal DEM (NAVD88; MSL = NAVD88 + 0.905 m at NOAA CO-OPS 9413450 Monterey, public domain)
+    and OpenStreetMap coastline &amp; surf-spot nodes (&copy; OpenStreetMap contributors, ODbL 1.0).
+    Underwater colour ramp is clipped strictly to the <b>0–9 m surf band</b> and land to <b>0–22 m</b> (<code>docs/MAP_VIEW_SPEC.md</code>).
+    The 0–9 m surf band and intertidal beach are 100% unsmoothed (0.000 m modification); gentle Gaussian de-stippling applies only on the bluff terrace (&gt; +1.5 m MSL, house/tree lidar) and offshore (&gt; 9 m depth, survey track lines).
+  </p>
+</main>
+
+<script type="module">
+import { PP_POINT_MAP } from '../data/model/pp_point_map.js';
+import { PRESETS } from '../shared/params.js';
+import { tideAt, clampTide, formatClock } from '../web-three/js/clock.js';
+import {
+  PALETTE,
+  TIDE_RANGE,
+  DEFAULT_VE,
+  DEFAULT_SUN_AZ_DEG,
+  DEFAULT_SUN_ALT_DEG,
+  compass16,
+  createPointBed,
+  extractContoursENU,
+  traceSwellRays,
+  buildCrestFronts,
+  computeSpotBreakLines,
+  renderTerrainRGBA,
+  layoutSpotPlates,
+} from '../shared/point-map-model.js';
+
+const params = new URLSearchParams(location.search);
+const EMBED = params.get('embed') === '1';
+if (EMBED) document.documentElement.classList.add('embed');
+
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+
+const bed = createPointBed(PP_POINT_MAP);
+const canvas = document.getElementById('point-canvas');
+const ctx = canvas.getContext('2d');
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const numParam = (k, fallback, lo, hi) => {
+  if (!params.has(k)) return fallback;
+  const v = Number(params.get(k));
+  return Number.isFinite(v) ? clamp(v, lo, hi) : fallback;
+};
+
+const initialPreset = PRESETS[params.get('preset')] ? params.get('preset') : 'secondpeak';
+const state = {
+  selectedPreset: initialPreset,
+  tideM: numParam('tide', 0, TIDE_RANGE[0], TIDE_RANGE[1]),
+  tideSourceNote: 'Manual datum (MSL +0.00 m)',
+  H0: numParam('h0', 1.50, 0.40, 3.00),
+  T: numParam('t', 14.0, 8.0, 20.0),
+  dirDeg: numParam('dir', 210, 175, 245),
+  ve: Math.round(numParam('ve', DEFAULT_VE, 1, 20)),
+  withReefs: params.get('bed') !== 'raw',
+  playingCrests: params.has('play') ? params.get('play') !== '0' : !reducedMotion,
+  showRays: params.get('rays') !== '0',
+  phaseSec: 0,
+};
+
+// Offscreen terrain raster cache (rebuilt only when tide, VE, or bed mode changes)
+const terrainCanvas = document.createElement('canvas');
+terrainCanvas.width = bed.nx;
+terrainCanvas.height = bed.ny;
+const terrainCtx = terrainCanvas.getContext('2d');
+let terrainKey = '';
+let cachedContours = null;
+
+// Physics cache (rebuilt when H0, T, tide, dirDeg, or bed mode changes)
+let physicsKey = '';
+let cachedTrace = null;
+let cachedSpotLines = [];
+let latestPlates = [];
+
+function ensureTerrain() {
+  const key = `${state.tideM.toFixed(3)}|${state.ve}|${state.withReefs ? 1 : 0}`;
+  if (key === terrainKey) return;
+  const raster = renderTerrainRGBA(bed, {
+    tideM: state.tideM,
+    ve: state.ve,
+    sunAzDeg: DEFAULT_SUN_AZ_DEG,
+    sunAltDeg: DEFAULT_SUN_ALT_DEG,
+    withReefs: state.withReefs,
+  });
+  const img = new ImageData(raster.data, raster.width, raster.height);
+  terrainCtx.putImageData(img, 0, 0);
+  cachedContours = extractContoursENU(bed, {
+    tideM: state.tideM,
+    withReefs: state.withReefs,
+    depthsM: [2, 5, 9, 15],
+    landElevsAboveMslM: [5, 10, 15, 20],
+  });
+  terrainKey = key;
+}
+
+function ensurePhysics() {
+  const key = [
+    state.H0.toFixed(3),
+    state.T.toFixed(2),
+    state.tideM.toFixed(3),
+    state.dirDeg.toFixed(1),
+    state.withReefs ? 1 : 0,
+  ].join('|');
+  if (key === physicsKey) return;
+  cachedTrace = traceSwellRays(bed, {
+    H0: state.H0,
+    T: state.T,
+    tideM: state.tideM,
+    dirDeg: state.dirDeg,
+    withReefs: state.withReefs,
+  });
+  cachedSpotLines = computeSpotBreakLines(bed, cachedTrace, {
+    H0: state.H0,
+    T: state.T,
+    tideM: state.tideM,
+    dirDeg: state.dirDeg,
+    withReefs: state.withReefs,
+  });
+  physicsKey = key;
+}
+
+// Coordinate projection between ENU grid [x0..x1] x [y0..y1] and CSS pixels
+function getViewport() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth || 960;
+  const h = canvas.clientHeight || 888;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const spanE = bed.x1 - bed.x0;
+  const spanN = bed.y1 - bed.y0;
+  const s = Math.min(w / spanE, h / spanN);
+  const drawW = spanE * s;
+  const drawH = spanN * s;
+  const ox = (w - drawW) * 0.5;
+  const oy = (h - drawH) * 0.5;
+  return {
+    dpr, w, h, s, ox, oy, drawW, drawH,
+    toX: (e) => ox + (e - bed.x0) * s,
+    toY: (n) => oy + (bed.y1 - n) * s,
+    toE: (px) => bed.x0 + (px - ox) / s,
+    toN: (py) => bed.y1 - (py - oy) / s,
+  };
+}
+
+// Draw a 100% opaque label badge (MAP_VIEW_SPEC.md Rule #5: zero transparency)
+function drawOpaqueBadge(g, text, x, y, {
+  align = 'left',
+  color = PALETTE.inks.ink,
+  borderColor = PALETTE.accents.line,
+  font = '600 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  padX = 7,
+  h = 22,
+} = {}) {
+  g.font = font;
+  const tw = Math.ceil(g.measureText(text).width);
+  const bw = tw + padX * 2;
+  const left = align === 'center' ? Math.round(x - bw / 2)
+    : align === 'right' ? Math.round(x - bw)
+    : Math.round(x);
+  const top = Math.round(y - h / 2);
+  g.fillStyle = PALETTE.plates.bg; // 100% opaque #0b1117
+  g.fillRect(left, top, bw, h);
+  if (borderColor) {
+    g.strokeStyle = borderColor;
+    g.lineWidth = 1;
+    g.strokeRect(left + 0.5, top + 0.5, bw - 1, h - 1);
+  }
+  g.fillStyle = color;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(text, left + padX, top + h / 2 + 0.5);
+  return { left, top, w: bw, h };
+}
+
+function strokeSegmentList(g, vp, segs) {
+  if (!segs?.length) return;
+  g.beginPath();
+  for (let i = 0; i < segs.length; i++) {
+    const [e0, n0, e1, n1] = segs[i];
+    g.moveTo(vp.toX(e0), vp.toY(n0));
+    g.lineTo(vp.toX(e1), vp.toY(n1));
+  }
+  g.stroke();
+}
+
+// Offshore swell direction compass arc in the open-bay SE corner (ENS planner style)
+function getCompassGeometry(vp) {
+  // Anchor in open bay SE corner (ENU ~1490, -250) so it sits over deep water
+  const ce = 1480, cn = -245;
+  const cx = vp.toX(ce), cy = vp.toY(cn);
+  const rPx = Math.max(58, Math.min(92, 265 * vp.s));
+  return { ce, cn, cx, cy, rPx };
+}
+
+function drawSwellCompass(g, vp) {
+  const { cx, cy, rPx } = getCompassGeometry(vp);
+  const degToCanvas = (deg) => {
+    const rad = (deg * Math.PI) / 180;
+    return [cx + rPx * Math.sin(rad), cy - rPx * Math.cos(rad)];
+  };
+
+  // Arc spanning 175° (S) to 245° (WSW)
+  g.save();
+  g.strokeStyle = '#3b5b6e';
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let d = 175; d <= 245; d += 2) {
+    const [px, py] = degToCanvas(d);
+    if (d === 175) g.moveTo(px, py); else g.lineTo(px, py);
+  }
+  g.stroke();
+
+  // Tick marks at 185°, 210°, 235°
+  for (const tick of [180, 195, 210, 225, 240]) {
+    const rad = (tick * Math.PI) / 180;
+    const x0 = cx + (rPx - 4) * Math.sin(rad), y0 = cy - (rPx - 4) * Math.cos(rad);
+    const x1 = cx + (rPx + 4) * Math.sin(rad), y1 = cy - (rPx + 4) * Math.cos(rad);
+    g.strokeStyle = PALETTE.inks.soft;
+    g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+
+  // Incoming swell vector arrow pointing inward toward (cx, cy) from state.dirDeg
+  const rad = (state.dirDeg * Math.PI) / 180;
+  const hx = cx + rPx * Math.sin(rad);
+  const hy = cy - rPx * Math.cos(rad);
+  const tx = cx + 16 * Math.sin(rad);
+  const ty = cy - 16 * Math.cos(rad);
+
+  g.strokeStyle = PALETTE.inks.amber;
+  g.fillStyle = PALETTE.inks.amber;
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  g.beginPath(); g.moveTo(hx, hy); g.lineTo(tx, ty); g.stroke();
+
+  const ang = Math.atan2(ty - hy, tx - hx);
+  g.beginPath();
+  g.moveTo(tx, ty);
+  g.lineTo(tx - 11 * Math.cos(ang - 0.45), ty - 11 * Math.sin(ang - 0.45));
+  g.lineTo(tx - 11 * Math.cos(ang + 0.45), ty - 11 * Math.sin(ang + 0.45));
+  g.closePath();
+  g.fill();
+
+  // Draggable handle on the arc
+  g.beginPath(); g.arc(hx, hy, 7.5, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = PALETTE.plates.bg; g.lineWidth = 2; g.stroke();
+  g.restore();
+
+  drawOpaqueBadge(
+    g,
+    `Swell ${Math.round(state.dirDeg)}° ${compass16(state.dirDeg)}`,
+    cx,
+    cy + 14,
+    { align: 'center', color: PALETTE.inks.amber, borderColor: PALETTE.accents.line, h: 21 }
+  );
+}
+
+function drawMap() {
+  ensureTerrain();
+  ensurePhysics();
+
+  const vp = getViewport();
+  const g = ctx;
+  g.save();
+  g.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+  g.fillStyle = PALETTE.plates.plate;
+  g.fillRect(0, 0, vp.w, vp.h);
+
+  g.save();
+  g.beginPath();
+  g.rect(vp.ox, vp.oy, vp.drawW, vp.drawH);
+  g.clip();
+
+  // 1. Surf-band clipped bathymetry + NW hillshaded terrain
+  g.imageSmoothingEnabled = true;
+  g.drawImage(terrainCanvas, vp.ox, vp.oy, vp.drawW, vp.drawH);
+
+  // 2. Bathymetry & land contours (marching squares)
+  if (cachedContours) {
+    g.lineWidth = 1;
+    g.strokeStyle = PALETTE.accents.contourLand;
+    for (const e of [5, 10, 15, 20]) {
+      strokeSegmentList(g, vp, cachedContours.landContours[e]);
+    }
+    g.strokeStyle = PALETTE.accents.contourSub;
+    for (const d of [2, 5, 15]) {
+      strokeSegmentList(g, vp, cachedContours.depthContours[d]);
+    }
+    // Highlight the 9 m shore-platform edge (h_s) distinctly (MAP_VIEW_SPEC.md)
+    g.strokeStyle = PALETTE.accents.shelfEdge9m;
+    g.lineWidth = 1.6;
+    strokeSegmentList(g, vp, cachedContours.depthContours[9]);
+
+    // Shoreline 0 m water-level contour
+    g.strokeStyle = 'rgba(238,242,243,0.68)';
+    g.lineWidth = 1.3;
+    strokeSegmentList(g, vp, cachedContours.shoreline);
+  }
+
+  // Subtle OSM reference coastline
+  g.strokeStyle = 'rgba(216,185,121,0.32)';
+  g.lineWidth = 1;
+  for (const poly of PP_POINT_MAP.coastPolylines) {
+    g.beginPath();
+    for (let i = 0; i < poly.length; i++) {
+      const x = vp.toX(poly[i][0]), y = vp.toY(poly[i][1]);
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // 3. Advancing iso-travel-time wave crest fronts
+  const crests = buildCrestFronts(cachedTrace, state.phaseSec);
+  for (const front of crests) {
+    g.strokeStyle = front.broken ? PALETTE.accents.crestBroken : PALETTE.accents.crest;
+    g.lineWidth = front.broken ? 1.8 : 1.35;
+    g.beginPath();
+    for (let i = 0; i < front.points.length; i++) {
+      const x = vp.toX(front.points[i][0]), y = vp.toY(front.points[i][1]);
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // 4. Cyan swell rays (unbroken outer leg brighter, post-breaking tail fainter)
+  if (state.showRays) {
+    for (const ray of cachedTrace.displayRays) {
+      const brkIdx = ray.firstBreak ? ray.firstBreak.step : ray.e.length - 1;
+      g.strokeStyle = PALETTE.accents.ray;
+      g.lineWidth = 1.1;
+      g.beginPath();
+      for (let i = 0; i <= brkIdx && i < ray.e.length; i++) {
+        const x = vp.toX(ray.e[i]), y = vp.toY(ray.n[i]);
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+
+      if (ray.firstBreak && brkIdx + 1 < ray.e.length) {
+        g.strokeStyle = 'rgba(125,249,255,0.18)';
+        g.lineWidth = 0.9;
+        g.beginPath();
+        for (let i = brkIdx; i < ray.e.length; i++) {
+          const x = vp.toX(ray.e[i]), y = vp.toY(ray.n[i]);
+          if (i === brkIdx) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }
+  }
+
+  // 5. Selected spot's stage-frame outline (shows sim render domain on the wide point)
+  const selSpotMeta = bed.spots.find((s) => s.preset === state.selectedPreset);
+  if (selSpotMeta) {
+    const op = bed.reefOps.get(selSpotMeta.geoSpot);
+    if (op) {
+      const [b0, b1] = selSpotMeta.stageBoundsM;
+      const corners = [
+        op.toENU(b0, -185),
+        op.toENU(b1, -185),
+        op.toENU(b1, 75),
+        op.toENU(b0, 75),
+      ];
+      g.save();
+      g.strokeStyle = 'rgba(125,249,255,0.52)';
+      g.lineWidth = 1.5;
+      g.setLineDash([5, 4]);
+      g.beginPath();
+      corners.forEach(([e, n], idx) => {
+        const x = vp.toX(e), y = vp.toY(n);
+        if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      });
+      g.closePath();
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  // 6. Per-spot break lines: reef-owned solid amber, bare-DEM dashed, pinned dotted
+  for (const spotLine of cachedSpotLines) {
+    const isSel = spotLine.preset === state.selectedPreset;
+    for (const seg of spotLine.segments) {
+      if (seg.points.length < 2) continue;
+      g.save();
+      // Dark under-casing so amber break lines stay crisp over shallow teal & waterline
+      g.setLineDash([]);
+      g.strokeStyle = '#071018';
+      g.lineWidth = isSel ? 5.8 : 4.4;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      seg.points.forEach(([e, n], idx) => {
+        const x = vp.toX(e), y = vp.toY(n);
+        if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      });
+      g.stroke();
+
+      if (seg.kind === 'reef') {
+        g.setLineDash([]);
+        g.strokeStyle = PALETTE.accents.breakReef;
+        g.lineWidth = isSel ? 3.8 : 2.7;
+      } else if (seg.kind === 'bare') {
+        g.setLineDash([6, 5]);
+        g.strokeStyle = PALETTE.accents.breakBare;
+        g.lineWidth = isSel ? 3.0 : 2.1;
+      } else {
+        g.setLineDash([2, 5]);
+        g.strokeStyle = PALETTE.accents.breakPinned;
+        g.lineWidth = 1.8;
+      }
+      g.beginPath();
+      seg.points.forEach(([e, n], idx) => {
+        const x = vp.toX(e), y = vp.toY(n);
+        if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      });
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  // 7. Offshore incoming swell compass arc & draggable handle
+  drawSwellCompass(g, vp);
+
+  // 8. ALL spot dots & leader lines drawn BEFORE any opaque plate (MAP_VIEW_SPEC Rule #5)
+  const labelFont = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  g.font = labelFont;
+  const barPxForObstacle = 500 * vp.s;
+  const hudObstacles = [
+    { left: vp.ox, top: vp.oy, w: 236, h: 38 },
+    { left: vp.ox + vp.drawW - barPxForObstacle - 18, top: vp.oy, w: barPxForObstacle + 18, h: 44 },
+    { left: vp.ox, top: vp.oy + vp.drawH - 38, w: 245, h: 38 },
+  ];
+  latestPlates = layoutSpotPlates(
+    bed.spots,
+    (e, n) => [vp.toX(e), vp.toY(n)],
+    (txt) => g.measureText(txt).width,
+    {
+      minX: vp.ox + 6,
+      minY: vp.oy + 6,
+      maxX: vp.ox + vp.drawW - 6,
+      maxY: vp.oy + vp.drawH - 6,
+      obstacles: hudObstacles,
+      plateHeight: 24,
+      padX: 8,
+      gapPx: 5,
+      dotRadiusPx: 6,
+    }
+  );
+
+  for (const pl of latestPlates) {
+    if (!pl.hasLeader) continue;
+    const isSel = pl.preset === state.selectedPreset;
+    g.strokeStyle = '#071018';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(pl.dotX, pl.dotY); g.lineTo(pl.anchorX, pl.anchorY); g.stroke();
+    g.strokeStyle = isSel ? PALETTE.inks.cyan : PALETTE.inks.soft;
+    g.lineWidth = isSel ? 1.6 : 1.15;
+    g.beginPath(); g.moveTo(pl.dotX, pl.dotY); g.lineTo(pl.anchorX, pl.anchorY); g.stroke();
+  }
+
+  for (const pl of latestPlates) {
+    const isSel = pl.preset === state.selectedPreset;
+    g.fillStyle = PALETTE.plates.bg;
+    g.beginPath(); g.arc(pl.dotX, pl.dotY, isSel ? 6.5 : 5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = isSel ? PALETTE.inks.cyan : PALETTE.inks.foam;
+    g.beginPath(); g.arc(pl.dotX, pl.dotY, isSel ? 4.2 : 3, 0, Math.PI * 2); g.fill();
+  }
+
+  // 9. ALL 100% opaque spot label plates drawn LAST so nothing crosses text
+  g.font = labelFont;
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  for (const pl of latestPlates) {
+    const isSel = pl.preset === state.selectedPreset;
+    g.fillStyle = PALETTE.plates.bg; // 100% opaque #0b1117
+    g.fillRect(pl.left, pl.top, pl.w, pl.h);
+    g.strokeStyle = isSel ? PALETTE.inks.cyan : PALETTE.accents.line;
+    g.lineWidth = isSel ? 1.75 : 1;
+    g.strokeRect(pl.left + 0.5, pl.top + 0.5, pl.w - 1, pl.h - 1);
+    g.fillStyle = isSel ? PALETTE.inks.cyan : PALETTE.inks.foam;
+    g.fillText(pl.text, pl.left + 8, pl.top + pl.h / 2 + 0.5);
+  }
+
+  // 10. Opaque HUD badges: VE + fixed sun azimuth (MAP_VIEW_SPEC Rules 2-3) & 500 m scale bar
+  drawOpaqueBadge(
+    g,
+    `N \u2191 \u00b7 VE \u00d7${state.ve} \u00b7 Sun ${DEFAULT_SUN_AZ_DEG}\u00b0 NW / ${DEFAULT_SUN_ALT_DEG}\u00b0`,
+    vp.ox + 10,
+    vp.oy + 20,
+    { align: 'left', color: PALETTE.inks.soft, borderColor: PALETTE.accents.line }
+  );
+
+  // 9 m shelf-edge callout on opaque badge in SW bay
+  drawOpaqueBadge(
+    g,
+    '0\u20139 m surf ramp \u00b7 9 m shelf edge (hs)',
+    vp.ox + 10,
+    vp.oy + vp.drawH - 20,
+    { align: 'left', color: PALETTE.inks.cyan, borderColor: PALETTE.accents.line }
+  );
+
+  const barM = 500;
+  const barPx = barM * vp.s;
+  const bx1 = vp.ox + vp.drawW - 12;
+  const bx0 = bx1 - barPx;
+  const by = vp.oy + 20;
+  drawOpaqueBadge(g, `500 m`, 0.5 * (bx0 + bx1), by, {
+    align: 'center', color: PALETTE.inks.foam, borderColor: PALETTE.accents.line,
+  });
+  g.strokeStyle = PALETTE.plates.bg;
+  g.lineWidth = 5;
+  g.beginPath(); g.moveTo(bx0, by + 16); g.lineTo(bx1, by + 16); g.stroke();
+  g.strokeStyle = PALETTE.inks.foam;
+  g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(bx0, by + 16); g.lineTo(bx1, by + 16); g.stroke();
+
+  g.restore();
+  g.restore();
+}
+
+// ---- DOM updates: controls, selected spot detail, 7-break table -------------
+
+const $ = (id) => document.getElementById(id);
+
+function formatSignedM(v) {
+  const s = v >= 0 ? '+' : '\u2212';
+  return `${s}${Math.abs(v).toFixed(2)} m`;
+}
+
+function tideDatumTag(t) {
+  if (t <= TIDE_RANGE[0] + 0.04) return 'MLLW';
+  if (t >= TIDE_RANGE[1] - 0.04) return 'MHHW';
+  if (Math.abs(t) < 0.04) return 'MSL';
+  return 'MSL';
+}
+
+function buildSimHref(presetKey) {
+  const hash = [
+    `preset=${encodeURIComponent(presetKey)}`,
+    `tide=${state.tideM.toFixed(3)}`,
+    `h0=${state.H0.toFixed(2)}`,
+    `t=${state.T.toFixed(1)}`,
+    'cam=cliff',
+    'controls=1',
+  ].join('&');
+  return `../web-three/#${hash}`;
+}
+
+function updateReadouts() {
+  ensurePhysics();
+
+  $('ctl-tide').value = state.tideM;
+  $('val-tide').textContent = `${formatSignedM(state.tideM)} (${tideDatumTag(state.tideM)})`;
+  $('tide-clock-note').textContent = state.tideSourceNote;
+
+  $('ctl-h0').value = state.H0;
+  $('val-h0').textContent = `${state.H0.toFixed(2)} m (${(state.H0 * 3.28084).toFixed(1)} ft)`;
+
+  $('ctl-t').value = state.T;
+  $('val-t').textContent = `${state.T.toFixed(1)} s`;
+
+  $('ctl-dir').value = state.dirDeg;
+  $('val-dir').textContent = `${Math.round(state.dirDeg)}\u00b0 ${compass16(state.dirDeg)}`;
+
+  $('ctl-ve').value = state.ve;
+  $('val-ve').textContent = `\u00d7${state.ve}`;
+
+  $('val-bed').textContent = state.withReefs ? 'Measured + reefs' : 'Measured NCEI only';
+  $('btn-bed-reefs').setAttribute('aria-pressed', String(state.withReefs));
+  $('btn-bed-raw').setAttribute('aria-pressed', String(!state.withReefs));
+
+  $('btn-play-crests').setAttribute('aria-pressed', String(state.playingCrests));
+  $('btn-play-crests').textContent = state.playingCrests ? 'Pause crests' : 'Play crests';
+
+  $('btn-toggle-rays').setAttribute('aria-pressed', String(state.showRays));
+  $('btn-toggle-rays').textContent = state.showRays ? 'Rays on' : 'Rays off';
+
+  for (const btn of document.querySelectorAll('[data-dir]')) {
+    btn.setAttribute('aria-pressed', String(Math.round(state.dirDeg) === Number(btn.dataset.dir)));
+  }
+
+  // Selected spot detail panel
+  const sel = cachedSpotLines.find((s) => s.preset === state.selectedPreset) || cachedSpotLines[0];
+  if (sel) {
+    $('d-name').textContent = sel.label;
+    $('d-u').textContent = `u = ${Math.round(sel.uM)} m`;
+    const pill = $('d-status');
+    pill.textContent = sel.status;
+    pill.className = `status-pill ${sel.statusKey}`;
+
+    $('d-face').innerHTML = sel.faceHeightM !== null && sel.breakDepthM !== null
+      ? `<span class="accent">${sel.faceHeightM.toFixed(2)} m</span> (${sel.faceHeightFt.toFixed(1)} ft) in ${sel.breakDepthM.toFixed(2)} m`
+      : 'Unbroken across stage';
+
+    $('d-peel').innerHTML = sel.peelAngleDeg !== null && sel.peelSpeedMps !== null
+      ? `<span class="cyan">${sel.peelAngleDeg.toFixed(1)}\u00b0</span> (card ${sel.cardAlphaDeg}\u00b0) \u00b7 ${sel.peelSpeedMps.toFixed(1)} m/s`
+      : '—';
+
+    const turnSign = sel.turnDeg > 0 ? '+' : '';
+    $('d-arrival').innerHTML = `${Math.round(sel.arrivesFromDeg)}\u00b0 ${compass16(sel.arrivesFromDeg)} (turned <span class="accent">${turnSign}${Math.round(sel.turnDeg)}\u00b0</span>)`;
+
+    const reefPct = Math.round(sel.onReefFrac * 100);
+    $('d-focus').innerHTML = `<span class="accent">${sel.kr.toFixed(2)}\u00d7</span> (${sel.hEffM.toFixed(2)} m eff) \u00b7 ${state.withReefs ? `${reefPct}% on reef` : 'bare DEM'}`;
+
+    const link = $('sim-link');
+    const href = buildSimHref(sel.preset);
+    link.href = href;
+    if (EMBED) {
+      link.target = '_blank';
+      link.rel = 'noopener';
+    }
+  }
+
+  // 7-break lineup table
+  const tbody = $('lineup-body');
+  tbody.replaceChildren(...cachedSpotLines.map((s) => {
+    const tr = document.createElement('tr');
+    tr.className = 'spot-row' + (s.preset === state.selectedPreset ? ' selected' : '');
+    tr.tabIndex = 0;
+    tr.dataset.preset = s.preset;
+    const faceTxt = s.faceHeightM !== null ? `${s.faceHeightM.toFixed(2)} m` : '—';
+    const hbTxt = s.breakDepthM !== null ? `${s.breakDepthM.toFixed(2)} m` : '—';
+    const alphaTxt = s.peelAngleDeg !== null ? `${Math.round(s.peelAngleDeg)}\u00b0` : '—';
+    const vpTxt = s.peelSpeedMps !== null ? `${s.peelSpeedMps.toFixed(1)}` : '—';
+    tr.innerHTML = `
+      <td>${s.label}</td>
+      <td class="num">${faceTxt}</td>
+      <td class="num">${hbTxt}</td>
+      <td class="num">${alphaTxt}</td>
+      <td class="num">${vpTxt}</td>
+      <td><span class="status-pill ${s.statusKey}">${s.status}</span></td>
+    `;
+    const pick = () => selectSpot(s.preset);
+    tr.addEventListener('click', pick);
+    tr.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); }
+    });
+    return tr;
+  }));
+}
+
+function renderAll() {
+  updateReadouts();
+  drawMap();
+}
+
+function selectSpot(presetKey) {
+  if (!PRESETS[presetKey]) return;
+  state.selectedPreset = presetKey;
+  renderAll();
+}
+
+function applyLiveTideNow() {
+  const nowMs = Date.now();
+  const rawTide = tideAt(nowMs);
+  const clamped = clampTide(rawTide, TIDE_RANGE);
+  state.tideM = clamped.drawn;
+  const clampTag = clamped.clamped ? ` (clamped from ${formatSignedM(clamped.predicted)})` : '';
+  state.tideSourceNote = `Monterey ${formatClock(nowMs)} PT \u00b7 ${formatSignedM(clamped.drawn)}${clampTag}`;
+  renderAll();
+}
+
+// ---- Wire interactive inputs & canvas pointer hit-testing -------------------
+
+$('ctl-tide').addEventListener('input', (e) => {
+  state.tideM = clamp(Number(e.target.value), TIDE_RANGE[0], TIDE_RANGE[1]);
+  state.tideSourceNote = `Manual tide (${formatSignedM(state.tideM)})`;
+  renderAll();
+});
+$('btn-tide-now').addEventListener('click', applyLiveTideNow);
+$('btn-tide-msl').addEventListener('click', () => {
+  state.tideM = 0;
+  state.tideSourceNote = 'Datum MSL (0.00 m)';
+  renderAll();
+});
+$('btn-tide-low').addEventListener('click', () => {
+  state.tideM = TIDE_RANGE[0];
+  state.tideSourceNote = 'Datum MLLW (\u22120.86 m)';
+  renderAll();
+});
+$('btn-tide-high').addEventListener('click', () => {
+  state.tideM = TIDE_RANGE[1];
+  state.tideSourceNote = 'Datum MHHW (+0.76 m)';
+  renderAll();
+});
+
+$('ctl-h0').addEventListener('input', (e) => {
+  state.H0 = clamp(Number(e.target.value), 0.40, 3.00);
+  renderAll();
+});
+$('ctl-t').addEventListener('input', (e) => {
+  state.T = clamp(Number(e.target.value), 8.0, 20.0);
+  renderAll();
+});
+$('ctl-dir').addEventListener('input', (e) => {
+  state.dirDeg = clamp(Number(e.target.value), 175, 245);
+  renderAll();
+});
+for (const btn of document.querySelectorAll('[data-dir]')) {
+  btn.addEventListener('click', () => {
+    state.dirDeg = Number(btn.dataset.dir);
+    renderAll();
+  });
+}
+$('ctl-ve').addEventListener('input', (e) => {
+  state.ve = Math.round(clamp(Number(e.target.value), 1, 20));
+  renderAll();
+});
+
+$('btn-bed-reefs').addEventListener('click', () => {
+  state.withReefs = true;
+  renderAll();
+});
+$('btn-bed-raw').addEventListener('click', () => {
+  state.withReefs = false;
+  renderAll();
+});
+
+let lastAnimMs = performance.now();
+function animLoop(nowMs) {
+  if (!state.playingCrests) return;
+  const dtSec = Math.min((nowMs - lastAnimMs) / 1000, 0.1);
+  lastAnimMs = nowMs;
+  state.phaseSec = (state.phaseSec + dtSec) % Math.max(state.T, 1);
+  drawMap();
+  requestAnimationFrame(animLoop);
+}
+
+$('btn-play-crests').addEventListener('click', () => {
+  state.playingCrests = !state.playingCrests;
+  updateReadouts();
+  if (state.playingCrests) {
+    lastAnimMs = performance.now();
+    requestAnimationFrame(animLoop);
+  }
+});
+
+$('btn-toggle-rays').addEventListener('click', () => {
+  state.showRays = !state.showRays;
+  renderAll();
+});
+
+$('btn-card-swell').addEventListener('click', () => {
+  const card = PRESETS[state.selectedPreset];
+  if (!card) return;
+  state.H0 = card.H0;
+  state.T = card.T;
+  renderAll();
+});
+
+$('sim-link').addEventListener('click', () => {
+  if (EMBED && window.parent && window.parent !== window) {
+    window.parent.postMessage({
+      type: 'pointbreak:open-sim',
+      preset: state.selectedPreset,
+      tide: state.tideM,
+      h0: state.H0,
+      t: state.T,
+      href: $('sim-link').href,
+    }, '*');
+  }
+});
+
+// Canvas pointer interaction: drag offshore swell arrow OR click any of the 7 breaks
+let draggingCompass = false;
+
+function canvasPointerPos(ev) {
+  const rect = canvas.getBoundingClientRect();
+  return [ev.clientX - rect.left, ev.clientY - rect.top];
+}
+
+function updateDirFromCompass(px, py) {
+  const vp = getViewport();
+  const { cx, cy } = getCompassGeometry(vp);
+  const dx = px - cx, dy = cy - py; // dy positive North
+  const deg = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+  state.dirDeg = Math.round(clamp(deg, 175, 245));
+  renderAll();
+}
+
+canvas.addEventListener('pointerdown', (ev) => {
+  const [px, py] = canvasPointerPos(ev);
+  const vp = getViewport();
+  const { cx, cy, rPx } = getCompassGeometry(vp);
+  const distC = Math.hypot(px - cx, py - cy);
+  const degC = ((Math.atan2(px - cx, cy - py) * 180) / Math.PI + 360) % 360;
+  if (distC <= rPx + 24 && degC >= 165 && degC <= 255) {
+    draggingCompass = true;
+    try { canvas.setPointerCapture(ev.pointerId); } catch {}
+    updateDirFromCompass(px, py);
+    return;
+  }
+
+  // Hit-test opaque spot label plates first
+  for (const pl of latestPlates) {
+    if (px >= pl.left && px <= pl.left + pl.w && py >= pl.top && py <= pl.top + pl.h) {
+      selectSpot(pl.preset);
+      return;
+    }
+  }
+
+  // Hit-test spot dots & break lines (nearest within 36 px)
+  let bestPreset = null, bestDist = 36;
+  for (const pl of latestPlates) {
+    const d = Math.hypot(px - pl.dotX, py - pl.dotY);
+    if (d < bestDist) { bestDist = d; bestPreset = pl.preset; }
+  }
+  for (const sl of cachedSpotLines) {
+    for (const seg of sl.segments) {
+      for (const [e, n] of seg.points) {
+        const d = Math.hypot(px - vp.toX(e), py - vp.toY(n));
+        if (d < bestDist) { bestDist = d; bestPreset = sl.preset; }
+      }
+    }
+  }
+  if (bestPreset) selectSpot(bestPreset);
+});
+
+canvas.addEventListener('pointermove', (ev) => {
+  const [px, py] = canvasPointerPos(ev);
+  if (draggingCompass) {
+    updateDirFromCompass(px, py);
+    return;
+  }
+  const vp = getViewport();
+  const { cx, cy, rPx } = getCompassGeometry(vp);
+  const distC = Math.hypot(px - cx, py - cy);
+  const degC = ((Math.atan2(px - cx, cy - py) * 180) / Math.PI + 360) % 360;
+  if (distC <= rPx + 22 && degC >= 165 && degC <= 255) {
+    canvas.style.cursor = 'grab';
+  } else {
+    canvas.style.cursor = 'pointer';
+  }
+});
+
+for (const evName of ['pointerup', 'pointercancel']) {
+  canvas.addEventListener(evName, () => { draggingCompass = false; });
+}
+
+new ResizeObserver(() => drawMap()).observe(canvas);
+
+// Headless inspection API (mirrors window.__tubeProfile in tube-profile.html)
+window.__pointMap = {
+  ready: false,
+  embed: EMBED,
+  PALETTE,
+  bed,
+  state,
+  selectSpot,
+  applyLiveTideNow,
+  setState(patch = {}) {
+    if (patch.preset && PRESETS[patch.preset]) state.selectedPreset = patch.preset;
+    if (Number.isFinite(patch.tideM)) state.tideM = clamp(patch.tideM, TIDE_RANGE[0], TIDE_RANGE[1]);
+    if (Number.isFinite(patch.H0)) state.H0 = clamp(patch.H0, 0.40, 3.00);
+    if (Number.isFinite(patch.T)) state.T = clamp(patch.T, 8.0, 20.0);
+    if (Number.isFinite(patch.dirDeg)) state.dirDeg = clamp(patch.dirDeg, 175, 245);
+    if (Number.isFinite(patch.ve)) state.ve = Math.round(clamp(patch.ve, 1, 20));
+    if (typeof patch.withReefs === 'boolean') state.withReefs = patch.withReefs;
+    if (typeof patch.playingCrests === 'boolean') state.playingCrests = patch.playingCrests;
+    if (Number.isFinite(patch.phaseSec)) state.phaseSec = patch.phaseSec;
+    renderAll();
+    return this.getSnapshot();
+  },
+  getSnapshot() {
+    ensureTerrain();
+    ensurePhysics();
+    return {
+      state: { ...state },
+      spots: cachedSpotLines,
+      plates: latestPlates,
+      rayCount: cachedTrace.rays.length,
+      displayRayCount: cachedTrace.displayRays.length,
+      simHref: $('sim-link').href,
+    };
+  },
+};
+
+renderAll();
+window.__pointMap.ready = true;
+if (state.playingCrests) {
+  lastAnimMs = performance.now();
+  requestAnimationFrame(animLoop);
+}
+</script>
+</body>
+</html>

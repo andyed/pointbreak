@@ -27,9 +27,36 @@
 // side by side), unnormalized, which is why rms is set from the coefficient
 // energy rather than from the Phillips/JONSWAP constant.
 //
+// LICENCE OF THE PORTED CODE. The passes ported from ocean-simulation remain
+// under its MIT licence, whose notice must travel with them:
+//
+//   MIT License
+//
+//   Copyright (c) 2026 Techartist
+//
+//   Permission is hereby granted, free of charge, to any person obtaining a copy
+//   of this software and associated documentation files (the "Software"), to deal
+//   in the Software without restriction, including without limitation the rights
+//   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//   copies of the Software, and to permit persons to whom the Software is
+//   furnished to do so, subject to the following conditions:
+//
+//   The above copyright notice and this permission notice shall be included in all
+//   copies or substantial portions of the Software.
+//
+//   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//   SOFTWARE.
+//
 // RATE INDEPENDENCE. The spectrum evolves on the sim clock (u_time in
 // seconds), not on a per-frame delta: the surface at t is a pure function of
 // t, so #speed and pause behave and headless captures at a fixed #sim match.
+
+import { G } from './dispersion.js';
 
 const TAU = Math.PI * 2;
 
@@ -107,7 +134,7 @@ export function createFftSea(THREE, renderer, { size = 128, seed = 1337 } = {}) 
       // surface shader rotates world xz into the wind frame.
       const coefficients = new Float32Array(size * size * 2);
       const initial = new Float32Array(size * size * 4);
-      const deltaK = TAU / length, peakOmega = Math.sqrt(9.81 * TAU / 78);
+      const deltaK = TAU / length, peakOmega = Math.sqrt(G * TAU / 78);
       let energy = 0;
       for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
         const kx = (x < size / 2 ? x : x - size) * deltaK, kz = (z < size / 2 ? z : z - size) * deltaK;
@@ -116,12 +143,12 @@ export function createFftSea(THREE, renderer, { size = 128, seed = 1337 } = {}) 
         const wavelength = TAU / k;
         const band = smooth(minWave, minWave * 1.35, wavelength) * (1 - smooth(maxWave * 0.75, maxWave, wavelength));
         if (band === 0) continue;
-        const omega = Math.sqrt(9.81 * k), sigma = omega <= peakOmega ? 0.07 : 0.09;
+        const omega = Math.sqrt(G * k), sigma = omega <= peakOmega ? 0.07 : 0.09;
         const peak = Math.exp(-0.5 * ((omega - peakOmega) / (sigma * peakOmega)) ** 2);
-        const jonswap = 0.0081 * 9.81 ** 2 / omega ** 5 * Math.exp(-1.25 * (peakOmega / omega) ** 4) * 3.3 ** peak;
+        const jonswap = 0.0081 * G ** 2 / omega ** 5 * Math.exp(-1.25 * (peakOmega / omega) ** 4) * 3.3 ** peak;
         const alignment = kx / k;
         const spreading = 0.97 * Math.max(alignment, 0) ** spreadExp + 0.015;
-        const density = jonswap * 0.5 * Math.sqrt(9.81 / k) / k * spreading * deltaK ** 2 * band;
+        const density = jonswap * 0.5 * Math.sqrt(G / k) / k * spreading * deltaK ** 2 * band;
         const amplitude = Math.sqrt(density * 0.5);
         coefficients[index] = gaussian() * amplitude;
         coefficients[index + 1] = gaussian() * amplitude;
@@ -153,7 +180,7 @@ export function createFftSea(THREE, renderer, { size = 128, seed = 1337 } = {}) 
           float magnitude = length(k);
           if (magnitude < 0.00001) { gl_FragColor = vec4(0.0); return; }
           // deep-water dispersion with a small capillary term for the short band
-          float omega = sqrt(9.81 * magnitude * (1.0 + magnitude * magnitude * 0.000074));
+          float omega = sqrt(${G.toFixed(2)} * magnitude * (1.0 + magnitude * magnitude * 0.000074));
           vec2 rotation = vec2(cos(omega * uTime), sin(omega * uTime));
           vec4 initial = texture2D(uInitial, (cell + 0.5) / ${S});
           vec2 h = cmul(initial.xy, vec2(rotation.x, -rotation.y)) + cmul(vec2(initial.z, -initial.w), rotation);

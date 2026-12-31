@@ -1,11 +1,10 @@
 // pointbreak web-three — M1: displaced PlaneGeometry over the shared model
 // GLSL with the full shading pass (detail normals, fresnel+glitter, sss,
-// foam-in-surface, aerial perspective). Rate-independent like web/: simulation
+// foam-in-surface, aerial perspective). Rate-independent: simulation
 // time advances by wall dt * state.speed and is the only clock the shaders see.
 //
-// Params + presets are imported straight from web/ (single source of truth);
-// keys 1-7 / space / S / V match web/'s bindings, with V cycling camera
-// presets (Free -> Cliff -> Drone) instead of toggling two views.
+// Params + presets come from shared/params.js (single source of truth).
+// Keys: docs/CONTROLS.md.
 
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
@@ -18,6 +17,9 @@ import { GRID_VERT, GRID_FRAG, SKY_VERT, SKY_FRAG, BED_VERT, BED_FRAG, KELP_FORE
 import { TUBE_VERT, TUBE_FRAG, TUBE_SEG_X, TUBE_SEG_U, TUBE_SPAN_M } from './tube.js';
 import { makeSurferMesh, updateSurfer } from './surfer.js';
 import { makeSurfaceQuery } from './surface-query.js';
+import { makeCameraQuery } from './camera-query.js';
+import { compileFor } from './compile.js';
+import { makeCameraWater } from './camera-water.js';
 import { createBreakingFoamVolume } from './breaking-foam-volume.js';
 import { createBuildingsLayer } from './buildings.js';
 import { createPathsLayer } from './paths.js';
@@ -28,6 +30,7 @@ import { coastCurve, coastCurveSlope, swellPhi, peelAngleAt, m4RideSolve, contou
          SET_DEPTH, SET_DEPTH_LEGACY, LAM, SET_ANCHOR_S, setEnv, setEnvAt, reefWindow, sectionShift,
          setVis, getVis, DEFAULT_VIS, EXAGGERATED_VIS } from './model-js.js';
 import { iribarrenMeasured, GAP_SLOPE } from './bed.js';
+import { G } from './dispersion.js';
 import { applyBed, EMPTY_BED, BED_GRID, MSL_ABOVE_NAVD88, cliffTop, TIDE_RANGE, tideLabel,
          bakeBreakLine, breakZAt, derivedAlphaDeg, breakGapAt, BREAK_Z_MIN, BREAK_Z_MAX,
          reefFitFor, reefActivationH0, bakeRefraction, REFR_ZC_MIN, REFR_ZC_MAX,
@@ -45,8 +48,9 @@ import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { createFoamField } from './foam-field.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
-import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
+import { parseClock, formatClock, clockState, tideTrendAt, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
          nightLightAmount, litDirection } from './clock.js';
+import { createTideStrip, reefTideStatus } from './tide-strip.js';
 import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { createCrestEdge, MAX_HALF_COLUMNS } from './crest-breakup.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
@@ -1080,8 +1084,19 @@ world.add(surferGroup);
 // Same compile-time flags as the water material: the query stands in for the
 // mesh, so a #roller boot's mound must displace both or the rider floats.
 // The scoop moves the standable face, so a #scoop boot's query carries it too.
-const surfaceQuery = makeSurfaceQuery(renderer, uniforms, Object.assign(ROLLER_BUILD ? { ROLLER: 1 } : {},
-  BREAKING_BUILD ? SECTION_DEFINES : {}, SCOOP_DEFINES));
+const QUERY_DEFINES = Object.assign(ROLLER_BUILD ? { ROLLER: 1 } : {},
+  BREAKING_BUILD ? SECTION_DEFINES : {}, SCOOP_DEFINES);
+const surfaceQuery = makeSurfaceQuery(renderer, uniforms, QUERY_DEFINES);
+// The camera's own reading of the same surface (camera-water.js). It runs only
+// while the eye is near the water.
+const cameraQuery = makeCameraQuery(renderer, uniforms, QUERY_DEFINES);
+const cameraWater = makeCameraWater(cameraQuery,
+  (x, z, t) => oceanHJS(x, z, t, modelP()));
+const surfaceConfigKey = () => [state.preset, state.H0, state.T, state.tide || 0,
+  state.bedShape || 0, uniforms.u_breakMix.value, uniforms.u_psiMix.value,
+  uniforms.u_vis.value].join('|');
+const cameraWaterY = () => cameraWater.heightAt(camera.position.x, camera.position.y, camera.position.z * Z_SIGN,
+  simTime, surfaceConfigKey());
 let riderSurfaceAuthoritative = true;
 let lastRiderSurface = null;
 // A1/A2: the rider's board speed, m/s. 0 / null = OFF, which is the shipped
@@ -1103,16 +1118,46 @@ let waterIntent = ORIGINAL_INTENT;
 // from the URL returns to the shipped image rather than keeping a stale look.
 let crestEdge = null;
 let requestedCrest = 0;
+let crestEdgeReady = false;
 let foamPreset;
+let bootCompiling = false;      // the first water shader is being built
+let frameLoopStarted = false;
+let wantFoamRolls = false;
+let waterMaterialOther = null, waterOtherReady = null;   // the FOAM_ROLLS twin of `mat`
 function updateFoamLook() {
   foamPreset = state.preset;
   const { foam, width } = foamLook(foamPreset, resolveWaterIntent(waterIntent));
   uniforms.uFoamRoll.value.set(foam, width);
-  if (!!mat.defines.FOAM_ROLLS !== (foam > 0)) {
-    if (foam > 0) mat.defines.FOAM_ROLLS = 1;
+  wantFoamRolls = foam > 0;
+  if (bootCompiling && !frameLoopStarted) return;   // applied when the loop starts
+  if (!frameLoopStarted) {
+    // Still booting: nothing has compiled, so this is the first water build.
+    if (wantFoamRolls) mat.defines.FOAM_ROLLS = 1;
     else delete mat.defines.FOAM_ROLLS;
-    mat.needsUpdate = true;
+    return;
   }
+  swapWaterMaterial();
+}
+// FOAM_ROLLS is a define, so turning it on or off live is a second water
+// shader, and that one compiles for many seconds on Windows too. Build it as
+// its own material in the background and swap when it can draw; until then the
+// water keeps its current look (compile.js).
+function swapWaterMaterial() {
+  const isOn = (m) => !!m.defines.FOAM_ROLLS;
+  if (isOn(waterMesh.material) === wantFoamRolls) return;
+  if (!waterMaterialOther) {
+    const next = mat.clone();
+    next.uniforms = uniforms;   // clone() copies the values; the water must share the live ones
+    if (wantFoamRolls) next.defines.FOAM_ROLLS = 1;
+    else delete next.defines.FOAM_ROLLS;
+    waterMaterialOther = next;
+    waterOtherReady = compileFor(renderer, new THREE.Mesh(geo, next), camera, null, scene);
+  }
+  const target = isOn(mat) === wantFoamRolls ? mat : waterMaterialOther;
+  if (target === mat) { waterMesh.material = mat; return; }
+  waterOtherReady.then(() => {
+    if (isOn(target) === wantFoamRolls) waterMesh.material = target;
+  });
 }
 function setWaterIntentFromHash(h) {
   waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT;
@@ -1120,8 +1165,16 @@ function setWaterIntentFromHash(h) {
   if (requestedCrest && !crestEdge) {
     crestEdge = createCrestEdge(THREE, uniforms, mat.defines, STAGE_Z0);
     world.add(crestEdge);
+    // Added after boot, it compiles in the background before it is shown.
+    crestEdgeReady = !frameLoopStarted;
+    if (frameLoopStarted) {
+      compileFor(renderer, crestEdge, camera, null, scene).then(() => {
+        crestEdgeReady = true;
+        crestEdge.visible = requestedCrest > 0;
+      });
+    }
   }
-  if (crestEdge) crestEdge.visible = requestedCrest > 0;
+  if (crestEdge) crestEdge.visible = crestEdgeReady && requestedCrest > 0;
   updateFoamLook();
 }
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
@@ -1162,8 +1215,8 @@ function setRiderBoard(v) {
 
 // snapshot of the model uniforms for the JS twin (alpha already in radians).
 // m4Ride is the frame's emergent-line rider solve (null off the M4 path): the
-// JS twin's surferState() returns it verbatim, exactly as the GLSL twin
-// returns u_surferPos, so mesh, Follow camera, audio and wake share one rider.
+// JS twin's surferState() returns it verbatim and the shaders read the same
+// solve from u_surferPos, so mesh, Follow camera, audio and wake share one rider.
 function modelP() {
   return {
     T: state.T, H0: state.H0, alphaRad: state.alpha * Math.PI / 180,
@@ -1879,8 +1932,8 @@ const topMenusEl = document.getElementById('topMenus');
 const topPaused = document.getElementById('topPaused');
 const topLive = document.getElementById('topLive');
 
-// "Live · 0.7 m · 12 s · 09:00", in the bar a viewer always sees. The time is
-// the reading's own (SC116 is hourly), not the fetch's, and past
+// "Live · 0.7 m · 12 s · +0.3 m ↑ · 09:00", in the bar a viewer always sees.
+// The time is the reading's own (SC116 is hourly), not the fetch's, and past
 // LIVE_STALE_MS the age is spelled out: a 09:00 reading at 17:00 is not "live".
 function liveBadge(now = Date.now()) {
   if (activeDayKey !== 'live') return null;
@@ -1893,13 +1946,23 @@ function liveBadge(now = Date.now()) {
   const old = Number.isFinite(ageMs) && ageMs > LIVE_STALE_MS;
   const h = Math.round(ageMs / 3600000);
   const age = old ? (h >= 48 ? `${Math.round(h / 24)} d old` : `${h} h old`) : null;
-  // Phone width (the CSS breakpoint): height, and the age once it matters.
+  let tidePart = '';
+  if (activeClock && Number.isFinite(activeClockMs)) {
+    const tVal = activeClock.tide.predicted;
+    const trend = tideTrendAt(activeClockMs);
+    const sgn1 = `${tVal >= 0 ? '+' : '\u2212'}${Math.abs(tVal).toFixed(1)}`;
+    tidePart = ` · ${sgn1} m ${trend.arrow}`;
+  }
+  // Phone width (the CSS breakpoint): height, compact tide + trend, and age once it matters.
   // The period, the reading's clock time and "cached" go to the tooltip and
   // the drawer; the amber dot still marks a cached or old reading.
   if (NARROW_BAR.matches) {
-    return { text: `Live · ${liveObs.hs.toFixed(1)} m${age ? ` · ${age}` : ''}`, cls: old || liveObs.stale ? 'is-stale' : '' };
+    return {
+      text: `Live · ${liveObs.hs.toFixed(1)} m${tidePart}${age ? ` · ${age}` : ''}`,
+      cls: old || liveObs.stale ? 'is-stale' : '',
+    };
   }
-  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s · ${hhmm}`;
+  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s${tidePart} · ${hhmm}`;
   if (age) text += ` · ${age}`;
   if (liveObs.stale) text += ' · cached';
   return { text, cls: old || liveObs.stale ? 'is-stale' : '' };
@@ -1947,6 +2010,29 @@ const clockValue = document.getElementById('clockValue');
 const clockBack = document.getElementById('clockBack');
 const clockFwd = document.getElementById('clockFwd');
 const clockOff = document.getElementById('clockOff');
+const tideStripCanvas = document.getElementById('tideStrip');
+let deferHashSync = false;
+let tideStrip = null;
+
+function currentRawSwellH0() {
+  if (activeClamp && Number.isFinite(activeClamp.requested)) return activeClamp.requested;
+  if (activeForcing && Number.isFinite(activeForcing.H0)) return activeForcing.H0;
+  return state.H0;
+}
+
+function currentReefTideStatus(tideOverride = null) {
+  if ((state.bedShape || 0) !== 0) return null;
+  const spotKey = state.preset || liveSpotKey || state.geoSpot;
+  if (!spotKey) return null;
+  const tideM = Number.isFinite(tideOverride) ? tideOverride : (state.tide || 0);
+  return reefTideStatus({
+    spotKey,
+    H0: state.H0,
+    T: state.T,
+    tideM,
+    rawH0: currentRawSwellH0(),
+  });
+}
 const fogControl = document.getElementById('fogControl');
 const fogValue = document.getElementById('fogValue');
 const fogBankControl = document.getElementById('fogBankControl');
@@ -2010,10 +2096,22 @@ function syncControlUI() {
   // Off, the line says what the control does; on, it is the readout.
   if (clockValue) clockValue.textContent = clockReadout()
     || 'Sets tide (NOAA Monterey) and month together, Pacific time';
+  tideStrip?.update({
+    clockMs: activeClockMs,
+    clockActive: Boolean(activeClock),
+    manualTideM: state.tide || 0,
+    spotKey: state.preset || liveSpotKey || state.geoSpot,
+    H0: state.H0,
+    T: state.T,
+    rawH0: currentRawSwellH0(),
+    bedShape: state.bedShape || 0,
+  });
   if (tideControl) tideControl.value = String(state.tide || 0);
   if (tideValue) {
     const tide = state.tide || 0;
-    tideValue.textContent = `${tide >= 0 ? '+' : ''}${tide.toFixed(2)} m · ${tideLabel(tide)}`;
+    const rs = currentReefTideStatus(tide);
+    const offTxt = rs && !rs.onReef ? ` · ${rs.shortLabel}` : '';
+    tideValue.textContent = `${tide >= 0 ? '+' : '\u2212'}${Math.abs(tide).toFixed(2)} m · ${tideLabel(tide)}${offTxt}`;
   }
   if (fogControl) fogControl.value = String(state.fog ?? 1);
   if (fogValue) {
@@ -2244,7 +2342,7 @@ function refreshHUD() {
   // permalink write can be hung without threading syncHash() through a
   // dozen call sites and forgetting one. Coalesced to a frame, so a slider
   // drag is one write, not sixty.
-  if (hashSyncReady) syncHash();
+  if (hashSyncReady && !deferHashSync) syncHash();
 }
 
 // Swell-height step, clamped to the PARAM_DEFS range. Rounded to the step so
@@ -2466,8 +2564,31 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
   activeClock = clockState(utcMs, { tideRange: TIDE_RANGE });
   if (!keepTide) state.tide = activeClock.tide.drawn;
   // Tide first, then the month: setMonth decides the peel floor against the
-  // tide it finds (same order as the hash parser).
-  if (!keepOcean) setMonth(activeClock.monthKey);
+  // tide it finds (same order as the hash parser). When keepOcean preserves an
+  // active derived ocean (live nowcast, condition day, or pinned month) across
+  // a tide change, re-evaluate setDerivedH0 against the new tide.
+  if (!keepOcean) {
+    setMonth(activeClock.monthKey);
+  } else if (!keepTide && !explicitHeight) {
+    if (activeDayKey === 'live' && liveObs) {
+      const spot = state.preset || liveSpotKey;
+      const forcing = derivedOceanForcing(liveObs.hs, state.T, { enabled: deshoalEnabled });
+      if (forcing) {
+        setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
+        activeForcing = forcing;
+      }
+    } else if (activeDayKey && activeDayKey !== 'live') {
+      const d = CONDITION_DAYS.find((x) => x.key === activeDayKey);
+      if (d) setDerivedH0(d.H0, d.label);
+    } else if (activeMonthKey) {
+      const m = getMonthlyOcean(activeMonthKey);
+      if (m) {
+        const forcing = monthForcing(m);
+        setDerivedH0(forcing.H0, `${m.label} p${MONTHLY_OCEAN_PCT}`);
+        activeForcing = forcing;
+      }
+    }
+  }
   // The typical wind for this month and hour sets the chop. After setMonth,
   // which restores the card's own chop. A named day keeps its chop: the day
   // describes the whole morning, wind included.
@@ -2516,7 +2637,9 @@ function syncSun() {
 
 function stepClock(hours) {
   clockLive = false;   // a stepped clock is the reader's own time, not the wall's
-  setClock((activeClockMs ?? Date.now()) + hours * 3600000);
+  setClock((activeClockMs ?? Date.now()) + hours * 3600000, {
+    keepOcean: !!activeDayKey || explicitHeight,
+  });
 }
 
 // Follow the wall clock. Tide, month, sun and wind all move slowly, so twice
@@ -2529,26 +2652,33 @@ setInterval(() => {
 }, CLOCK_LIVE_MS);
 
 // One line for the drawer and the HUD. Says so when the predicted tide is
-// outside the band the model draws, and when the sun is down.
+// outside the band the model draws, where the tide is headed next, when the
+// break goes off its reef, and when the sun is down.
 function clockReadout() {
   if (!activeClock) return null;
   const c = activeClock;
   const sgn = (v) => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)}`;
+  const trend = tideTrendAt(activeClockMs);
+  const nextTxt = trend.next
+    ? `, ${trend.next.kind} ${sgn(trend.next.tideM)} m at ${trend.next.timeLocal}`
+    : '';
   // What is on screen first. A permalink can pin its own #tide= beside the
   // date; then the drawn tide is the pinned one and the prediction is context.
   const drawn = state.tide || 0;
   const pinned = Math.abs(drawn - c.tide.drawn) > 5e-4;
   const tide = pinned
-    ? `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m)`
+    ? `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt})`
     : c.tide.clamped
-      ? `tide ${sgn(c.tide.predicted)} m predicted, drawn ${sgn(c.tide.drawn)} m (model limit)`
-      : `tide ${sgn(c.tide.predicted)} m`;
+      ? `tide ${sgn(c.tide.predicted)} m ${trend.state} predicted, drawn ${sgn(c.tide.drawn)} m (model limit)${nextTxt}`
+      : `tide ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt}`;
+  const rs = currentReefTideStatus(drawn);
+  const reefTxt = rs && !rs.onReef ? ` \u00b7 ${rs.label}` : '';
   const sun = c.daylight
     ? `sun ${c.sun.elevation.toFixed(0)}\u00b0 up at ${c.sun.azimuth.toFixed(0)}\u00b0`
     : (nightLightOn ? 'sun down, lit by the night light' : 'sun down');
   // Under a named day the chop is the day's, so no wind is claimed.
   const wind = (activeWind && !activeDayKey) ? ` \u00b7 typical wind ${activeWind.label}` : '';
-  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide} \u00b7 ${sun}${wind}`;
+  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide}${reefTxt} \u00b7 ${sun}${wind}`;
 }
 
 function setTide(value) {
@@ -2934,6 +3064,7 @@ function setMenuOpen(open) {
   menuToggle.setAttribute('aria-expanded', String(open));
   menuToggle.setAttribute('aria-label', open ? 'Close controls' : 'Open controls');
   if (open) {
+    tideStrip?.resize();
     menuClose.focus();
   } else if (controlDrawer.contains(document.activeElement)) {
     menuToggle.focus();
@@ -3316,7 +3447,16 @@ function initControlUI() {
     const instant = parseClock(clockControl.value);
     if (!Number.isFinite(instant)) return;
     clockLive = false;
-    setClock(instant);
+    setClock(instant, { keepOcean: !!activeDayKey || explicitHeight });
+  });
+  tideStrip = createTideStrip(tideStripCanvas, {
+    tideRange: TIDE_RANGE,
+    onSelectTime: (utcMs, { dragging = false } = {}) => {
+      deferHashSync = Boolean(dragging);
+      clockLive = false;
+      setClock(utcMs, { keepOcean: !!activeDayKey || explicitHeight });
+      if (!dragging && hashSyncReady) syncHash();
+    },
   });
   clockBack?.addEventListener('click', () => stepClock(-1));
   clockFwd?.addEventListener('click', () => stepClock(1));
@@ -3487,7 +3627,7 @@ function frame(now) {
         const shoalW = (tS * tS * (3 - 2 * tS)) * (wD * wD * (3 - 2 * wD));
         if (shoalW <= 0 || Math.abs(anom) < 1e-5) return 0;
         const w = 2 * Math.PI / state.T;
-        const X = Math.max(w * Math.sqrt(dep / 9.81), 1e-4);
+        const X = Math.max(w * Math.sqrt(dep / G), 1e-4);
         const kk = Math.sqrt(X * X / Math.max(1 - Math.exp(-Math.pow(X, 2.4908)), 1e-6)) / dep;
         const rel = Math.min(Math.max(anom / Math.max(dep, 1.8), -0.50), 0.55);
         const raw = 0.5 * kk * rel * 36.0 * shoalW * Math.min(Math.max(uniforms.u_crestWarp.value, 0), 1.5);
@@ -3647,9 +3787,7 @@ function frame(now) {
   if (needsRider) {
     const riderP = modelP();
     const currentRide = surferStateJS(simTime, riderP);
-    const surfaceKey = [state.preset, state.H0, state.T, state.tide || 0,
-                        state.bedShape || 0, uniforms.u_breakMix.value,
-                        uniforms.u_psiMix.value].join('|');
+    const surfaceKey = surfaceConfigKey();
     const queryMeta = {
       key: surfaceKey,
       time: simTime,
@@ -3737,7 +3875,7 @@ function frame(now) {
         controls.target.addScaledVector(flyVel, dt);
       }
       if (CAM_PRESETS[camIdx]?.name === 'Cover' && (axes.lift < 0 || flyVel.y < -0.5)) {
-        const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+        const s = cameraWaterY();
         if (Number.isFinite(s) && camera.position.y < s) coverSubmergedByUser = true;
       }
     }
@@ -3808,7 +3946,7 @@ function frame(now) {
     if (customSetViewActive) {
       camera.lookAt(controls.target);
     } else {
-      const curSurf = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+      const curSurf = cameraWaterY();
       const underNow = uniforms.u_camUnder.value > 0.5
         || (Number.isFinite(curSurf) && camera.position.y < curSurf);
       syncPolarLimit(underNow);
@@ -3877,11 +4015,11 @@ function frame(now) {
   // its own position. Only while the preset is in charge; an orbit is the
   // reader's own camera and may dive.
   if (!userOrbited && CAM_PRESETS[camIdx].name === 'Dive') {
-    const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    const s = cameraWaterY();
     if (Number.isFinite(s)) camera.position.y = Math.min(camera.position.y, s - DIVE_UNDER_M);
   }
   if (CAM_PRESETS[camIdx].name === 'Cover') {
-    const s = oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    const s = cameraWaterY();
     if (Number.isFinite(s)) {
       if (coverSubmergedByUser && camera.position.y >= s + COVER_FLOAT_M + 0.25) {
         coverSubmergedByUser = false;
@@ -3892,12 +4030,15 @@ function frame(now) {
     }
   }
   // Read submersion AFTER scripted cameras have moved. POV already owns an
-  // authoritative surface sample at its source; other cameras retain the
-  // existing cheap JS camera-height read.
+  // authoritative surface sample at its source; other cameras read theirs.
   const camSurfaceY = pov && lastRiderSurface?.valid
     ? lastRiderSurface.position.y
-    : oceanHJS(camera.position.x, camera.position.z * Z_SIGN, simTime, modelP());
+    : cameraWaterY();
   uniforms.u_camUnder.value = camera.position.y < camSurfaceY ? 1 : 0;
+  if (!pov) {
+    cameraWater.update(camera.position.x, camera.position.y, camera.position.z * Z_SIGN,
+      simTime, surfaceConfigKey());
+  }
   syncPolarLimit();
   kelpForest.visible = uniforms.u_camUnder.value > 0.5 && uniforms.u_depthMix.value > 0.5;
   // The dome sits under `world`, so its position is the eye in STAGE
@@ -4066,7 +4207,9 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   // still wins over the day's own): the peel floor is only in domain at tide 0,
   // so setMonth has to see the tide the reader actually asked for or it would
   // decide the clamp against a tide the state is about to leave.
-  if (h.has('tide')) state.tide = Math.min(Math.max(parseFloat(h.get('tide')) || 0, TIDE_RANGE[0]), TIDE_RANGE[1]);
+  // A #tide= that is not a number is ignored, so it pins nothing against #date=.
+  const tideAsked = parseFloat(h.get('tide')), tidePinned = Number.isFinite(tideAsked);
+  if (tidePinned) state.tide = Math.min(Math.max(tideAsked, TIDE_RANGE[0]), TIDE_RANGE[1]);
   setMonth(h.has('month') ? h.get('month') : null);
   // #date= supplies the tide and the month a permalink did not pin itself. A
   // named #day= keeps its own ocean (the date then moves only the tide). It
@@ -4083,9 +4226,9 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   nightLightOn = nightLightParam || screensaverOn;
   if (clockMs === null) clearClock();
   else {
-    setClock(clockMs, { keepTide: h.has('tide'), keepOcean: h.has('month') || h.has('day') });
+    setClock(clockMs, { keepTide: tidePinned, keepOcean: h.has('month') || h.has('day') });
     // 'now' keeps following the wall clock; a written date stays where it is.
-    clockLive = String(h.get('date')).trim().toLowerCase() === 'now' && !h.has('tide');
+    clockLive = String(h.get('date')).trim().toLowerCase() === 'now' && !tidePinned;
   }
   // Fog rides on the day the way #tide= does: the day names a whole morning,
   // and an explicit value in the permalink is the author's own air — parsed
@@ -4564,7 +4707,32 @@ if (driftEnabled && !activeDayKey) setConditionDay(nextGoodDay(null));
 refreshHUD();
 hashSyncReady = true;
 resize();
-requestAnimationFrame(frame);
+// The first frame waits until everything it draws has compiled (compile.js).
+// Drawing straight away blocked Chrome's GPU process on Windows for longer
+// than its watchdog allows, and the page stayed black.
+{
+  const notice = document.getElementById('compiling');
+  const slow = setTimeout(() => { notice.hidden = false; }, 1500);
+  const start = () => {
+    clearTimeout(slow);
+    notice.hidden = true;
+    last = performance.now();
+    frameLoopStarted = true;
+    updateFoamLook();   // a look chosen while the first one was compiling
+    requestAnimationFrame(frame);
+  };
+  bootCompiling = true;
+  Promise.all([compileFor(renderer, scene, camera), foamField.compile()]).then(start, (e) => {
+    console.error('background shader compile failed, drawing anyway', e);
+    start();
+  });
+  canvas.addEventListener('webglcontextlost', () => {
+    clearTimeout(slow);
+    notice.textContent = 'The graphics driver stopped. Reload the page to try again.';
+    notice.hidden = false;
+  });
+  canvas.addEventListener('webglcontextrestored', () => { notice.hidden = true; });
+}
 
 // headless-capture/debug hook: Playwright verification drives the free camera,
 // reads rider state, and can jump the sim clock (e.g. straight to mid-ride)
@@ -4582,6 +4750,9 @@ window.__pointbreak = {
   mirror: MIRROR, zSign: Z_SIGN, toWorld, toStage,
   camera, controls, state, surferGroup, sprayPoints, uniforms,
   sim: () => simTime,
+  // False until the shaders have compiled and the frame loop runs. A capture
+  // that only waits a fixed time can photograph the "Building the water" page.
+  ready: () => frameLoopStarted,
   setSim: (t) => {
     if (Number.isFinite(t)) {
       if (t !== simTime) foamField.reset();
@@ -4595,6 +4766,8 @@ window.__pointbreak = {
     povState.ready = false;
   },
   surfaceQueryStats: () => surfaceQuery.stats(),
+  // the water height at the eye, and how much of it is the GPU's (0-1)
+  cameraWater: () => ({ y: cameraWaterY(), gpuShare: cameraWater.gpuShare(), query: cameraQuery.stats() }),
   breakingFoamVolume,
   setBreakingFoam: (enabled) => { if (breakingFoamVolume) breakingFoamVolume.mesh.visible = !!enabled; },
   // Surface elevation along a ray, metres above still water, from the CPU twin

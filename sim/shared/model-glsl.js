@@ -1,7 +1,7 @@
 // Shared model GLSL — the one executable form of docs/MODEL.md (see
-// WEB_THREE_SPEC.md "Architecture"). Both renderers splice this string:
-// web/ into its raymarch fragment shader, web-three/ into its displacement
-// vertex shader. Version-agnostic GLSL (no in/out/varying) so it compiles
+// WEB_THREE_SPEC.md "Architecture"). web-three/ splices this string into its
+// displacement vertex shader and every program that needs the same water.
+// Version-agnostic GLSL (no in/out/varying) so it compiles
 // under raw #version 300 es and under three.js ShaderMaterial prefixes alike.
 // Renderer-specific uniforms (u_res, u_time, u_view) stay in the renderers;
 // everything here is model state.
@@ -657,18 +657,21 @@ float bedTexel(ivec2 p){
 float bedAnomTexel(ivec2 p){
   ivec2 q = clamp(p, ivec2(0), ivec2(u_bedSize) - ivec2(1));
   float b = texelFetch(u_bed, q, 0).b * 255.0;
-  if (b < 1.5) return 0.0;
-  return clamp((b - 128.0) / 126.0 * 6.0, -6.0, 6.0);
+  return b < 1.5 ? 0.0 : clamp((b - 128.0) / 126.0 * 6.0, -6.0, 6.0);
 }
+// Single exit, here and in the small functions below that are inlined dozens
+// of times per shader: Direct3D's compiler turns every early return into
+// nested flow control around the rest of the caller, and compile time climbs
+// steeply with it (2026-12-29, Windows).
 float bedAnomM(vec2 xz){
-  if (u_depthMix < 0.5 || u_bedShape > 0.5) return 0.0;
   vec2 uv = (xz - u_bedRect.xy) / max(u_bedRect.zw - u_bedRect.xy, vec2(1e-3));
   vec2 tc = clamp(uv, 0.0, 1.0) * (u_bedSize - 1.0);
   ivec2 i0 = ivec2(floor(tc));
   vec2 f = tc - vec2(i0);
   float a00 = bedAnomTexel(i0),                a10 = bedAnomTexel(i0 + ivec2(1, 0));
   float a01 = bedAnomTexel(i0 + ivec2(0, 1)),  a11 = bedAnomTexel(i0 + ivec2(1, 1));
-  return mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+  float anom = mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+  return (u_depthMix < 0.5 || u_bedShape > 0.5) ? 0.0 : anom;
 }
 
 // Brow sharpening (#brow=). Monotone remap of height-above-water inside the
@@ -682,13 +685,14 @@ float bedAnomM(vec2 xz){
 // 10 m posts cannot resolve.
 const float BROW_LO = 2.0;     // m above still water; below this, untouched
 float browSharpen(float e){
-  if (u_brow <= 0.0) return e;                       // untouched when off
   float a = e - u_waterLevel;
   float top = max(u_browPlateauM, BROW_LO + 0.5);
-  if (a <= BROW_LO || a >= top) return e;
-  float t = (a - BROW_LO) / (top - BROW_LO);
+  // clamp keeps pow() defined outside the band, where its result is unused
+  float t = clamp((a - BROW_LO) / (top - BROW_LO), 0.0, 1.0);
   float s = pow(t, mix(1.0, 0.35, clamp(u_brow, 0.0, 1.0)));
-  return u_waterLevel + BROW_LO + (top - BROW_LO) * s;
+  // untouched when off, and outside the band
+  return (u_brow <= 0.0 || a <= BROW_LO || a >= top)
+    ? e : u_waterLevel + BROW_LO + (top - BROW_LO) * s;
 }
 
 // Seabed elevation, metres NAVD88 (positive = dry land above the datum).
@@ -767,75 +771,8 @@ float modelDepthM(vec2 xz){
 }
 
 // ---------- the surfer ----------
-// The zipper position is closed-form (theta = 2*pi*n at z = z_b), so the surfer
-// needs no state: ride the shoreward/front face of the crest, pumping between
-// bottom turn and top turn. Returns (x, z, vx, vz).
-//
-// LEGACY CALLERS ONLY (2026-09-19). web-three splices MODEL_GLSL wholesale, so
-// this function is COMPILED into its shaders, but nothing there calls it: its
-// only call sites are the web/ raymarcher (web/js/shaders.js:117, :141, :159).
-// web-three reads the rider through u_surferPos, which main.js uploads every
-// frame from the one JS solve (m4RideSolve).
-//
-// WHY THAT MATTERS, and why tests/glsl-rider-authority.test.js pins it: the
-// arm below u_breakMix > 0.5 is a KINEMATIC twin — it puts the rider on the
-// breakpoint by closed form. That is true today only because the JS rider is
-// also kinematic. Once the rider has his own velocity state and can fall behind
-// the peel, this body becomes a SECOND, DISAGREEING source for "where is the
-// surfer" (MODEL.md 4.5). It is dormant, not safe. A new web-three call site
-// would wake it, so the test forbids one.
-vec4 surferState(float t){
-  // With an emergent break line the zipper position has no closed form; main.js
-  // solves it against the same baked array and passes it in.
-  if (u_breakMix > 0.5) return u_surferPos;
-
-  float k = 2.0*PI/LAM;
-  float w = 2.0*PI/u_T;
-  // Walker's peel rate, now read straight off the geometry: the breakpoint is
-  // where the crest meets the break line, the break line is contourZ = 0, so
-  // rayS = xs*sin(phi) = (w*t - 2*pi*n)/k and the breakpoint runs along the
-  // line at c/sin(phi). Under the old frame the same speed appeared as
-  // c/tan(alpha) because x was measured across the tilted line, not along it.
-  float sp = max(sin(swellPhi()), 0.05);   // phi->0 guarded: closeout, not a divide by zero
-  float cp = max(cos(swellPhi()), 0.05);
-  float vx = (LAM/u_T)/sp;
-
-  // ride window runs TOWARD the cliff camera (distant takeoff -> hero frame),
-  // and in A-frame mode starts at the apex either way
-  float gw = geoWeight();
-  float x0 = mix(-18.0, max(-18.0, u_stageBounds.x + 20.0), gw);
-  float x1 = mix(x0 + 225.0, max(x0 + 40.0, u_stageBounds.y - 20.0), gw);
-  float span = x1 - x0;
-  float rideT = span/max(vx, 0.5);
-  float ph = mod(t, rideT);
-  float xApprox = x0 + vx*ph;
-
-  // snap to the nearest real zipper so the surfer sits on an actual crest
-  float n  = floor((w*t - k*sp*xApprox)/(2.0*PI) + 0.5);
-  float xs = (w*t - 2.0*PI*n)/(k*sp);
-
-  // pumping: carve down (bottom turn) and back up the face, ~6 s cycle
-  float pump    = sin(t*2.0*PI/6.0);
-  float faceOff = 11.0 + 5.0*pump;         // metres shoreward onto the front face
-  float xfold   = mix(xs, abs(xs), u_aframe);
-  // Target the depth-derived breaking locus, then SNAP TO THE NEAREST CREST.
-  // Shifting z alone is wrong: the offset is not a multiple of the wavelength,
-  // so it drops the rider between crests (measured -1.65 m — a trough — at
-  // Sewers with a 133 m offset). Crests satisfy theta = 0 mod 2pi, so solve for
-  // the nearest n and sit faceOff shoreward of that crest's line.
-  // With u_rideOffset = 0 the nearest crest IS the zipper crest by construction,
-  // so this reduces exactly to the previous behaviour.
-  // All of it in the CONTOUR frame now; convert to world z once, at the end.
-  float zcTarget = -u_rideOffset;          // break line is contourZ = 0
-  float nz       = floor((w*t - k*(xfold*sp + zcTarget*cp))/(2.0*PI) + 0.5);
-  float zcCrest  = ((w*t - 2.0*PI*nz)/k - xfold*sp)/cp;
-  float zs       = zcCrest + faceOff - coastCurve(xs);
-  // The rider tracks along its own crest, so contourZ is constant along the
-  // ride and the only vertical motion is the pump plus the contour's own bow.
-  float vz       = -coastCurveSlope(xs)*vx
-                 + 5.0*(2.0*PI/6.0)*cos(t*2.0*PI/6.0);
-  return vec4(xs, zs, vx, vz);
-}
+// The rider is not solved here: main.js uploads the one JS solve as u_surferPos
+// (MODEL.md 4.5; pinned by tests/glsl-rider-authority.test.js).
 
 // Distance along the wave ray -- the propagation coordinate. Crests are lines
 // of constant rayS, so this is the ONE place the swell direction enters the
@@ -863,7 +800,7 @@ float waveNumberAt(float omega, float h){
 // Exact finite-depth group velocity evaluated with waveNumberAt's existing k:
 // cg = n*c, n = 0.5*(1 + 2kh/sinh(2kh)), c = omega/k. The Taylor branch
 // removes the 0/0 at very small kh. MODEL-TWIN of dispersion.js
-// groupVelocityAt(); tests/dispersion.test.js sweeps their parity.
+// groupVelocityAt(); tests/dispersion.test.js runs both and compares.
 float groupVelocityAt(float omega, float h){
   h = max(h, 0.05);
   float k = waveNumberAt(omega, h);
@@ -925,7 +862,7 @@ float psiLookup(float zc){
 // seaward and flanks wrap into deeper channels); soft-bounded so rayPhase remains
 // strictly monotone in z.
 float reefPhaseBend(vec2 xz){
-  if (u_crestWarp <= 0.0 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_bedShape > 0.5 || u_aframe > 0.5) return 0.0;
+  bool off = u_crestWarp <= 0.0 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_bedShape > 0.5 || u_aframe > 0.5;
   float anom = bedAnomM(xz);
   float dep = max(modelDepthM(xz), 0.8);
   float kk = kLocalAt(xz);
@@ -933,8 +870,7 @@ float reefPhaseBend(vec2 xz){
   float rel = clamp(anom / max(dep, 1.8), -0.50, 0.55);
   float raw = 0.5 * kk * rel * 36.0 * shoalW * clamp(u_crestWarp, 0.0, 1.5);
   float outPhi = 0.90 * raw / (0.90 + abs(raw));
-  if (!(outPhi == outPhi)) outPhi = 0.0;
-  return outPhi;
+  return (off || !(outPhi == outPhi)) ? 0.0 : outPhi;
 }
 
 float rayPhase(vec2 xz){
@@ -951,7 +887,6 @@ float rayPhase(vec2 xz){
 // when u_crestWarp == 0 (#warp=0).
 void crestWarpState(vec2 xz, float t, out float phaseDelta, out float ampScale){
   float warp = clamp(u_crestWarp, 0.0, 1.5);
-  if (warp <= 0.001) { phaseDelta = 0.0; ampScale = 1.0; return; }
   float w = 2.0*PI/max(u_T, 1.0);
   float phi = swellPhi();
   float cp = cos(phi), sp = sin(phi);
@@ -969,8 +904,9 @@ void crestWarpState(vec2 xz, float t, out float phaseDelta, out float ampScale){
   float rmsNorm = inversesqrt(1.0 + a1*a1 + a2*a2 + a3*a3);
   phaseDelta = atan(S, max(C, 0.30));
   ampScale   = sqrt(C*C + S*S) * rmsNorm;
-  if (!(phaseDelta == phaseDelta)) phaseDelta = 0.0;
-  if (!(ampScale == ampScale)) ampScale = 1.0;
+  bool off = warp <= 0.001;
+  if (off || !(phaseDelta == phaseDelta)) phaseDelta = 0.0;
+  if (off || !(ampScale == ampScale)) ampScale = 1.0;
 }
 float crestPhaseWarp(vec2 xz, float t){
   float dp, amp;
@@ -1028,9 +964,7 @@ float setPhase(float s, float t){
 // deep water approaches 2*tauP, while surf-zone envelopes slow to stay locked
 // behind refracted crests instead of rushing ahead at deep-water 11 m/s.
 float setPhaseAt(vec2 xz, float t){
-  if (u_cgLegacy > 0.5 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_setAnchor < 0.5) {
-    return setPhase(rayS(xz), t);
-  }
+  bool legacy = u_cgLegacy > 0.5 || u_psiMix < 0.5 || u_depthMix < 0.5 || u_setAnchor < 0.5;
   float w = 2.0*PI/max(u_T, 1e-3);
   float tauP = rayPhase(xz)/w;
   float tauPRef = u_setRefPhase/w;
@@ -1041,7 +975,7 @@ float setPhaseAt(vec2 xz, float t){
     ? 0.5*(1.0/nRef + 1.0/nLoc)
     : mix(1.0/nRef, 1.0/nLoc, 0.65);
   float tauG = SET_ANCHOR_S + dTauP*clamp(invN, 1.0, 2.0);
-  return 2.0*PI*u_dF*(t - tauG);
+  return legacy ? setPhase(rayS(xz), t) : 2.0*PI*u_dF*(t - tauG);
 }
 
 // Modulation depth u_setDepth (see its header): peak is (1-m)+m = 1 for every

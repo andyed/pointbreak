@@ -11,7 +11,7 @@
 <meta name="description" content="See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://mindbendingpixels.com/pleasurepoint/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Pleasure Point right now","description":"See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.","url":"https://mindbendingpixels.com/pleasurepoint/","image":"https://mindbendingpixels.com/pleasurepoint/og-card.png","datePublished":"2026-10-01","dateModified":"2026-12-14","author":{"@type":"Person","name":"Andy Edmonds","url":"https://mindbendingpixels.com/"},"publisher":{"@type":"Organization","name":"Mind Bending Pixels","url":"https://mindbendingpixels.com/","logo":{"@type":"ImageObject","url":"https://mindbendingpixels.com/android-chrome-512x512.png"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Pleasure Point right now","description":"See how the latest swell and the predicted tide play out over seven surf breaks in Santa Cruz. Start at First Peak, then change the tide or the reef in the simulation.","url":"https://mindbendingpixels.com/pleasurepoint/","image":"https://mindbendingpixels.com/pleasurepoint/og-card.png","datePublished":"2026-10-01","dateModified":"2026-12-30","author":{"@type":"Person","name":"Andy Edmonds","url":"https://mindbendingpixels.com/"},"publisher":{"@type":"Organization","name":"Mind Bending Pixels","url":"https://mindbendingpixels.com/","logo":{"@type":"ImageObject","url":"https://mindbendingpixels.com/android-chrome-512x512.png"}}}</script>
 
 <!-- Social preview. og-card.png is generated, not drawn: gen_og.py redraws the
      coastline from the same committed OSM/NCEI files the figures and the
@@ -617,7 +617,9 @@
   </p>
   <p class="source-line">
     <a href="https://github.com/andyed/pointbreak" target="_blank" rel="noopener">Source code, data and build scripts &#8599;</a>
-    &middot; <time datetime="2026-12-20">Last updated 20 December 2026</time>
+    &middot; <a href="open-source.html">Open source waves &amp; oceanography</a>
+    &middot; <a href="https://github.com/andyed/pointbreak/blob/main/docs/SCORECARD.md" target="_blank" rel="noopener">Fidelity scorecard &#8599;</a>
+    &middot; <time datetime="2026-12-30">Last updated 30 December 2026</time>
   </p>
   </header>
 
@@ -1038,6 +1040,20 @@ with shared vertical gridlines.</desc>
 <!-- GEN:fig-ladder END -->
       <figcaption><span class="cap-label">Fig. 2</span> &mdash; Reef depth below mean sea level, the direction the shore runs and the seven breaks, by distance along the shore. <a href="fig-ladder.svg" target="_blank" rel="noopener">Open full size &#8599;</a></figcaption>
     </figure>
+
+    <figure class="sim-figure">
+      <div class="sim-frame sim-frame-tall">
+        <iframe class="sim-embed" loading="lazy"
+          data-src="sim/experiments/point-map.html?embed=1"
+          title="Whole-point swell ray and break-line map across all Pleasure Point breaks"></iframe>
+      </div>
+      <figcaption>
+        Swell rays and break lines across the whole point on one seabed grid.
+        Turn the incoming direction, period or tide to see where each reef
+        starts to break.
+        <a href="sim/experiments/point-map.html" target="_blank" rel="noopener">Open the whole-point map &#8599;</a>
+      </figcaption>
+    </figure>
   </section>
 
   <section class="essay-part">
@@ -1126,6 +1142,21 @@ Here &xi; is authored for each break, from 0.35 at Privates to 1.15 at
       physics then decides where waves break over it
       (<a href="https://github.com/andyed/pointbreak/blob/main/docs/MODEL.md" target="_blank" rel="noopener">MODEL.md &sect;4.5</a>).
     </p>
+
+    <figure class="sim-figure">
+      <div class="sim-frame sim-frame-tall">
+        <iframe class="sim-embed" loading="lazy"
+          data-src="sim/experiments/ocean-cutaway.html?embed=1&amp;preset=secondpeak"
+          title="Underwater orbital water motion and wave pressure cutaway over the measured Pleasure Point bed"></iframe>
+      </div>
+      <figcaption>
+        Under an unbroken swell, water moves in orbital loops that shrink with
+        depth and flatten into horizontal surges along the rock bed. Drag the
+        probe to read water speed and pressure; water motion inside the
+        breaking zone is outside linear wave theory.
+        <a href="sim/experiments/ocean-cutaway.html" target="_blank" rel="noopener">Open the underwater cutaway &#8599;</a>
+      </figcaption>
+    </figure>
   </section>
 
   <section class="essay-part">
@@ -1478,12 +1509,23 @@ QA_LINK_END -->
 
   <p class="prose closing">
     To ride waves like these, play
-    <a href="https://mindbendingpixels.com/elninosurfer/" target="_blank" rel="noopener">El Ni&ntilde;o Surfer</a>.
-    Two shorter essays follow one November 2026 swell onto its reefs:
+    <a href="https://mindbendingpixels.com/elninosurfer/" target="_blank" rel="noopener">El Ni&ntilde;o Surfer</a>,
+    or listen to Mavericks and Jaws break above and below the surface in
+    <a href="https://mindbendingpixels.com/elninosurfer/app/listen" target="_blank" rel="noopener">Beneath the lip</a>.
+    Three shorter essays follow real swells onto the game&rsquo;s reefs:
     <a href="https://mindbendingpixels.com/elninosurfer/inside-the-break/" target="_blank" rel="noopener">Twenty-One Seconds</a>
-    at Mavericks and
+    at Mavericks,
     <a href="https://mindbendingpixels.com/elninosurfer/inside-the-break/steamer-lane/" target="_blank" rel="noopener">Ninety Degrees</a>
-    at Steamer Lane.
+    at Steamer Lane, and
+    <a href="https://mindbendingpixels.com/elninosurfer/inside-the-break/three-degrees/" target="_blank" rel="noopener">Three Degrees</a>
+    on how swell direction changes the peel.
+    A companion note reads the source of
+    <a href="https://mindbendingpixels.com/elninosurfer/surf-games/" target="_blank" rel="noopener">forty-four open surf games</a>,
+    and
+    <a href="https://mindbendingpixels.com/fly-casting/essay/" target="_blank" rel="noopener">The Loop Acts Like a Wave</a>
+    pairs an open
+    <a href="https://mindbendingpixels.com/fly-casting/" target="_blank" rel="noopener">fly-casting simulation</a>
+    with the wave physics of an unrolling line.
   </p>
 
   </main>
@@ -1495,7 +1537,8 @@ QA_LINK_END -->
     <div class="credit-row"><span class="credit-label">Local guides:</span> <a href="https://www.surfer.com/culture/a-visitors-guide-to-longboarding-pleasure-point" target="_blank" rel="noopener">Surfer.com, &ldquo;A Visitor's Guide to Longboarding Pleasure Point&rdquo;</a> &middot; <a href="https://sunnycalifornia.com/blogs/news/beginners-guide-surfing-pleasure-point" target="_blank" rel="noopener">Sunny California, &ldquo;A Beginner's Guide to Surfing Pleasure Point&rdquo;</a>.</div>
     <div class="credit-row"><span class="credit-label">Surf science:</span> Walker (1974, Look Laboratory TR-30) &middot; Mead &amp; Black (2001, <em>JCR</em> SI&nbsp;29:5&ndash;32) &middot; Scarfe, Healy &amp; Rennie (2009, <em>JCR</em> 25(3)) &middot; Thompson, Zelich, Watterson &amp; Baldock (2021, <em>Remote Sensing</em> 13:3372) &middot; Atkin, Davies-Campbell &amp; McIntosh (2023, <em>Coastal Engineering Proceedings</em> 37) &middot; Integral Consulting (2023, Topanga Surf Quality Impact Assessment) &middot; Monahan &amp; &Oacute; Muircheartaigh (1980, <em>J. Phys. Oceanogr.</em> 10). Reference notes: <span class="mono">docs/research/SURF_SCIENCE_REFS.md</span> in the repository.</div>
     <div class="credit-row"><span class="credit-label">Wave reading:</span> Willard Bascom (1964), <a href="https://archive.org/details/wavesbeachesdyna00basc" target="_blank" rel="noopener"><em>Waves and Beaches: The Dynamics of the Ocean Surface</em></a>. Anchor Books, Doubleday &amp; Company, Inc., Garden City, New York. Quoted from this edition, p. 72; the later Bascom/McCoy revision has different text and pagination.</div>
-    <div class="credit-row"><span class="credit-label">Licence:</span> Code, writing and figures MIT; OpenStreetMap-derived data ODbL 1.0; NOAA NCEI bathymetry public domain. Source and the full breakdown in the <span class="mono">pointbreak</span> repository.</div>
+    <div class="credit-row"><span class="credit-label">Open source:</span> <a href="open-source.html">Open source waves &amp; oceanography</a> &middot; <a href="https://github.com/mrdoob/three.js" target="_blank" rel="noopener">three.js</a> &middot; <a href="https://github.com/iamtechartist/ocean-simulation" target="_blank" rel="noopener">ocean-simulation</a> &middot; studio tools <a href="https://github.com/andyed/fisheye-menu" target="_blank" rel="noopener">fisheye-menu</a>, <a href="https://github.com/andyed/reading-doppler" target="_blank" rel="noopener">reading-doppler</a>, <a href="https://github.com/andyed/muriel" target="_blank" rel="noopener">muriel</a> and <a href="https://github.com/andyed/science-agent" target="_blank" rel="noopener">science-agent</a>.</div>
+    <div class="credit-row"><span class="credit-label">Licence:</span> Code, writing and figures MIT; OpenStreetMap-derived data ODbL 1.0; NOAA NCEI bathymetry public domain. Full breakdown in <a href="https://github.com/andyed/pointbreak/blob/main/LICENSES.md" target="_blank" rel="noopener">LICENSES.md</a>; model ratings in <a href="https://github.com/andyed/pointbreak/blob/main/docs/SCORECARD.md" target="_blank" rel="noopener">docs/SCORECARD.md</a>.</div>
     <div class="credit-row"><span class="credit-label">Renders:</span> the pointbreak wave-model renderer at physical wave height. </div>
     <div class="colophon"><a href="https://mindbendingpixels.com/">Mind Bending Pixels</a> &middot; an adventure in experiential science</div>
   </footer>
