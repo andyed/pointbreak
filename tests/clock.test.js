@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { tideAt, clampTide, monthKeyAt, parseClock, formatClock, sunAt, clockState,
+import { tideAt, clampTide, tideRateAt, tideTrendAt, tideDayCurve,
+         monthKeyAt, parseClock, formatClock, sunAt, clockState,
          TIDE_OMITTED, SITE, AUTHORED_SUN_STAGE, SUN_LIGHT_FLOOR_DEG, sunStageDir, sunVisibility,
          nightLightAmount, litDirection } from '../web-three/js/clock.js';
+import { reefTideStatus, reefWorkingTideBand } from '../web-three/js/tide-strip.js';
 import { PP_GEO_DATA } from '../data/model/pp_geo_profiles.js';
 import { TIDE_DATUMS_M } from '../data/tide/monterey_9413450.js';
 // bed.js exports TIDE_RANGE from this same table but imports three, which
@@ -34,9 +36,13 @@ test('tide reproduces NOAA 9413450 predictions on four days', () => {
   assert.ok(worst < 0.07, `worst ${worst.toFixed(4)} m`);
 });
 
-test('the omitted constituents are small and named', () => {
+test('the omitted constituents are small and named, and shallow-water compounds are included', () => {
+  const names = new Set(TIDE_OMITTED.map((c) => c.name));
+  for (const compound of ['M4', 'M6', 'M8', 'MS4', 'MN4', 'MK3', '2MK3', '2SM2']) {
+    assert.equal(names.has(compound), false, `${compound} must be predicted, not omitted`);
+  }
   const total = TIDE_OMITTED.reduce((a, c) => a + c.amp, 0);
-  assert.ok(total < 0.05, `omitted amplitude ${total.toFixed(3)} m: ${TIDE_OMITTED.map((c) => c.name).join(' ')}`);
+  assert.ok(total < 0.045, `omitted amplitude ${total.toFixed(3)} m: ${[...names].join(' ')}`);
 });
 
 test('the station datums are the model tide band', () => {
@@ -201,4 +207,115 @@ test('the lit direction is the sun by day, the lamp by night, and always a unit 
   // A lamp opposite the sun at the half-way point must not collapse to zero length.
   const opposite = litDirection([0, -1, 0], 0.5, [0, 1, 0]);
   assert.ok(Math.abs(Math.hypot(...opposite) - 1) < 1e-9);
+});
+
+// ---- tide rate, trend, 24h day curve, and reef working band --------------------
+
+test('tideRateAt and tideTrendAt report rising, slack, falling, and accurate next extrema', () => {
+  assert.equal(tideRateAt(NaN), 0);
+  assert.deepEqual(tideTrendAt(NaN), { rateMPerH: 0, state: 'slack', arrow: '\u2192', next: null });
+
+  const start = parseClock('2026-08-15T04:00');
+  const first = tideTrendAt(start);
+  assert.ok(first.next, 'finds an upcoming extremum');
+  // Find a high extremum to test before, at, and after it.
+  const high = first.next.kind === 'high' ? first.next : tideTrendAt(first.next.utcMs + 600000).next;
+  assert.ok(high && high.kind === 'high');
+  assert.match(high.timeLocal, /^\d{2}:\d{2}$/);
+  // At the refined peak, the derivative is ~0.
+  assert.ok(Math.abs(tideRateAt(high.utcMs)) < 0.005, `peak rate ${tideRateAt(high.utcMs)}`);
+
+  // 90 min before high: rising toward that high.
+  const before = tideTrendAt(high.utcMs - 90 * 60000);
+  assert.equal(before.state, 'rising');
+  assert.equal(before.arrow, '\u2191');
+  assert.ok(before.rateMPerH > 0.03);
+  assert.equal(before.next.kind, 'high');
+  assert.ok(Math.abs(before.next.utcMs - high.utcMs) < 60000, 'next high timestamp within 1 min');
+  assert.ok(Math.abs(before.next.tideM - high.tideM) < 1e-3);
+
+  // Right at the high: slack, and next points ahead to the following low.
+  const atHigh = tideTrendAt(high.utcMs);
+  assert.equal(atHigh.state, 'slack');
+  assert.equal(atHigh.arrow, '\u2192');
+  assert.ok(atHigh.next && atHigh.next.kind === 'low' && atHigh.next.utcMs > high.utcMs + 3600000);
+
+  // 90 min after high: falling toward that low.
+  const after = tideTrendAt(high.utcMs + 90 * 60000);
+  assert.equal(after.state, 'falling');
+  assert.equal(after.arrow, '\u2193');
+  assert.ok(after.rateMPerH < -0.03);
+  assert.equal(after.next.kind, 'low');
+  assert.ok(Math.abs(after.next.utcMs - atHigh.next.utcMs) < 60000);
+});
+
+test('tideDayCurve spans 24h normal days and 23h/25h Pacific DST transition days cleanly', () => {
+  assert.deepEqual(tideDayCurve(NaN), { dateStr: '', startMs: 0, endMs: 0, samples: [], extrema: [] });
+
+  const aug = tideDayCurve(parseClock('2026-08-15T14:20'), { stepMinutes: 15, tideRange: TIDE_RANGE });
+  assert.equal(aug.dateStr, '2026-08-15');
+  assert.equal(aug.endMs - aug.startMs, 24 * 3600000);
+  assert.equal(aug.samples.length, 97);
+  assert.equal(aug.samples[0].frac, 0);
+  assert.equal(aug.samples.at(-1).frac, 1);
+  assert.ok(aug.extrema.length >= 3 && aug.extrema.length <= 5);
+  for (const e of aug.extrema) {
+    assert.ok(e.utcMs >= aug.startMs && e.utcMs <= aug.endMs);
+    assert.ok(e.frac >= 0 && e.frac <= 1);
+    assert.match(e.timeLocal, /^\d{2}:\d{2}$/);
+  }
+
+  // Spring forward: 2026-03-08 has 23 hours in America/Los_Angeles.
+  const springDst = tideDayCurve(parseClock('2026-03-08T12:00'), { stepMinutes: 15, tideRange: TIDE_RANGE });
+  assert.equal(springDst.dateStr, '2026-03-08');
+  assert.equal(springDst.endMs - springDst.startMs, 23 * 3600000);
+  assert.equal(springDst.samples.length, 93);
+  assert.equal(springDst.samples.at(-1).frac, 1);
+
+  // Fall back: 2026-11-01 has 25 hours in America/Los_Angeles.
+  const fallDst = tideDayCurve(parseClock('2026-11-01T12:00'), { stepMinutes: 15, tideRange: TIDE_RANGE });
+  assert.equal(fallDst.dateStr, '2026-11-01');
+  assert.equal(fallDst.endMs - fallDst.startMs, 25 * 3600000);
+  assert.equal(fallDst.samples.length, 101);
+  assert.equal(fallDst.samples.at(-1).frac, 1);
+});
+
+test('reefTideStatus and reefWorkingTideBand detect awash, drowned, and working reef states', () => {
+  // Intertidal shelf awash at MLLW on Second Peak (crestDepthM = 0.862 m -> 0.00 m at -0.862 m).
+  const awash = reefTideStatus({ spotKey: 'secondpeak', H0: 1.0, T: 14, tideM: -0.82 });
+  assert.equal(awash.onReef, false);
+  assert.equal(awash.reason, 'awash');
+  assert.match(awash.label, /reef crest awash/);
+
+  // Drowned at high tide for a small 0.6 m swell on Second Peak (even when H0 is clamped higher).
+  const drowned = reefTideStatus({ spotKey: 'secondpeak', H0: 1.2, rawH0: 0.6, T: 14, tideM: 0.68 });
+  assert.equal(drowned.onReef, false);
+  assert.equal(drowned.reason, 'too-deep');
+  assert.match(drowned.label, /off reef \(too deep for 0\.6 m swell\)/);
+
+  // Working mid-tide on Second Peak.
+  const working = reefTideStatus({ spotKey: 'secondpeak', H0: 1.0, T: 14, tideM: 0.0 });
+  assert.equal(working.onReef, true);
+  assert.equal(working.reason, null);
+
+  const spBand = reefWorkingTideBand({ spotKey: 'secondpeak', H0: 0.6, T: 14, tideRange: TIDE_RANGE });
+  assert.equal(spBand.alwaysOff, false);
+  assert.ok(spBand.minTideM > TIDE_RANGE[0], 'excludes awash low-tide tail');
+  assert.ok(spBand.maxTideM < TIDE_RANGE[1], 'excludes drowned high-tide tail');
+
+  // Deep-crest Sewers (2.762 m) never breaks on a 0.6 m summer swell at any tide in MLLW..MHHW.
+  const sewersSmall = reefWorkingTideBand({ spotKey: 'sewers', H0: 1.54, rawH0: 0.6, T: 15, tideRange: TIDE_RANGE });
+  assert.equal(sewersSmall.alwaysOff, true);
+  assert.equal(sewersSmall.band, null);
+});
+
+test('clock.js stays pure and the 24h tide strip mounts strictly inside #controlDrawer', () => {
+  const clockSrc = readFileSync(new URL('../web-three/js/clock.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(clockSrc, /\b(?:document|window|THREE)\b/);
+  const html = readFileSync(new URL('../web-three/index.html', import.meta.url), 'utf8');
+  const drawerStart = html.indexOf('id="controlDrawer"');
+  const stripIdx = html.indexOf('id="tideStrip"');
+  const drawerEnd = html.indexOf('</aside>', drawerStart);
+  assert.ok(drawerStart > 0 && stripIdx > drawerStart && stripIdx < drawerEnd,
+    '#tideStrip must live strictly inside #controlDrawer, never overlaying #gl');
 });

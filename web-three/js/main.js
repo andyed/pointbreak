@@ -48,8 +48,9 @@ import { burnoffFog } from './fog.js';
 import { createFftSea } from './fft-sea.js';
 import { createFoamField } from './foam-field.js';
 import { MONTHLY_OCEAN, MONTHLY_OCEAN_PCT, getMonthlyOcean } from '../../data/climatology/pp_monthly_ocean.js';
-import { parseClock, formatClock, clockState, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
+import { parseClock, formatClock, clockState, tideTrendAt, AUTHORED_SUN_STAGE, sunStageDir, sunVisibility,
          nightLightAmount, litDirection } from './clock.js';
+import { createTideStrip, reefTideStatus } from './tide-strip.js';
 import { windState, AUTHORED_WIND_STAGE, whitecapCoverage } from './wind.js';
 import { createCrestEdge, MAX_HALF_COLUMNS } from './crest-breakup.js';
 import { VEIL_VERT, VEIL_FRAG, VEIL_COUNT, veilSeeds } from './crest-veil.js';
@@ -1931,8 +1932,8 @@ const topMenusEl = document.getElementById('topMenus');
 const topPaused = document.getElementById('topPaused');
 const topLive = document.getElementById('topLive');
 
-// "Live · 0.7 m · 12 s · 09:00", in the bar a viewer always sees. The time is
-// the reading's own (SC116 is hourly), not the fetch's, and past
+// "Live · 0.7 m · 12 s · +0.3 m ↑ · 09:00", in the bar a viewer always sees.
+// The time is the reading's own (SC116 is hourly), not the fetch's, and past
 // LIVE_STALE_MS the age is spelled out: a 09:00 reading at 17:00 is not "live".
 function liveBadge(now = Date.now()) {
   if (activeDayKey !== 'live') return null;
@@ -1945,13 +1946,23 @@ function liveBadge(now = Date.now()) {
   const old = Number.isFinite(ageMs) && ageMs > LIVE_STALE_MS;
   const h = Math.round(ageMs / 3600000);
   const age = old ? (h >= 48 ? `${Math.round(h / 24)} d old` : `${h} h old`) : null;
-  // Phone width (the CSS breakpoint): height, and the age once it matters.
+  let tidePart = '';
+  if (activeClock && Number.isFinite(activeClockMs)) {
+    const tVal = activeClock.tide.predicted;
+    const trend = tideTrendAt(activeClockMs);
+    const sgn1 = `${tVal >= 0 ? '+' : '\u2212'}${Math.abs(tVal).toFixed(1)}`;
+    tidePart = ` · ${sgn1} m ${trend.arrow}`;
+  }
+  // Phone width (the CSS breakpoint): height, compact tide + trend, and age once it matters.
   // The period, the reading's clock time and "cached" go to the tooltip and
   // the drawer; the amber dot still marks a cached or old reading.
   if (NARROW_BAR.matches) {
-    return { text: `Live · ${liveObs.hs.toFixed(1)} m${age ? ` · ${age}` : ''}`, cls: old || liveObs.stale ? 'is-stale' : '' };
+    return {
+      text: `Live · ${liveObs.hs.toFixed(1)} m${tidePart}${age ? ` · ${age}` : ''}`,
+      cls: old || liveObs.stale ? 'is-stale' : '',
+    };
   }
-  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s · ${hhmm}`;
+  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s${tidePart} · ${hhmm}`;
   if (age) text += ` · ${age}`;
   if (liveObs.stale) text += ' · cached';
   return { text, cls: old || liveObs.stale ? 'is-stale' : '' };
@@ -1999,6 +2010,29 @@ const clockValue = document.getElementById('clockValue');
 const clockBack = document.getElementById('clockBack');
 const clockFwd = document.getElementById('clockFwd');
 const clockOff = document.getElementById('clockOff');
+const tideStripCanvas = document.getElementById('tideStrip');
+let deferHashSync = false;
+let tideStrip = null;
+
+function currentRawSwellH0() {
+  if (activeClamp && Number.isFinite(activeClamp.requested)) return activeClamp.requested;
+  if (activeForcing && Number.isFinite(activeForcing.H0)) return activeForcing.H0;
+  return state.H0;
+}
+
+function currentReefTideStatus(tideOverride = null) {
+  if ((state.bedShape || 0) !== 0) return null;
+  const spotKey = state.preset || liveSpotKey || state.geoSpot;
+  if (!spotKey) return null;
+  const tideM = Number.isFinite(tideOverride) ? tideOverride : (state.tide || 0);
+  return reefTideStatus({
+    spotKey,
+    H0: state.H0,
+    T: state.T,
+    tideM,
+    rawH0: currentRawSwellH0(),
+  });
+}
 const fogControl = document.getElementById('fogControl');
 const fogValue = document.getElementById('fogValue');
 const fogBankControl = document.getElementById('fogBankControl');
@@ -2062,10 +2096,22 @@ function syncControlUI() {
   // Off, the line says what the control does; on, it is the readout.
   if (clockValue) clockValue.textContent = clockReadout()
     || 'Sets tide (NOAA Monterey) and month together, Pacific time';
+  tideStrip?.update({
+    clockMs: activeClockMs,
+    clockActive: Boolean(activeClock),
+    manualTideM: state.tide || 0,
+    spotKey: state.preset || liveSpotKey || state.geoSpot,
+    H0: state.H0,
+    T: state.T,
+    rawH0: currentRawSwellH0(),
+    bedShape: state.bedShape || 0,
+  });
   if (tideControl) tideControl.value = String(state.tide || 0);
   if (tideValue) {
     const tide = state.tide || 0;
-    tideValue.textContent = `${tide >= 0 ? '+' : ''}${tide.toFixed(2)} m · ${tideLabel(tide)}`;
+    const rs = currentReefTideStatus(tide);
+    const offTxt = rs && !rs.onReef ? ` · ${rs.shortLabel}` : '';
+    tideValue.textContent = `${tide >= 0 ? '+' : '\u2212'}${Math.abs(tide).toFixed(2)} m · ${tideLabel(tide)}${offTxt}`;
   }
   if (fogControl) fogControl.value = String(state.fog ?? 1);
   if (fogValue) {
@@ -2296,7 +2342,7 @@ function refreshHUD() {
   // permalink write can be hung without threading syncHash() through a
   // dozen call sites and forgetting one. Coalesced to a frame, so a slider
   // drag is one write, not sixty.
-  if (hashSyncReady) syncHash();
+  if (hashSyncReady && !deferHashSync) syncHash();
 }
 
 // Swell-height step, clamped to the PARAM_DEFS range. Rounded to the step so
@@ -2518,8 +2564,31 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
   activeClock = clockState(utcMs, { tideRange: TIDE_RANGE });
   if (!keepTide) state.tide = activeClock.tide.drawn;
   // Tide first, then the month: setMonth decides the peel floor against the
-  // tide it finds (same order as the hash parser).
-  if (!keepOcean) setMonth(activeClock.monthKey);
+  // tide it finds (same order as the hash parser). When keepOcean preserves an
+  // active derived ocean (live nowcast, condition day, or pinned month) across
+  // a tide change, re-evaluate setDerivedH0 against the new tide.
+  if (!keepOcean) {
+    setMonth(activeClock.monthKey);
+  } else if (!keepTide && !explicitHeight) {
+    if (activeDayKey === 'live' && liveObs) {
+      const spot = state.preset || liveSpotKey;
+      const forcing = derivedOceanForcing(liveObs.hs, state.T, { enabled: deshoalEnabled });
+      if (forcing) {
+        setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
+        activeForcing = forcing;
+      }
+    } else if (activeDayKey && activeDayKey !== 'live') {
+      const d = CONDITION_DAYS.find((x) => x.key === activeDayKey);
+      if (d) setDerivedH0(d.H0, d.label);
+    } else if (activeMonthKey) {
+      const m = getMonthlyOcean(activeMonthKey);
+      if (m) {
+        const forcing = monthForcing(m);
+        setDerivedH0(forcing.H0, `${m.label} p${MONTHLY_OCEAN_PCT}`);
+        activeForcing = forcing;
+      }
+    }
+  }
   // The typical wind for this month and hour sets the chop. After setMonth,
   // which restores the card's own chop. A named day keeps its chop: the day
   // describes the whole morning, wind included.
@@ -2568,7 +2637,9 @@ function syncSun() {
 
 function stepClock(hours) {
   clockLive = false;   // a stepped clock is the reader's own time, not the wall's
-  setClock((activeClockMs ?? Date.now()) + hours * 3600000);
+  setClock((activeClockMs ?? Date.now()) + hours * 3600000, {
+    keepOcean: !!activeDayKey || explicitHeight,
+  });
 }
 
 // Follow the wall clock. Tide, month, sun and wind all move slowly, so twice
@@ -2581,26 +2652,33 @@ setInterval(() => {
 }, CLOCK_LIVE_MS);
 
 // One line for the drawer and the HUD. Says so when the predicted tide is
-// outside the band the model draws, and when the sun is down.
+// outside the band the model draws, where the tide is headed next, when the
+// break goes off its reef, and when the sun is down.
 function clockReadout() {
   if (!activeClock) return null;
   const c = activeClock;
   const sgn = (v) => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)}`;
+  const trend = tideTrendAt(activeClockMs);
+  const nextTxt = trend.next
+    ? `, ${trend.next.kind} ${sgn(trend.next.tideM)} m at ${trend.next.timeLocal}`
+    : '';
   // What is on screen first. A permalink can pin its own #tide= beside the
   // date; then the drawn tide is the pinned one and the prediction is context.
   const drawn = state.tide || 0;
   const pinned = Math.abs(drawn - c.tide.drawn) > 5e-4;
   const tide = pinned
-    ? `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m)`
+    ? `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt})`
     : c.tide.clamped
-      ? `tide ${sgn(c.tide.predicted)} m predicted, drawn ${sgn(c.tide.drawn)} m (model limit)`
-      : `tide ${sgn(c.tide.predicted)} m`;
+      ? `tide ${sgn(c.tide.predicted)} m ${trend.state} predicted, drawn ${sgn(c.tide.drawn)} m (model limit)${nextTxt}`
+      : `tide ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt}`;
+  const rs = currentReefTideStatus(drawn);
+  const reefTxt = rs && !rs.onReef ? ` \u00b7 ${rs.label}` : '';
   const sun = c.daylight
     ? `sun ${c.sun.elevation.toFixed(0)}\u00b0 up at ${c.sun.azimuth.toFixed(0)}\u00b0`
     : (nightLightOn ? 'sun down, lit by the night light' : 'sun down');
   // Under a named day the chop is the day's, so no wind is claimed.
   const wind = (activeWind && !activeDayKey) ? ` \u00b7 typical wind ${activeWind.label}` : '';
-  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide} \u00b7 ${sun}${wind}`;
+  return `${c.date.replace('T', ' ')} PT \u00b7 ${tide}${reefTxt} \u00b7 ${sun}${wind}`;
 }
 
 function setTide(value) {
@@ -2986,6 +3064,7 @@ function setMenuOpen(open) {
   menuToggle.setAttribute('aria-expanded', String(open));
   menuToggle.setAttribute('aria-label', open ? 'Close controls' : 'Open controls');
   if (open) {
+    tideStrip?.resize();
     menuClose.focus();
   } else if (controlDrawer.contains(document.activeElement)) {
     menuToggle.focus();
@@ -3368,7 +3447,16 @@ function initControlUI() {
     const instant = parseClock(clockControl.value);
     if (!Number.isFinite(instant)) return;
     clockLive = false;
-    setClock(instant);
+    setClock(instant, { keepOcean: !!activeDayKey || explicitHeight });
+  });
+  tideStrip = createTideStrip(tideStripCanvas, {
+    tideRange: TIDE_RANGE,
+    onSelectTime: (utcMs, { dragging = false } = {}) => {
+      deferHashSync = Boolean(dragging);
+      clockLive = false;
+      setClock(utcMs, { keepOcean: !!activeDayKey || explicitHeight });
+      if (!dragging && hashSyncReady) syncHash();
+    },
   });
   clockBack?.addEventListener('click', () => stepClock(-1));
   clockFwd?.addEventListener('click', () => stepClock(1));
