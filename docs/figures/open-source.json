@@ -390,6 +390,34 @@
      "status": "known"
     },
     {
+     "id": "fisheye-menu", "when": "Mar 2026", "sort": "2026-03-18",
+     "name": "fisheye-menu",
+     "url": "https://github.com/andyed/fisheye-menu",
+     "maker": "Mind Bending Pixels (Andy Edmonds)",
+     "licence": "MIT",
+     "date_kind": "Repository created 18 March 2026; first commit the day before.",
+     "date_source": "https://api.github.com/repos/andyed/fisheye-menu",
+     "licence_source": "https://github.com/andyed/fisheye-menu/blob/HEAD/LICENSE, read 2026-12-30",
+     "gives": "Menus whose rows grow under the pointer, sized for Fitts's law.",
+     "status": "used",
+     "use": "Draws the top break and camera menus in the simulator, with break row heights weighted by each break's stretch of coast.",
+     "evidence": "web-three/vendor/fisheye/fisheye-menu.js, web-three/js/main.js, web-three/vendor/VENDOR.md"
+    },
+    {
+     "id": "reading-doppler", "when": "Mar 2026", "sort": "2026-03-23",
+     "name": "reading-doppler",
+     "url": "https://github.com/andyed/reading-doppler",
+     "maker": "Mind Bending Pixels (Andy Edmonds)",
+     "licence": "MIT, stated in package.json",
+     "date_kind": "Repository created 23 March 2026; first commit 7 March 2026.",
+     "date_source": "https://api.github.com/repos/andyed/reading-doppler",
+     "licence_source": "https://github.com/andyed/reading-doppler/blob/HEAD/package.json, read 2026-12-30",
+     "gives": "Measures how long each paragraph sits in the top, middle or bottom third of the viewport as a reader scrolls.",
+     "status": "used",
+     "use": "Measures paragraph reading time across the Pleasure Point essay with cookieless, in-memory analytics.",
+     "evidence": "docs/figures/vendor/reading-doppler.js, docs/figures/js/analytics.js, LICENSES.md"
+    },
+    {
      "id": "poseidon", "when": "Jun 2026", "sort": "2026-06-09",
      "name": "Poseidon",
      "url": "https://github.com/owenyuwono/poseidon",

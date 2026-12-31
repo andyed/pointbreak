@@ -72,7 +72,7 @@ public domain. The `*_pp_clip.tif` files are plain spatial subsets in the
 sources' own coordinate systems and carry no ODbL obligation. The full
 downloads under `candidates/*/raw/` are gitignored, not redistributed.
 
-## Third-party code
+## Third-party and studio open-source code
 
 `web-three/vendor/three.module.js` and `web-three/vendor/OrbitControls.js` are
 **three.js**, r170, MIT License, Copyright © 2010-2024 three.js authors.
@@ -84,6 +84,17 @@ pinned version and source URLs.
 https://github.com/iamtechartist/ocean-simulation — the file's header says what
 was kept and what was changed, and carries the full MIT notice. Our changes to
 it are MIT under this repository's [LICENSE](LICENSE).
+
+`web-three/vendor/fisheye/` (`fisheye-core.js`, `fisheye-menu.js`,
+`fisheye-menu.css`) is **fisheye-menu**, 0.1.0 @ `899379e`, MIT License,
+Copyright © 2026 Andy Edmonds. https://github.com/andyed/fisheye-menu — local
+adaptations (per-item base weights, height-scaled font clamps, and a horizontal
+viewport clamp on top-level panels) are noted in `web-three/vendor/VENDOR.md`.
+
+`docs/figures/vendor/reading-doppler.js` is **reading-doppler** (ReadingDoppler
+v0.2.2, build 2026-10-02; paragraph-level reading-time tracker with
+viewport-band decomposition), MIT License, Copyright © 2026 Andy Edmonds.
+https://github.com/andyed/reading-doppler (`package.json` `"license": "MIT"`).
 
 ## Sources that are cited, not redistributed
 
