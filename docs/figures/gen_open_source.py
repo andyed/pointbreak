@@ -49,6 +49,9 @@ CSS = """
   h2 { font-family: Georgia, "Times New Roman", Times, serif; font-weight:400; font-size:clamp(1.5rem,3.6vw,1.9rem);
     color:var(--foam); margin:3.2rem 0 0.8rem; scroll-margin-top:1rem; }
   .intro { max-width:68ch; margin:0 0 0.6rem; }
+  .lead-out { margin-bottom:1.4rem; }
+  kbd { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--foam); border:1px solid var(--teal); border-radius:4px; padding:0 0.35em; }
+  .deck a { color: var(--foam); }
   .entry { display:grid; grid-template-columns: 6.5rem 1fr; gap:0 1.2rem; padding:1.15rem 0;
     border-top:1px solid rgba(230,228,210,0.16); scroll-margin-top:1rem; }
   .when { font-variant-numeric: tabular-nums; font-weight:700; color:var(--foam); font-size:1.05rem; padding-top:0.1rem; }
@@ -158,8 +161,8 @@ def build():
         f'<span><a href="#{e["id"]}"{" class=\"u\"" if e["status"] in ("used", "ours") else ""}>{esc(e["name"])}</a></span></li>'
         for e in dated)
     n_used = sum(e['status'] == 'used' for e in every)
-    desc = ('The open code, research and data a wave model or surf game can stand on, '
-            'from an 1809 wave paper to surf games published this month, with what Pointbreak uses.')
+    desc = ('Pointbreak works out where a wave breaks at Pleasure Point over NOAA\'s seabed grid. '
+            'Its code is open, and this page lists the research, data and code under it.')
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -179,7 +182,10 @@ def build():
 <header>
   <p class="kicker"><a href="./">Pleasure Point</a> · Pointbreak</p>
   <h1>Open source waves and oceanography</h1>
-  <p class="deck">The open code, research and data a wave model or surf game can stand on, from an 1809 wave paper to surf games published this month.</p>
+  <p class="deck"><a href="https://github.com/andyed/pointbreak">Pointbreak</a> works out where a wave breaks at Pleasure Point over NOAA’s seabed grid, without solving the fluid. Its code is MIT.</p>
+  <p class="intro"><b>Try it.</b> Open <a href="sim/web-three/#preset=secondpeak&amp;cam=cliff">Second Peak in the simulator</a> and move the Tide slider, or press <kbd>[</kbd> and <kbd>]</kbd>. The water over the reef gets deeper or shallower, and the line where each wave starts to break moves with it.</p>
+  <p class="intro">The rule is one constant: a wave breaks where its height reaches 0.78 of the depth (<a href="{REPO}shared/model-glsl.js"><code>shared/model-glsl.js</code></a>). The depth is NOAA’s grid plus the tide (<a href="{REPO}web-three/js/bed.js"><code>web-three/js/bed.js</code></a>). What we set by hand for each break is in <a href="{REPO}shared/params.js"><code>shared/params.js</code></a>: the peel angle, how hollow the wave is, and where the reef starts and ends.</p>
+  <p class="intro lead-out">Below is what that stands on, with the other open code, research and data we found for waves.</p>
   <nav class="groups" aria-label="Sections">
 {nav}
     <a href="#by-date">By date</a>

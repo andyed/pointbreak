@@ -5,7 +5,7 @@
   {
    "id": "science",
    "title": "The science",
-   "intro": "Papers and course notes. None of these is code.",
+   "intro": "Papers and course notes.",
    "entries": [
     {
      "id": "gerstner", "when": "1809", "sort": "1809-01",
@@ -13,10 +13,10 @@
      "url": "https://doi.org/10.1002/andp.18090320808",
      "maker": "Franz Josef von Gerstner",
      "licence": "paper, public domain",
-     "date_kind": "“Theorie der Wellen”, Annalen der Physik 32, 412–445, January 1809. The 1802 Prague printing usually cited as the first was not confirmed from a primary source.",
+     "date_kind": "“Theorie der Wellen”, Annalen der Physik 32, 412–445, January 1809. An 1802 Prague printing is often cited as the first; this page dates it by the journal paper.",
      "date_source": "https://api.crossref.org/works/10.1002/andp.18090320808",
      "licence_source": "age of the work",
-     "gives": "An exact wave shape in which each bit of water moves in a circle, so crests are sharper than troughs. Most hand-shaped game waves start from it.",
+     "gives": "An exact wave shape in which each bit of water moves in a circle, so crests are sharper than troughs.",
      "status": "used",
      "use": "The open-ocean swell between sets is a sum of ten of these waves.",
      "evidence": "web-three/js/gerstner-sea.js, included by web-three/js/shaders.js"
@@ -25,10 +25,10 @@
      "id": "mccowan", "when": "1894", "sort": "1894",
      "name": "McCowan, “On the Highest Wave of Permanent Type”",
      "url": "https://github.com/andyed/pointbreak/blob/main/docs/research/SURF_SCIENCE_REFS.md",
-     "link_note": "Link goes to our reference notes; the paper has no DOI we verified.",
+     "link_note": "Link goes to our reference notes; we found no DOI for the paper.",
      "maker": "J. McCowan",
      "licence": "paper, public domain",
-     "date_kind": "Philosophical Magazine, Series 5, 38, 351–358. Verified through secondary sources only.",
+     "date_kind": "Philosophical Magazine, Series 5, 38, 351–358.",
      "date_source": "docs/research/refs.bib (mccowan1894highest)",
      "licence_source": "age of the work",
      "gives": "The rule of thumb that a wave breaks when its height reaches about 0.78 of the water depth. With a seabed and a tide, that rule says where each wave breaks.",
@@ -60,7 +60,7 @@
      "date_kind": "LOOK Laboratory technical report TR-30.",
      "date_source": "docs/research/refs.bib (walker1974recreational)",
      "licence_source": "not code",
-     "gives": "The peel angle: the angle between the crest and the line the breaking point travels along. It decides how fast a surfer has to go to stay ahead of the white water.",
+     "gives": "The peel angle: the angle between the crest and the line the breaking point travels along. The smaller the angle, the faster a surfer has to go to stay ahead of the white water.",
      "status": "used",
      "use": "Each break has a target peel angle.",
      "evidence": "shared/params.js, the alpha value of every preset; docs/MODEL.md"
@@ -95,7 +95,7 @@
      "url": "https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf",
      "maker": "Jerry Tessendorf",
      "licence": "course notes",
-     "date_kind": "The title page reads “Copyright 1999–2004”. Our reference list cites the 2001 edition. The SIGGRAPH course years were not confirmed.",
+     "date_kind": "The title page reads “Copyright 1999–2004”. Our reference list cites the 2001 edition.",
      "date_source": "https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf",
      "licence_source": "not code",
      "gives": "The FFT method for open ocean: build the sea from a wind spectrum, so every wavelength travels at its own speed.",
@@ -131,7 +131,7 @@
      "url": "https://www1.udel.edu/kirby/programs/funwave/funwave.html",
      "maker": "Kirby, Wei, Chen, Kennedy and Dalrymple, University of Delaware",
      "licence": "licence not confirmed, so not listed here as open source",
-     "date_kind": "Technical report CACR-98-06. The year is confirmed by the FUNWAVE-TVD documentation; the month, September, was seen only in a search result.",
+     "date_kind": "Technical report CACR-98-06. The FUNWAVE-TVD documentation gives the year.",
      "date_source": "https://www1.udel.edu/kirby/programs/funwave/funwave_pubs.html",
      "licence_source": "none found",
      "gives": "The first FUNWAVE: waves crossing a real seabed and breaking, computed from the Wei and Kirby equations.",
@@ -143,10 +143,10 @@
      "url": "https://swanmodel.sourceforge.io/",
      "maker": "Delft University of Technology (Booij, Ris and Holthuijsen)",
      "licence": "GNU General Public License, version not stated on the SWAN home page",
-     "date_kind": "Founding paper, Journal of Geophysical Research 104, 7649–7666, 15 April 1999. The first code release date was not found.",
+     "date_kind": "Founding paper, Journal of Geophysical Research 104, 7649–7666, 15 April 1999.",
      "date_source": "https://api.crossref.org/works/10.1029/98JC02622",
      "licence_source": "https://swanmodel.sourceforge.io/home.htm, read 2026-12-30",
-     "gives": "Carries a swell spectrum from deep water to the coast. It answers how much of an offshore swell reaches a given break.",
+     "gives": "Computes how a swell spectrum changes between deep water and the coast: how much of an offshore swell reaches a given break.",
      "status": "known"
     },
     {
@@ -186,7 +186,7 @@
      "licence_source": "https://api.github.com/repos/SasanTV/Celeris, read 2026-12-30",
      "gives": "A Boussinesq solver that runs faster than real time on a graphics card. Shape, breaking and direction all come from one computation.",
      "status": "evaluated",
-     "use": "Read on 11 August 2026 as the approach Pointbreak did not take. Its GPL-3.0 code cannot be copied into an MIT repository.",
+     "use": "Read on 11 August 2026 as the approach Pointbreak did not take. It is GPL-3.0 and Pointbreak is MIT, so we took none of its code.",
      "evidence": "docs/research/SURF_SCIENCE_REFS.md"
     },
     {
@@ -214,7 +214,7 @@
      "url": "https://www.ndbc.noaa.gov/",
      "maker": "NOAA National Data Buoy Center",
      "licence": "US Government work, public domain",
-     "date_kind": "The year the buoy programme moved to NOAA and the first buoy went out. The day the archive went online was not found.",
+     "date_kind": "The year the buoy programme moved to NOAA and the first buoy went out.",
      "date_source": "https://www.ndbc.noaa.gov/ndbc-history.shtml",
      "licence_source": "US Government work",
      "gives": "Measured wind, swell height, period and direction, hour by hour, for decades.",
@@ -242,7 +242,7 @@
      "url": "https://tidesandcurrents.noaa.gov/",
      "maker": "NOAA Center for Operational Oceanographic Products and Services",
      "licence": "US Government work, public domain",
-     "date_kind": "No primary page gave a start date for the service, so it is undated here.",
+     "date_kind": "We found no start date for the service.",
      "date_source": "none found",
      "licence_source": "US Government work",
      "gives": "Tide constituents and datums for each station. With them a page can compute the tide for any minute without asking a server.",
@@ -270,7 +270,7 @@
      "url": "https://www.ncei.noaa.gov/products/coastal-elevation-models",
      "maker": "NOAA National Centers for Environmental Information",
      "licence": "US Government work, public domain",
-     "date_kind": "The year in the grid's file name, monterey_13_navd88_2012. Its publication date was not checked.",
+     "date_kind": "The year in the grid's file name, monterey_13_navd88_2012.",
      "date_source": "data/bathy/README.md",
      "licence_source": "US Government work",
      "gives": "Land and seabed height on one grid, about 10 m between points.",
@@ -468,7 +468,7 @@
   {
    "id": "surf",
    "title": "Surf games and wave models with open source",
-   "intro": "On 30 December 2026 we read the source of 44 surf games. In 9 a seabed decides where or how the wave breaks, and several of those seabeds are made up. In 34 the swell period is not used at all. Two carry survey or buoy data: our own El Niño Surfer, which is not open source, and Surfwave. That reading has not been checked a second time. Games whose source is public but states no licence are not listed.",
+   "intro": "On 30 December 2026 we read the source of 44 surf games, once. In 9 the wave breaks according to a seabed, and several of those seabeds are made up. In 34 the swell period is not used at all. Surfwave builds its sets from buoy readings. Games whose source is public but states no licence are not listed.",
    "counts": "fieldnotes:surf-games/wave-games 44 · fieldnotes:surf-games/seabed-all 9/44 · fieldnotes:surf-games/period-absent 34/44",
    "entries": [
     {
@@ -492,7 +492,7 @@
      "date_kind": "Repository created 10 August 2026; first commit the day before.",
      "date_source": "https://api.github.com/repos/andyed/pointbreak",
      "licence_source": "LICENSES.md",
-     "gives": "Seven breaks at Pleasure Point over the NOAA seabed grid, with the hour's swell from CDIP and the tide from NOAA constituents. It works out where each wave breaks and how the breaking point runs along the crest. It does not solve the fluid, and it is not checked against measured surf.",
+     "gives": "Seven breaks at Pleasure Point over the NOAA seabed grid, with the hour's swell from CDIP and the tide from NOAA constituents. It works out where each wave breaks and how the breaking point runs along the crest. The seabed, swell and tide are measured. The peel angle, the hollowness and one reef shape are set by hand for each break. It does not solve the fluid, and it is not checked against measured surf.",
      "status": "ours"
     },
     {
