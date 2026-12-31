@@ -255,19 +255,32 @@ kind = "feature"
 phase = "backport-2"
 rank = 5
 asked = "that includes tides and seasons"
-docs = ["docs/research/TIDE_FLOOR_2026-09-01.md", "docs/research/PP_CDIP_CLIMATOLOGY.md", "docs/research/PP_SWELL_CLIMATOLOGY.md"]
+docs = ["docs/research/TIDE_FLOOR_2026-09-01.md", "docs/research/PP_CDIP_CLIMATOLOGY.md", "docs/research/PP_SWELL_CLIMATOLOGY.md", "web-three/js/tide-strip.js", "shared/live-weather.js"]
 done_when = [
   { id = "date", text = "A date and hour set the tide, the month's swell and the sun together, where today #tide= and #month= are set separately and by hand" },
   { id = "sweep", text = "Stepping the clock through one tide cycle moves the break as #tide= does, and the page says when a break goes off its reef" },
   { id = "year", text = "Stepping through twelve months shows the winter and summer swell the SC116 climatology gives, including months too small to break" },
 ]
-notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so. Status 2026-12-10: built and on staging in v0.1.0 (web-three/js/clock.js; #date= and a Date and hour control). The date criterion is met. The sweep criterion is partly exercised (stepped at Second Peak; not stepped at a break that goes off its reef). The year criterion is open: there is no month step and the months too small to break are untested. #date=now follows the wall clock since 9b09768. 2026-12-29: what is left: step a tide cycle at a break that goes off its reef (Sharks has the narrowest band), and add a month step or run the twelve months by script. A date still draws the typical month and not the swell of that day; docs/DAY_REPLAY_SPEC.md covers that."
+notes = "This repo's own work, first in the sequence because the rest of the round reads it: wind, sky and sun all need a date. #tide= is clamped to MLLW..MHHW at NOAA 9413450 and #month= uses the p75 monthly height at SC116; the visual model raises some small months to draw a peel, and the clock should say so. Status 2026-12-10: built and on staging in v0.1.0 (web-three/js/clock.js; #date= and a Date and hour control). The date criterion is met. The sweep criterion is partly exercised (stepped at Second Peak; not stepped at a break that goes off its reef). The year criterion is open: there is no month step and the months too small to break are untested. #date=now follows the wall clock since 9b09768. 2026-12-29: what is left: step a tide cycle at a break that goes off its reef (Sharks has the narrowest band), and add a month step or run the twelve months by script. A date still draws the typical month and not the swell of that day; docs/DAY_REPLAY_SPEC.md covers that. 2026-12-31: ecfd1be added shallow-water compound constituents, the interactive 24-hour Monterey tide curve and reef working-band strip (web-three/js/tide-strip.js), and off-reef notices across all seven breaks (tested across Sharks' narrow band in tests/tide-strip.test.js). be8930a added real-time NOAA CO-OPS 9413450 observed water levels ([-1.20, +1.35] m MSL) and storm-surge residual readouts in #day=live&date=now. What is left: the year criterion (month stepping)."
 
 [[item.tide-season-clock.receipt]]
 criterion = "date"
 kind = "commit"
 ref = "1ea4d66"
 at = 2026-12-10
+by = "agent"
+
+[[item.tide-season-clock.receipt]]
+criterion = "sweep"
+kind = "commit"
+ref = "ecfd1be"
+at = 2026-12-31
+by = "agent"
+
+[[item.tide-season-clock.receipt]]
+kind = "commit"
+ref = "be8930a"
+at = 2026-12-31
 by = "agent"
 
 [item.bp-sun-by-date]
@@ -351,6 +364,7 @@ phase = "backport-2"
 rank = 15
 asked = "invest in the roadmaip for pleasurepoint and back port sequence/feature set"
 spec = "docs/OBSERVED_WIND_SPEC.md"
+docs = ["shared/live-weather.js", "web-three/js/wind.js"]
 relates = ["second-peak-season-replay"]
 origin = "TODO.md:2296"
 done_when = [
@@ -358,7 +372,7 @@ done_when = [
   { id = "live", text = "With live conditions on, the wind comes from a named station record beside the SC116 swell" },
   { id = "glassy", text = "A zero-wind state draws a glassy sea, the morning the site is known for" },
 ]
-notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make. Status 2026-12-10: staged in v0.1.0 as climatology, not observation: medians by month and hour from NDBC 46092 (web-three/js/wind.js, data/climatology/pp_wind_hourly.js) set the chop, turn the FFT wind sea, and drive whitecaps (d458ee2) and the crest veil. Glassy criterion met. One-state is partly met: the value-noise ripple and the ten Gerstner trains keep their authored directions. Live is open: no observed wind. Andy, 2026-12-10: \"NE is offshore and clean\", applied in 9164aa0 (a wind is off the land by the break's shore or the regional coast). The fetch factor, the speed-to-chop mapping and the whitecap coverage formula (written from memory, not looked up) are assumptions. 2026-12-29: spec in docs/OBSERVED_WIND_SPEC.md. What is left: live, using the National Weather Service station at Watsonville airport (KWVI), which a web page can read directly, while buoy 46092 and the Monterey tide station cannot serve it; and one-state, by turning the ripple texture and the ten wave trains to the wind."
+notes = "TODO.md 4b, wind and sky as data, has been open since August. Donor: the per-break wind chop and whitecaps on the open sea (src/ocean-water-field.js, src/water-field.js). The wind station is this repo's choice to make. Status 2026-12-10: staged in v0.1.0 as climatology, not observation: medians by month and hour from NDBC 46092 (web-three/js/wind.js, data/climatology/pp_wind_hourly.js) set the chop, turn the FFT wind sea, and drive whitecaps (d458ee2) and the crest veil. Glassy criterion met. One-state is partly met: the value-noise ripple and the ten Gerstner trains keep their authored directions. Live is open: no observed wind. Andy, 2026-12-10: \"NE is offshore and clean\", applied in 9164aa0 (a wind is off the land by the break's shore or the regional coast). The fetch factor, the speed-to-chop mapping and the whitecap coverage formula (written from memory, not looked up) are assumptions. 2026-12-29: spec in docs/OBSERVED_WIND_SPEC.md. What is left: live, using the National Weather Service station at Watsonville airport (KWVI), which a web page can read directly, while buoy 46092 and the Monterey tide station cannot serve it; and one-state, by turning the ripple texture and the ten wave trains to the wind. 2026-12-31: during a live winter storm Andy noted \"so therea are major storms going on right now, i think we're understatiung conditions\"; KWVI was 22 h stale with null windSpeed, so be8930a wired shared/live-weather.js to NWS northern Monterey Bay over-water grid MTR/93,64 (~3 km off Pleasure Point, CORS *) with KMRY/XCDC1/KWVI coastal station fallback and NDBC 46092 climatology fallback, and fixed setClock() so wind updates u_chop under #day=live. What is left: one-state (turning the value-noise ripple and ten Gerstner trains to the wind)."
 
 [[item.bp-wind-data.receipt]]
 criterion = "glassy"
@@ -371,6 +385,13 @@ by = "agent"
 kind = "commit"
 ref = "d458ee2"
 at = 2026-12-10
+by = "agent"
+
+[[item.bp-wind-data.receipt]]
+criterion = "live"
+kind = "commit"
+ref = "be8930a"
+at = 2026-12-31
 by = "agent"
 
 [item.bp-sky]
@@ -757,6 +778,33 @@ ref = "https://andyed.github.io/pointbreak/build.json"
 at = 2026-12-10
 by = "agent"
 
+[item.release-v0-2-0]
+area = "platform"
+title = "v0.2.0 is tagged: live ocean at physical scale, storm fidelity, 24h tide strip, and companion views"
+kind = "release"
+asked = "should we tag a version? ... yes"
+closed = { resolution = "done", at = 2026-12-31, by = "agent" }
+relates = ["tide-season-clock", "bp-wind-data", "bp-ocean-cutaway", "bp-point-plan-map", "live-indicator", "physical-scale-default"]
+notes = "Tagged at 3dbd0a7 with CHANGELOG.md, GitHub Release v0.2.0, gh-pages staging 9ac5311 (build.json version v0.2.0), and live production deployment at mindbendingpixels-www 266b2cd (Cloudflare Pages 75ac886f, https://mindbendingpixels.com/pleasurepoint/)."
+
+[[item.release-v0-2-0.receipt]]
+kind = "commit"
+ref = "3dbd0a7"
+at = 2026-12-31
+by = "agent"
+
+[[item.release-v0-2-0.receipt]]
+kind = "url"
+ref = "https://github.com/andyed/pointbreak/releases/tag/v0.2.0"
+at = 2026-12-31
+by = "agent"
+
+[[item.release-v0-2-0.receipt]]
+kind = "url"
+ref = "https://mindbendingpixels.com/pleasurepoint/"
+at = 2026-12-31
+by = "agent"
+
 # ---- Backlog ----
 
 [item.remove-surfer]
@@ -934,12 +982,19 @@ done_when = [
   { id = "pinned", text = "The card names the commit it was reviewed at" },
   { id = "linked", text = "The README and the essay link to it" },
 ]
-notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail. 2026-12-29: receipt added for 0bac8dd, now on main. No criterion was checked when this receipt was added. What is left: a search of README.md and docs/figures/index.html at 27fae24 found no link to docs/SCORECARD.md, so the linked criterion looks open."
+notes = "Donor: research/rincon/SCORECARD.md and docs/WAVE_MODEL_GUIDE.md section 2. First card written at 1fceb94 on branch docs/essay-short; the README link waits on readme-epic-fail. 2026-12-29: receipt added for 0bac8dd, now on main. No criterion was checked when this receipt was added. What is left: a search of README.md and docs/figures/index.html at 27fae24 found no link to docs/SCORECARD.md, so the linked criterion looks open. 2026-12-31: 94f931e linked docs/SCORECARD.md from README.md and docs/figures/index.html and refreshed the pinned review commit."
 
 [[item.fidelity-scorecard.receipt]]
 kind = "commit"
 ref = "0bac8dd"
 at = 2026-12-11
+by = "agent"
+
+[[item.fidelity-scorecard.receipt]]
+criterion = "linked"
+kind = "commit"
+ref = "94f931e"
+at = 2026-12-31
 by = "agent"
 
 [item.bp-sea-level-protocol]
@@ -1067,13 +1122,76 @@ area = "science"
 title = "An interactive cutaway shows water motion and pressure over the measured bed"
 kind = "feature"
 asked = "backlog the rest"
-notes = "Donor: docs/science/cutaway/ocean-physics.mjs and docs/science/build_cutaway.mjs. This repo has only experiments/aquarium-cutaway-mock.html. The donor's storm globe is large and strains a one-break essay. 2026-12-29: Andy raised the idea on 2026-08-15: \"ideation -- could we visualize forces underwater in pointbreak?\""
+docs = ["experiments/ocean-cutaway.html", "shared/ocean-cutaway-model.js"]
+notes = "Donor: docs/science/cutaway/ocean-physics.mjs and docs/science/build_cutaway.mjs. This repo has only experiments/aquarium-cutaway-mock.html. The donor's storm globe is large and strains a one-break essay. 2026-12-29: Andy raised the idea on 2026-08-15: \"ideation -- could we visualize forces underwater in pointbreak?\". 2026-12-31: built in 098c8db (experiments/ocean-cutaway.html, shared/ocean-cutaway-model.js, tests/ocean-cutaway.test.js) and embedded in the essay and #controlDrawer in dca6a1e. Andy reviewed it live (\"the cutaway is amazing, backlog doing more with that in ENS\", backlogged in mavericks ea80db1d as ocean-cutaway-breaks). What is left before closing: the non-surfer comprehension check in reader."
 done_when = [
   { id = "bed", text = "The cutaway draws a measured section of the Pleasure Point bed, with the water surface from the shared model at the same place and clock." },
   { id = "motion", text = "Water particles move in loops that shrink with depth and flatten near the bed. A test compares their size at three depths with linear wave theory." },
   { id = "reader", text = "A reader can drag to a depth and read the water speed and pressure there with units. One person who does not surf says what it shows without being told." },
   { id = "limit", text = "The caption says that water motion inside the breaking zone is outside the theory used." },
 ]
+
+[[item.bp-ocean-cutaway.receipt]]
+criterion = "bed"
+kind = "commit"
+ref = "098c8db"
+at = 2026-12-31
+by = "agent"
+
+[[item.bp-ocean-cutaway.receipt]]
+criterion = "motion"
+kind = "commit"
+ref = "098c8db"
+at = 2026-12-31
+by = "agent"
+
+[[item.bp-ocean-cutaway.receipt]]
+criterion = "limit"
+kind = "commit"
+ref = "098c8db"
+at = 2026-12-31
+by = "agent"
+
+[[item.bp-ocean-cutaway.receipt]]
+kind = "commit"
+ref = "dca6a1e"
+at = 2026-12-31
+by = "agent"
+
+[item.bp-point-plan-map]
+area = "science"
+title = "A whole-point 2D plan map shows swell rays, refracting fronts and break lines across all seven breaks"
+kind = "feature"
+asked = "lets spit polish /pointbreak and consider alignemnt with ENS as well as cross linking to other open source projects. we do tides well already? let's also think about uptaking a vis or two from ENS"
+docs = ["experiments/point-map.html", "shared/point-map-model.js", "data/model/pp_point_map.js"]
+closed = { resolution = "done", at = 2026-12-31, by = "agent" }
+notes = "Companion 2D plan view inspired by El Niño Surfer's break maps, built over the surveyed NCEI 1/3 arc-sec bathymetry and OSM shoreline from Sewers to Privates (1876826) and embedded in the essay §02 and #controlDrawer (dca6a1e). Interactive swell height, period, direction and Monterey tide sliders update refracting wave rays, phase fronts and H_s·K_s = γ·h break lines across all seven Pleasure Point spots simultaneously."
+done_when = [
+  { id = "grid", text = "The map covers Sewers through Privates on one surveyed NCEI bathymetry and OSM shoreline grid, checked by npm run check:map." },
+  { id = "rays", text = "Swell rays, refracting wave fronts and per-break H_s·K_s = γ·h break lines respond live to height, period, direction and tide, covered by tests/point-map.test.js." },
+  { id = "linked", text = "Embedded in the field-guide essay and linked from the simulator drawer and site bundle." },
+]
+
+[[item.bp-point-plan-map.receipt]]
+criterion = "grid"
+kind = "commit"
+ref = "1876826"
+at = 2026-12-31
+by = "agent"
+
+[[item.bp-point-plan-map.receipt]]
+criterion = "rays"
+kind = "commit"
+ref = "1876826"
+at = 2026-12-31
+by = "agent"
+
+[[item.bp-point-plan-map.receipt]]
+criterion = "linked"
+kind = "commit"
+ref = "dca6a1e"
+at = 2026-12-31
+by = "agent"
 
 [item.bp-seeded-variation]
 area = "water"
@@ -1216,13 +1334,19 @@ title = "Decide whether live and monthly swell are de-shoaled by default, and ho
 kind = "decision"
 asked = "Andy, 2026-12-26: File items 1, 3, 4, 5 unplaced, and add check:swash to deploy-staging"
 origin = "TODO.md:175"
-docs = ["docs/research/FORCING_AUDIT_2026-09-23.md", "docs/SCORECARD.md"]
-notes = "Leftover 4 of the 2026-12-26 cleanup. u_H0 is declared as deep-water height and the shader shoals it at every station. CDIP SC116 waveHs is already the height at the 15.03 m MOP site, so the default live and monthly paths shoal it twice. #deshoal=1 (web-three/js/forcing.js deshoalH0, default off at main.js:297) divides by Ks(T, 15.03 m) first. SCORECARD records up to +7% on monthly heights; the audit's table is period-dependent (about +7% at 15 s, about +10% at 17 s, a small under-force below about 13 s). Turning it on changes every live and monthly permalink and every matched A/B against the old pictures; authored card H0s and typed h0= skip the path. A second convention sits on top: H0 is treated as a set peak while Hs is the mean of the highest third. The audit says the two errors should not be netted silently, so decide them together. 2026-12-29: recommendation, not a decision: turn it on, and state H0 as a set wave with its ratio to the reported height shown, in the same change. The audit's own table gives the over-force as about 2% at 14 s and 10% at 17 s."
+docs = ["docs/research/FORCING_AUDIT_2026-09-23.md", "docs/SCORECARD.md", "shared/cdip.js", "web-three/js/forcing.js"]
+notes = "Leftover 4 of the 2026-12-26 cleanup. u_H0 is declared as deep-water height and the shader shoals it at every station. CDIP SC116 waveHs is already the height at the 15.03 m MOP site, so the default live and monthly paths shoal it twice. #deshoal=1 (web-three/js/forcing.js deshoalH0, default off at main.js:297) divides by Ks(T, 15.03 m) first. SCORECARD records up to +7% on monthly heights; the audit's table is period-dependent (about +7% at 15 s, about +10% at 17 s, a small under-force below about 13 s). Turning it on changes every live and monthly permalink and every matched A/B against the old pictures; authored card H0s and typed h0= skip the path. A second convention sits on top: H0 is treated as a set peak while Hs is the mean of the highest third. The audit says the two errors should not be netted silently, so decide them together. 2026-12-29: recommendation, not a decision: turn it on, and state H0 as a set wave with its ratio to the reported height shown, in the same change. The audit's own table gives the over-force as about 2% at 14 s and 10% at 17 s. 2026-12-31: during a 2.90 m @ 15.4 s storm Andy approved (\"so therea are major storms going on right now, i think we're understatiung conditions\" -> \"YES\") raising the H0 ceiling from 3.0 m to 4.5 m and scaling live SC116 Hs by Rayleigh H_{1/10} = 1.27·Hs (LIVE_SET_PEAK_FACTOR in shared/cdip.js, disclosed in Model readout, commit be8930a). Monthly climatology H0s and #deshoal=1 default remain unchanged pending the full 7-break × 12-month peel-floor table and MODEL.md writeup."
 done_when = [
   { id = "ruling", text = "Andy has chosen, in one decision, whether #deshoal is on by default and whether H0 means a set wave or the average of the highest third. Both answers are written in MODEL.md." },
   { id = "table", text = "Andy decided with a table in view: drawn height at the seven breaks for each month and for one live reading, before and after each change, with any break that crosses its peel floor marked." },
   { id = "applied", text = "The default and the live and monthly labels follow the ruling, and authored cards and typed heights are unchanged. npm test passes." },
 ]
+
+[[item.deshoal-default.receipt]]
+kind = "commit"
+ref = "be8930a"
+at = 2026-12-31
+by = "agent"
 
 [item.one-foam-definition]
 area = "water"
