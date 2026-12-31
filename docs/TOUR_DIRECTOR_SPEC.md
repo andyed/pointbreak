@@ -13,11 +13,8 @@ Today the tour cuts every 24 seconds of simulation time through Drone, Cliff, Fo
 - `web-three/js/main.js`: `TOUR_SHOTS`, `TOUR_CUT_S = 24`, the leg calculation `Math.floor(simTime / TOUR_CUT_S) % 4` in the frame loop, `cutToShot()`, the 0.5 s preset glide (`GLIDE_DURATION_S`, `activeGlide`), and the screensaver's break stepping and zoom.
 - `web-three/js/model-js.js`: the model's state on the CPU. `setEnvAt()` gives the set strength at a place and time, `wavePhaseAt()` the crest's phase, `crestCrossing()` and `m4RideSolve()` where the head is on the break line and when a crest first meets it. `breakMask` marks the section gaps.
 - `docs/CONTROLS.md`: Lookout and POV are measured cameras and stay out of the tour.
-- El Niño Surfer:
-  - `mavericks/src/tour-transition.js`: `TourTransition`, with path styles for climbing wide, sweeping, swooping and going under water; `clampUnderwaterY()` keeps the camera between the bed and the surface; `underwaterTourShot()` and `WAVE_WATCH` look up at a wave going over. The file also picks wildlife to fly past. The wildlife code does not come here.
-  - `mavericks/src/camera.js`: `finishingTourWave()` keeps the shot on a wave until it is spent and hands over as the next face stands up.
 
-**The item's notes are out of date on one point.** They name the game's AUTO camera (`autoPick`, `AUTO_EDIT`) as the donor. On 2026-12-19 that rotation of wide shots was replaced by one chase camera that changes its distance (`AUTO_BREATHE`), and the comment there records why: "players disliked the hard cuts". The parts to reuse are the tour's, listed above.
+**What has to be written:** path styles for climbing wide, sweeping, swooping and going under water; a limit that keeps the camera between the bed and the surface; a view that looks up at a wave going over; and a rule that holds the shot on a wave until it is spent, then hands over as the next face stands up.
 
 ## Approach
 

@@ -31,7 +31,7 @@ So there are at least six definitions of white and three clocks. Tuning one laye
 
 ## Approach
 
-**1. One white.** Bring over `mavericks/src/whitewater-light.js`. It is two short functions: how much light reaches foam facing a given way, and what colour foam is at that light. The game wrote it on 28 December because its foam, its landing splash and its spray "each had their own colour and their own answer to the sun, so where they met they read as three things". Every row in the table calls it, and none sets its own white. Copy the game's rule and its test: no shader multiplies foam colour itself.
+**1. One white.** Write two short functions: how much light reaches foam facing a given way, and what colour foam is at that light. Layers that each set their own colour and their own answer to the sun read as separate things where they meet. Every row in the table calls it, and none sets its own white. Add a test: no shader multiplies foam colour itself.
 
 **2. One age.** Add one function, `foamLife(place, time)`, in `shared/model-glsl.js` beside `breakerLifecycleAtX`. It returns how fresh the foam is, how much is web, and how long since the break. The fade times move there. The first layer, the lingering layer and the solid pieces all read it.
 

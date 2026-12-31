@@ -23,7 +23,6 @@ These are geometry, calculated from the preset values, not measurements of a ren
 - `web-three/js/main.js`: `CAM_PRESETS`, `bakedCoverAim()` (the point on the break line where the head is at the set peak), `updateAim()`, `resize()`, `cutToShot()`, `applyCam()`. The tour's wheel zoom also writes `camera.fov`.
 - `web-three/js/camera-framing.js`: `coverScale()` moves the Cover camera with the drawn wave height; `clearStation()` keeps the cliff camera out of buildings. Pure functions with tests in `tests/camera-framing.test.js`. New framing maths belongs here.
 - `scripts/measure_cover_aim.mjs`: finds the live breaking head from the shader's own `pocket` value and projects it through the page camera. It measures one aspect ratio.
-- El Niño Surfer, `mavericks/src/camera.js`: `titleFov(H, d, aspect)` picks a field of view from the wave height, the distance and the aspect so both the wave's height and a stated length of the wall fit; `fitFov(fov, aspect)` caps the horizontal view at 16:9; `sizeScale(H)` moves closer to small waves. All three are small and depend on nothing but numbers and THREE's degree helpers.
 
 ## Approach
 
@@ -31,8 +30,8 @@ Add one function to `camera-framing.js`, called whenever a shot is posed and whe
 
     frameShot({ fov, aspect, distance, waveHeight, wallLength }) -> fov
 
-1. **Wide windows.** Above 16:9, use `fitFov`: the horizontal view stops growing.
-2. **Upright windows.** Below a landscape aspect, open the vertical field of view until the breaking head plus a stated length of wall fits across the picture, as `titleFov` does. Stop at a limit. Showing the full landscape width on an upright phone would need about 92° for Cliff, which bends the wave, so the target is the breaking section and not the whole landscape view.
+1. **Wide windows.** Above 16:9, the horizontal view stops growing.
+2. **Upright windows.** Below a landscape aspect, open the vertical field of view until the breaking head plus a stated length of wall fits across the picture. Stop at a limit. Showing the full landscape width on an upright phone would need about 92° for Cliff, which bends the wave, so the target is the breaking section and not the whole landscape view.
 3. **Aim.** On an upright screen, aim at the head and not at the middle of the break line. `bakedCoverAim()` already returns the head at the set peak.
 4. **Zoom multiplies on top.** The screensaver zoom keeps dividing whatever field of view this returns.
 
@@ -65,5 +64,5 @@ Second slice: Cover, Lineup and the opening view of the essay's embedded frames.
 
 ## Open decisions
 
-1. **How much wall should an upright phone show?** Recommendation: start from the game's value (3.2 wave heights across 85% of the width) and set it by eye from the table's captures.
-2. **What is the widest allowed vertical view?** Recommendation: 72°, the game's limit, so the first slice reuses a value already in use.
+1. **How much wall should an upright phone show?** Recommendation: start from 3.2 wave heights across 85% of the width and set it by eye from the table's captures.
+2. **What is the widest allowed vertical view?** Recommendation: 72°.

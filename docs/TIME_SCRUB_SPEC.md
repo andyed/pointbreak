@@ -11,7 +11,7 @@ They see a wave throw, press Space, and drag a thin line at the bottom of the pi
 - `web-three/js/main.js`: `state.paused` and `state.speed` (`#speed=`, 0 to 4), with `simTime += dt * state.speed` as the only place the wave clock advances. `setSim(t)` on `__pointbreak` jumps the clock and resets the foam. `#sim=` sets the starting time. Space pauses.
 - `web-three/js/foam-field.js`: the foam that stays on the water. It is a 256 x 256 texture that carries last frame's foam forward, so it depends on what was drawn before. A jump clears it and re-runs 48 steps of 0.5 s, which is the previous 24 s.
 - The wave itself, the open sea and the section shapes are calculated from the time alone.
-- El Niño Surfer's replay bar (`mavericks/src/replay.js` and the replay controls in `mavericks/src/main.js`) has the timeline, frame steps and half, normal and double speed. It plays a recording, so the controls carry over and its storage does not.
+- There is no timeline, frame step or speed button yet.
 
 ## The problem to solve
 

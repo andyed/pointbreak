@@ -10,8 +10,7 @@ Proposed v1 · 17 December 2026 · Pointbreak and El Niño Surfer
 > nothing is saved. The three channels, their limits and the link keys below
 > still describe what was built; every statement that El Niño Surfer exposes
 > profiles or fine controls in Settings is withdrawn, including the "El Niño
-> Surfer integration" section. The game's current design is its own
-> `docs/plans/BREAKING_WATER.md`.
+> Surfer integration" section.
 >
 > Whether Pointbreak should keep a viewer control has not been reviewed since.
 > Treat the Pointbreak sections as a proposal, not a decision.
@@ -182,8 +181,7 @@ Avoid a permanently denser ocean grid.
 Use the game's own wave columns, contact geometry, foam history and wave
 emitters. Keep the board, danger cues and lip readable through the tube
 and at low camera angles. Preserve rider contact, collision, judging,
-input and replay data. The companion implementation plan lives in the
-El Niño Surfer repository at `docs/plans/BREAKING_WATER.md`.
+input and replay data.
 
 ## Acceptance and rollout
 

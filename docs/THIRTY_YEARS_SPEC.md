@@ -15,7 +15,7 @@ Second Peak at a middle tide may show very little change. That is a result, and 
 - **Depth in one place.** `applyBed()` in `web-three/js/bed.js` sets the water level as `MSL_ABOVE_NAVD88 + tide` (0.905 m plus the tide). The bakes of the break line, the depth and the wave's travel use the same sum. A rise added there reaches the wave model and the drawn sea together.
 - **The tide clamp.** Tide is limited to 0.764 m, the mean of the higher high waters. A rise added through the tide would be clipped at high tide, which is when it matters.
 - **The reef's fitted top.** The fitted reef is limited to stay under low water (`REEF_CREST_CEIL_EL`). If that limit moves with the sea, the reef grows with it and the comparison means nothing.
-- **Method in the game's repository.** `mavericks/docs/plans/SEA_LEVEL_BREAK_SENSITIVITY.md`: add the rise to the physical depth before the waves are calculated, fit the reef once at the baseline, use stated steps, and report changes smaller than the grid or the fit can resolve as unresolved.
+- **Method.** Add the rise to the physical depth before the waves are calculated, fit the reef once at the baseline, use stated steps, and report changes smaller than the grid or the fit can resolve as unresolved.
 - **Published figures**, already in the item's notes with page links: the state's 2024 guidance for Monterey (Intermediate scenario, about 19 cm from 2026 to 2056), and the 2025 surfing vulnerability report for First and Second Peak.
 
 ## Approach
