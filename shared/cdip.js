@@ -70,8 +70,16 @@ export function cachedOcean() {
 // the swell — is now qualified: the reef owns spot identity, but a ~15–30°
 // seasonally and period-structured incident band modulates the peel. Wiring it
 // is gated on the reef owning the break line, Track 1.)
+// Rayleigh H_{1/10} / H_{1/3} ratio (Longuet-Higgins 1952). The wave shader's
+// set envelope modulates amplitude across [0.15, 1.0] (mean 0.575, upper-third
+// mean 0.927), so u_H0 represents the set-peak wave height rather than the bulk
+// significant wave height Hs. Scaling live SC116 Hs by 1.27 makes the upper
+// third of waves draw near ~1.18·Hs (~Hs across the active set) while set peaks
+// reach H_{1/10}, instead of capping the 1-in-167 s set peak at Hs.
+export const LIVE_SET_PEAK_FACTOR = 1.27;
+
 export function applyOcean(state, o) {
-  state.H0 = Math.min(3.0, Math.max(0.4, o.hs));
+  state.H0 = Math.min(4.5, Math.max(0.4, o.hs));
   state.T = Math.min(18, Math.max(8, o.tp));
   // INERT field: nothing reads this yet. It exists so the observation survives
   // to the point where Track 3c can wire it, instead of being dropped here

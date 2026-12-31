@@ -65,13 +65,17 @@ import {
   resolveRegionBounds, clampTargetToRegion, clampEyeToRegion,
   stepBoundedFlyMotion, enforceOrbitRegionBounds,
 } from './camera-controls.js';
-import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean } from '../../shared/cdip.js';
+import { fetchTodaysOcean, cachedOcean, applyOcean, describeOcean, LIVE_SET_PEAK_FACTOR } from '../../shared/cdip.js';
+import {
+  fetchLiveWind, cachedLiveWind, fetchLiveWaterLevel, cachedLiveWaterLevel,
+  clampLiveWaterLevel, LIVE_WATER_RANGE,
+} from '../../shared/live-weather.js';
 import { readHashParams, readSceneParams, shouldShowControls, parseSpeedParam, parseFidelityLook,
          writeHashParams, needsReloadForHash, isWaterOnlyEdit, ROUND_TRIP_PARAMS,
          parseWrapWidth, wrapWidthSeconds, parseVisualGain } from './url-params.js';
 import { foamLook } from './foam-rolls.js';
 import { ORIGINAL_INTENT, waterIntentFromParams, waterIntentToParams, resolveWaterIntent,
-         isOriginalWater, waterIntentLabel } from './water-detail.js';
+         isOriginalWater, waterIntentLabel, selectWaterProfile } from './water-detail.js';
 import { create as createFisheyeMenu } from '../vendor/fisheye/fisheye-menu.js';
 import { PP_GEO_DATA } from '../../data/model/pp_geo_profiles.js';
 import {
@@ -305,9 +309,29 @@ let liveSpotKey = null;     // preserve the selected reef in a live-ocean permal
 // (the drawer's long form) so the badge can age the reading as the page stays
 // open: 'loading' until the fetch lands, then 'ok' or 'down'.
 let liveObs = null;
+let liveWindObs = null;
+let liveWaterObs = null;
 let liveStatus = null;
+let explicitFog = false;
+let liveAutoFog = false;
 const LIVE_STALE_MS = 2 * 3600 * 1000; // older than this, the badge says how old
+const LIVE_WEATHER_REFRESH_MS = 10 * 60 * 1000;
 const NARROW_BAR = matchMedia('(max-width: 700px)'); // style.css top-bar breakpoint
+
+function isLiveRealtime() {
+  return activeDayKey === 'live' && clockLive;
+}
+
+function activeLiveWaterClamp() {
+  if (!isLiveRealtime() || !liveWaterObs || !Number.isFinite(liveWaterObs.waterLevelM)) return null;
+  return clampLiveWaterLevel(liveWaterObs.waterLevelM, LIVE_WATER_RANGE);
+}
+
+function expectedClockTide() {
+  if (!activeClock) return 0;
+  const lw = activeLiveWaterClamp();
+  return lw ? lw.drawn : activeClock.tide.drawn;
+}
 
 function monthForcing(m) {
   return derivedOceanForcing(m.hsP75, state.T, { enabled: deshoalEnabled, legacyH0: m.H0 });
@@ -1114,6 +1138,13 @@ let riderLookaheadM = 0;
 // kept as intent (profile + differences). The fragment is its only store.
 // Crest and foam are optical only. Spray is still reserved.
 let waterIntent = ORIGINAL_INTENT;
+let waterExplicit = false;
+let liveAutoWaterIntent = null;
+function effectiveWaterIntent() {
+  return (!waterExplicit && activeDayKey === 'live' && liveAutoWaterIntent)
+    ? liveAutoWaterIntent
+    : waterIntent;
+}
 // A fragment with no valid water key means Original, so deleting the keys
 // from the URL returns to the shipped image rather than keeping a stale look.
 let crestEdge = null;
@@ -1125,8 +1156,8 @@ let frameLoopStarted = false;
 let wantFoamRolls = false;
 let waterMaterialOther = null, waterOtherReady = null;   // the FOAM_ROLLS twin of `mat`
 function updateFoamLook() {
-  foamPreset = state.preset;
-  const { foam, width } = foamLook(foamPreset, resolveWaterIntent(waterIntent));
+  foamPreset = state.preset || liveSpotKey;
+  const { foam, width } = foamLook(foamPreset, resolveWaterIntent(effectiveWaterIntent()));
   uniforms.uFoamRoll.value.set(foam, width);
   wantFoamRolls = foam > 0;
   if (bootCompiling && !frameLoopStarted) return;   // applied when the loop starts
@@ -1159,9 +1190,9 @@ function swapWaterMaterial() {
     if (isOn(target) === wantFoamRolls) waterMesh.material = target;
   });
 }
-function setWaterIntentFromHash(h) {
-  waterIntent = waterIntentFromParams(h) ?? ORIGINAL_INTENT;
-  requestedCrest = resolveWaterIntent(waterIntent).crest;
+function syncWaterDetail() {
+  const activeIntent = effectiveWaterIntent();
+  requestedCrest = resolveWaterIntent(activeIntent).crest;
   if (requestedCrest && !crestEdge) {
     crestEdge = createCrestEdge(THREE, uniforms, mat.defines, STAGE_Z0);
     world.add(crestEdge);
@@ -1176,6 +1207,43 @@ function setWaterIntentFromHash(h) {
   }
   if (crestEdge) crestEdge.visible = crestEdgeReady && requestedCrest > 0;
   updateFoamLook();
+}
+function setWaterIntentFromHash(h) {
+  const parsed = waterIntentFromParams(h);
+  waterExplicit = parsed !== null;
+  waterIntent = parsed ?? ORIGINAL_INTENT;
+  syncWaterDetail();
+}
+function syncLiveAtmosphere() {
+  if (activeDayKey !== 'live') return;
+  const hs = Number.isFinite(liveObs?.hs) ? liveObs.hs : 0;
+  const windMps = isLiveRealtime() && Number.isFinite(liveWindObs?.speed)
+    ? liveWindObs.speed
+    : (Number.isFinite(activeWind?.speed) ? activeWind.speed : 0);
+  const sky = isLiveRealtime() && Number.isFinite(liveWindObs?.skyCover)
+    ? liveWindObs.skyCover
+    : null;
+  if (hs >= 1.9 || windMps >= 8.0) {
+    liveAutoWaterIntent = selectWaterProfile('big-day');
+  } else if (hs >= 1.0 || windMps >= 4.5) {
+    liveAutoWaterIntent = selectWaterProfile('natural');
+  } else {
+    liveAutoWaterIntent = ORIGINAL_INTENT;
+  }
+  if (!waterExplicit) syncWaterDetail();
+  if (!explicitFog) {
+    const stormAir = (sky !== null && sky >= 85 && (hs >= 1.6 || windMps >= 6.0))
+      || (hs >= 2.2 && windMps >= 7.0);
+    if (stormAir) {
+      const windBoost = Math.min(0.55, Math.max(0, (windMps - 6.0) * 0.08));
+      const swellBoost = Math.min(0.35, Math.max(0, (hs - 1.8) * 0.18));
+      state.fog = Math.round((1.55 + windBoost + swellBoost) * 10) / 10;
+      liveAutoFog = true;
+    } else if (liveAutoFog) {
+      state.fog = 1;
+      liveAutoFog = false;
+    }
+  }
 }
 // A4: the player's line on the face, 0 = out on the shoulder, 1 = in the
 // pocket. null until someone actually steers, so the rider keeps his automatic
@@ -1947,11 +2015,16 @@ function liveBadge(now = Date.now()) {
   const h = Math.round(ageMs / 3600000);
   const age = old ? (h >= 48 ? `${Math.round(h / 24)} d old` : `${h} h old`) : null;
   let tidePart = '';
+  let windPart = '';
   if (activeClock && Number.isFinite(activeClockMs)) {
-    const tVal = activeClock.tide.predicted;
+    const lw = activeLiveWaterClamp();
+    const tVal = lw ? lw.observed : activeClock.tide.predicted;
     const trend = tideTrendAt(activeClockMs);
     const sgn1 = `${tVal >= 0 ? '+' : '\u2212'}${Math.abs(tVal).toFixed(1)}`;
     tidePart = ` · ${sgn1} m ${trend.arrow}`;
+    if (activeWind?.observed && activeWind.speed >= 5.5) {
+      windPart = ` · ${activeWind.label.replace(/\s*\(gusts[^)]*\)/, '')}`;
+    }
   }
   // Phone width (the CSS breakpoint): height, compact tide + trend, and age once it matters.
   // The period, the reading's clock time and "cached" go to the tooltip and
@@ -1962,7 +2035,7 @@ function liveBadge(now = Date.now()) {
       cls: old || liveObs.stale ? 'is-stale' : '',
     };
   }
-  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s${tidePart} · ${hhmm}`;
+  let text = `Live · ${liveObs.hs.toFixed(1)} m · ${Math.round(liveObs.tp)} s${tidePart}${windPart} · ${hhmm}`;
   if (age) text += ` · ${age}`;
   if (liveObs.stale) text += ' · cached';
   return { text, cls: old || liveObs.stale ? 'is-stale' : '' };
@@ -2100,6 +2173,8 @@ function syncControlUI() {
     clockMs: activeClockMs,
     clockActive: Boolean(activeClock),
     manualTideM: state.tide || 0,
+    drawnTideM: state.tide || 0,
+    observedTideM: activeLiveWaterClamp()?.observed ?? null,
     spotKey: state.preset || liveSpotKey || state.geoSpot,
     H0: state.H0,
     T: state.T,
@@ -2109,9 +2184,14 @@ function syncControlUI() {
   if (tideControl) tideControl.value = String(state.tide || 0);
   if (tideValue) {
     const tide = state.tide || 0;
+    const lw = activeLiveWaterClamp();
+    const surge = lw && activeClock ? lw.observed - activeClock.tide.predicted : 0;
+    const surgeTxt = lw && Math.abs(surge) >= 0.05
+      ? ` (${surge >= 0 ? '+' : '\u2212'}${Math.abs(surge).toFixed(2)} m surge)`
+      : '';
     const rs = currentReefTideStatus(tide);
     const offTxt = rs && !rs.onReef ? ` · ${rs.shortLabel}` : '';
-    tideValue.textContent = `${tide >= 0 ? '+' : '\u2212'}${Math.abs(tide).toFixed(2)} m · ${tideLabel(tide)}${offTxt}`;
+    tideValue.textContent = `${tide >= 0 ? '+' : '\u2212'}${Math.abs(tide).toFixed(2)} m · ${tideLabel(tide)}${surgeTxt}${offTxt}`;
   }
   if (fogControl) fogControl.value = String(state.fog ?? 1);
   if (fogValue) {
@@ -2265,9 +2345,11 @@ function refreshHUD() {
     const sizeK = state.H0 / 1.5;
     const clampNote = sizeK < 0.55 ? ' · foam size ×0.55 floor'
       : sizeK > 1.6 ? ' · foam size ×1.6 ceiling' : '';
+    const forcingNote = activeForcing ? describeForcing(activeForcing, state.H0) : '';
+    const fmtT = Number.isInteger(state.T) ? String(state.T) : state.T.toFixed(1);
     hudSwell.textContent =
-      `${state.H0.toFixed(1)} m (${ft.toFixed(1)} ft) · T ${state.T} s · display ${getVis()}×${clampNote}`
-      + (activeForcing?.corrected ? ` · ${describeForcing(activeForcing, state.H0)}` : '');
+      `${state.H0.toFixed(1)} m (${ft.toFixed(1)} ft) · T ${fmtT} s · display ${getVis()}×${clampNote}`
+      + (forcingNote ? ` · ${forcingNote}` : '');
   }
   // THE CLAMP MUST NOT BE SILENT. When the peel floor binds, the height on
   // screen is not the height the climatology asked for, and a reader who
@@ -2353,10 +2435,20 @@ function clearActiveDay() {
   liveOceanRevision++;
   liveSpotKey = null;
   liveObs = null;
+  liveWindObs = null;
+  liveWaterObs = null;
   liveStatus = null;
   activeForcing = null;
   activeDayLabel = null;
   activeDayKey = null;
+  if (liveAutoFog) {
+    state.fog = 1;
+    liveAutoFog = false;
+  }
+  if (liveAutoWaterIntent) {
+    liveAutoWaterIntent = null;
+    syncWaterDetail();
+  }
 }
 
 // A month owns H0 and nothing else, so only an H0 change (or a new site) can
@@ -2562,7 +2654,8 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
   if (!Number.isFinite(utcMs)) return null;
   activeClockMs = utcMs;
   activeClock = clockState(utcMs, { tideRange: TIDE_RANGE });
-  if (!keepTide) state.tide = activeClock.tide.drawn;
+  const lw = activeLiveWaterClamp();
+  if (!keepTide) state.tide = lw ? lw.drawn : activeClock.tide.drawn;
   // Tide first, then the month: setMonth decides the peel floor against the
   // tide it finds (same order as the hash parser). When keepOcean preserves an
   // active derived ocean (live nowcast, condition day, or pinned month) across
@@ -2572,7 +2665,9 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
   } else if (!keepTide && !explicitHeight) {
     if (activeDayKey === 'live' && liveObs) {
       const spot = state.preset || liveSpotKey;
-      const forcing = derivedOceanForcing(liveObs.hs, state.T, { enabled: deshoalEnabled });
+      const forcing = derivedOceanForcing(liveObs.hs, state.T, {
+        enabled: deshoalEnabled, setPeakFactor: LIVE_SET_PEAK_FACTOR,
+      });
       if (forcing) {
         setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
         activeForcing = forcing;
@@ -2589,15 +2684,16 @@ function setClock(utcMs, { keepTide = false, keepOcean = false } = {}) {
       }
     }
   }
-  // The typical wind for this month and hour sets the chop. After setMonth,
-  // which restores the card's own chop. A named day keeps its chop: the day
-  // describes the whole morning, wind included.
+  // Wind sets chop whenever no authored condition-day claims its own fixed morning:
+  // in real-time Live mode, observed Monterey Bay marine wind takes precedence over
+  // the NDBC 46092 hourly climatology.
   const pr = state.geoSpot ? PP_GEO_DATA.profiles[state.geoSpot] : null;
-  activeWind = windState(utcMs, pr);
-  if (!activeDayKey) {
+  activeWind = windState(utcMs, pr, isLiveRealtime() ? liveWindObs : null);
+  if (!activeDayKey || activeDayKey === 'live') {
     state.chop = activeWind.chop;
     if (uniforms?.u_chop) uniforms.u_chop.value = state.chop;
   }
+  syncLiveAtmosphere();
   refreshHUD();
   return activeClock;
 }
@@ -2616,7 +2712,7 @@ function syncSun() {
   uniforms.u_sunUp.value = clockSun ? Math.max(sunVisibility(activeClock.sun.elevation), night) : 1;
   // The wind sea runs downwind. Recomputed here, not cached from setClock,
   // because a preset change turns the stage under the same compass wind.
-  if (activeClock && pr) activeWind = windState(activeClockMs, pr);
+  if (activeClock && pr) activeWind = windState(activeClockMs, pr, isLiveRealtime() ? liveWindObs : null);
   uniforms.u_windDir.value.fromArray((activeWind && pr) ? activeWind.stageDir : AUTHORED_WIND_STAGE);
   // The veil takes its strength from the clock's wind; #veil= overrides it
   // (an instrument: it works with the clock off, on the authored wind).
@@ -2665,19 +2761,36 @@ function clockReadout() {
   // What is on screen first. A permalink can pin its own #tide= beside the
   // date; then the drawn tide is the pinned one and the prediction is context.
   const drawn = state.tide || 0;
-  const pinned = Math.abs(drawn - c.tide.drawn) > 5e-4;
-  const tide = pinned
-    ? `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt})`
-    : c.tide.clamped
-      ? `tide ${sgn(c.tide.predicted)} m ${trend.state} predicted, drawn ${sgn(c.tide.drawn)} m (model limit)${nextTxt}`
-      : `tide ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt}`;
+  const lw = activeLiveWaterClamp();
+  const expTide = expectedClockTide();
+  const pinned = Math.abs(drawn - expTide) > 5e-4;
+  let tide;
+  if (pinned) {
+    tide = `tide ${sgn(drawn)} m pinned (predicted ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt})`;
+  } else if (lw) {
+    const surge = lw.observed - c.tide.predicted;
+    const surgePart = Math.abs(surge) >= 0.03
+      ? `${sgn(surge)} m surge over ${sgn(c.tide.predicted)} m ${trend.state} tide`
+      : `predicted ${sgn(c.tide.predicted)} m ${trend.state}`;
+    const clampPart = lw.clamped ? `, drawn ${sgn(lw.drawn)} m (model limit)` : '';
+    tide = `water ${sgn(lw.observed)} m observed (${surgePart}${clampPart}${nextTxt})`;
+  } else if (c.tide.clamped) {
+    tide = `tide ${sgn(c.tide.predicted)} m ${trend.state} predicted, drawn ${sgn(c.tide.drawn)} m (model limit)${nextTxt}`;
+  } else {
+    tide = `tide ${sgn(c.tide.predicted)} m ${trend.state}${nextTxt}`;
+  }
   const rs = currentReefTideStatus(drawn);
   const reefTxt = rs && !rs.onReef ? ` \u00b7 ${rs.label}` : '';
   const sun = c.daylight
     ? `sun ${c.sun.elevation.toFixed(0)}\u00b0 up at ${c.sun.azimuth.toFixed(0)}\u00b0`
     : (nightLightOn ? 'sun down, lit by the night light' : 'sun down');
-  // Under a named day the chop is the day's, so no wind is claimed.
-  const wind = (activeWind && !activeDayKey) ? ` \u00b7 typical wind ${activeWind.label}` : '';
+  // Under an authored condition-day the chop is the day's; otherwise report
+  // observed marine wind (when live) or the climatological wind.
+  const wind = (activeWind && (!activeDayKey || activeDayKey === 'live'))
+    ? (activeWind.observed
+        ? ` \u00b7 wind ${activeWind.label} (${activeWind.source}${activeWind.stale ? ', cached' : ''})`
+        : ` \u00b7 typical wind ${activeWind.label}`)
+    : '';
   return `${c.date.replace('T', ' ')} PT \u00b7 ${tide}${reefTxt} \u00b7 ${sun}${wind}`;
 }
 
@@ -2709,8 +2822,10 @@ const FOG_MIN = 0.3;
 function setFog(value) {
   const v = Number(value);
   if (!Number.isFinite(v)) return;
-  state.fog = Math.min(Math.max(v, FOG_MIN), 8);
+  explicitFog = false;
+  liveAutoFog = false;
   clearActiveDay();
+  state.fog = Math.min(Math.max(v, FOG_MIN), 8);
   refreshHUD();
 }
 
@@ -2808,7 +2923,7 @@ function showBreakToast() {
   const sgn = (v) => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)}`;
   document.getElementById('breakToastSub').textContent = c
     ? `${c.date.slice(11)} \u00b7 tide ${sgn(state.tide || 0)} m`
-      + (activeWind && !activeDayKey ? ` \u00b7 wind ${activeWind.label}` : '')
+      + (activeWind && (!activeDayKey || activeDayKey === 'live') ? ` \u00b7 wind ${activeWind.label}` : '')
     : '';
   breakToast.hidden = false;
   // Next frame, so the opacity transition runs from 0.
@@ -3528,7 +3643,7 @@ function frame(now) {
 
   resize();
   uniforms.u_time.value = simTime;
-  if (state.preset !== foamPreset) updateFoamLook();
+  if ((state.preset || liveSpotKey) !== foamPreset) updateFoamLook();
   if (crestEdge?.visible) {
     // Bound the strip to the linear core, including after a quality change.
     const half = Math.min(MAX_HALF_COLUMNS, Math.floor(285 / uniforms.u_cell.value.x));
@@ -4085,6 +4200,35 @@ function frame(now) {
 // both come here. `revision` is the liveOceanRevision the caller claimed, so a
 // fetch that lands after the reader moved on is dropped. `typedH0` is an
 // explicit #h0= that the live height must not overwrite.
+function refreshLiveWeather(liveRevision) {
+  fetchLiveWind()
+    .catch(() => cachedLiveWind())
+    .then((w) => {
+      if (!w || liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
+      liveWindObs = w;
+      if (activeClock && Number.isFinite(activeClockMs)) {
+        setClock(activeClockMs, { keepTide: true, keepOcean: true });
+      } else {
+        syncLiveAtmosphere();
+        refreshHUD();
+      }
+    })
+    .catch(() => { /* falls back silently to wind.js climatology */ });
+
+  fetchLiveWaterLevel()
+    .catch(() => cachedLiveWaterLevel())
+    .then((wl) => {
+      if (!wl || liveRevision !== liveOceanRevision || activeDayKey !== 'live') return;
+      liveWaterObs = wl;
+      if (activeClock && Number.isFinite(activeClockMs)) {
+        setClock(activeClockMs, { keepTide: !clockLive, keepOcean: true });
+      } else {
+        refreshHUD();
+      }
+    })
+    .catch(() => { /* falls back silently to clock.js predicted tide */ });
+}
+
 function startLiveOcean(revision, typedH0 = NaN) {
   const liveRevision = revision;
   activeDayKey = 'live';
@@ -4092,6 +4236,7 @@ function startLiveOcean(revision, typedH0 = NaN) {
   liveObs = null;
   liveStatus = 'loading';
   activeDayLabel = 'live · loading';
+  refreshLiveWeather(liveRevision);
   // Today's ocean at Pleasure Point (MOP SC116 nowcast, CORS verified).
   // Async by nature; applies when it lands. Offline it falls back to the
   // localStorage cache, and with no cache it quietly keeps the preset —
@@ -4112,7 +4257,9 @@ function startLiveOcean(revision, typedH0 = NaN) {
       clearActiveMonth();
       // The nowcast is a derived ocean like any other. A 0.6 m summer
       // morning at Sewers collapses the peel exactly the way August does.
-      const forcing = derivedOceanForcing(o.hs, state.T, { enabled: deshoalEnabled });
+      const forcing = derivedOceanForcing(o.hs, state.T, {
+        enabled: deshoalEnabled, setPeakFactor: LIVE_SET_PEAK_FACTOR,
+      });
       if (!forcing) throw new Error('invalid live forcing');
       if (Number.isFinite(typedH0)) {
         // The async fetch must respect the same explicit override as months.
@@ -4123,6 +4270,7 @@ function startLiveOcean(revision, typedH0 = NaN) {
         setDerivedH0(forcing.H0, `live SC116 nowcast`, spot);
         activeForcing = forcing;
       }
+      syncLiveAtmosphere();
       refreshHUD();
     })
     .catch(() => {
@@ -4131,6 +4279,10 @@ function startLiveOcean(revision, typedH0 = NaN) {
       activeDayLabel = 'live unavailable'; refreshHUD();
     });
 }
+
+setInterval(() => {
+  if (activeDayKey === 'live' && clockLive) refreshLiveWeather(liveOceanRevision);
+}, LIVE_WEATHER_REFRESH_MS);
 
 function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } = {}) {
   setVisualGain(h.get('vis'), { refresh: false });
@@ -4233,9 +4385,12 @@ function applyLiveParams(h, { shapeChanged = false, instant = !hashSyncReady } =
   // Fog rides on the day the way #tide= does: the day names a whole morning,
   // and an explicit value in the permalink is the author's own air — parsed
   // after the day block so the specific number wins.
+  explicitFog = h.has('fog');
   if (h.has('fog')) {
     const v = parseFloat(h.get('fog'));
     if (Number.isFinite(v) && v <= 8) state.fog = Math.max(v, FOG_MIN);
+  } else if (activeDayKey === 'live') {
+    syncLiveAtmosphere();
   }
   if (h.has('bank')) {
     const v = parseFloat(h.get('bank'));
@@ -4605,7 +4760,7 @@ function currentHashSnapshot() {
     h0: (activeDayKey || activeMonthKey) && !explicitHeight ? null : state.H0?.toFixed(3),
     // Under the clock the tide is the date's own; pinning it as well would
     // make the date unfalsifiable on reload (same rule as h0 under a month).
-    tide: (activeClock && state.tide === activeClock.tide.drawn) ? null
+    tide: (activeClock && Math.abs((state.tide || 0) - expectedClockTide()) < 5e-4) ? null
       : (state.tide ? state.tide.toFixed(3) : null),
     // A day claims the air like it claims the ocean: under a named day the
     // fog values are the day's own, and writing them as well would pin the
@@ -4867,11 +5022,22 @@ window.__pointbreak = {
   setLandSkip: (m) => { uniforms.u_landSkipM.value = m; },
   setFidelityLook: (look) => { uniforms.u_fidelityLook.value = parseFidelityLook(look); },
   waterDetail: () => {
-    const requested = resolveWaterIntent(waterIntent);
-    return { intent: waterIntent, label: waterIntentLabel(waterIntent), requested, original: isOriginalWater(requested),
+    const active = effectiveWaterIntent();
+    const requested = resolveWaterIntent(active);
+    return { intent: active, userIntent: waterIntent,
+      auto: !waterExplicit && activeDayKey === 'live' && Boolean(liveAutoWaterIntent),
+      label: waterIntentLabel(active), requested, original: isOriginalWater(requested),
       activeCrest: requestedCrest, activeFoam: uniforms.u_froth.value ? requested.foam : 0,
       foamRelief: uniforms.uFoamRoll.value.x, calibration: 'crest-v1-foam-v1' };
   },
+  liveWeather: () => ({
+    swell: liveObs,
+    wind: liveWindObs,
+    waterLevel: liveWaterObs,
+    activeWind,
+    waterClamp: activeLiveWaterClamp(),
+    forcing: activeForcing,
+  }),
   setCurl: (on) => { uniforms.u_curl.value = on ? 1 : 0; },
   // Birth ramp, for in-session A/B (MEASUREMENT_LESSONS 2): width fraction of
   // LAM, lead fraction, rag amplitude. Non-finite / negative inputs are ignored.

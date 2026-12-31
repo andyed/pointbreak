@@ -121,20 +121,54 @@ export function windStageDir(fromDeg, profile) {
   return (Number.isFinite(len) && len > 0) ? [v[0] / len, v[1] / len] : [...AUTHORED_WIND_STAGE];
 }
 
-// Everything the page needs for one instant at one break.
-export function windState(utcMs, profile) {
-  const w = windAt(utcMs);
-  const fetch = profile ? fetchFactor(w.from, profile) : 1;
-  const atBreak = w.speed * fetch;
+// Everything the page needs for one instant at one break. When `observed`
+// carries a live marine reading ({ speed, from, gust, skyCover, source, stale }),
+// it replaces the climatological median while keeping the same directional
+// shelter, fetch, veil, whitecap and chop physics; when omitted or null, the
+// output is the pure NDBC 46092 hourly climatology.
+export function windState(utcMs, profile, observed = null) {
+  const clim = windAt(utcMs);
+  const hasObs = Boolean(observed && Number.isFinite(observed.speed) && observed.speed >= 0);
+  if (!hasObs) {
+    const fetch = profile ? fetchFactor(clim.from, profile) : 1;
+    const atBreak = clim.speed * fetch;
+    return {
+      ...clim, fetch, atBreak,
+      chop: chopFromWind(atBreak),
+      offshore: offshoreness(clim.from, profile),
+      veil: veilStrength(clim.speed, clim.from, profile),
+      // Whitecaps: the fetch-limited wind at the break, the buoy's in open water.
+      capNear: whitecapCoverage(atBreak),
+      capFar: whitecapCoverage(clim.speed),
+      stageDir: profile ? windStageDir(clim.from, profile) : [...AUTHORED_WIND_STAGE],
+      label: `${compassPoint(clim.from)} ${clim.speed.toFixed(1)} m/s`,
+    };
+  }
+  const dirKnown = Number.isFinite(observed.from);
+  const from = dirKnown ? mod360(observed.from) : clim.from;
+  const speed = observed.speed;
+  const gust = Number.isFinite(observed.gust) && observed.gust >= speed ? observed.gust : null;
+  const fetch = profile ? fetchFactor(from, profile) : 1;
+  const atBreak = speed * fetch;
+  const gustNote = gust && gust - speed >= 1.5 ? ` (gusts ${gust.toFixed(0)})` : '';
   return {
-    ...w, fetch, atBreak,
+    ...clim,
+    speed,
+    from,
+    gust,
+    skyCover: Number.isFinite(observed.skyCover) ? observed.skyCover : null,
+    observed: true,
+    dirKnown,
+    source: observed.source || 'observed',
+    stale: Boolean(observed.stale),
+    fetch,
+    atBreak,
     chop: chopFromWind(atBreak),
-    offshore: offshoreness(w.from, profile),
-    veil: veilStrength(w.speed, w.from, profile),
-    // Whitecaps: the fetch-limited wind at the break, the buoy's in open water.
+    offshore: offshoreness(from, profile),
+    veil: veilStrength(speed, from, profile),
     capNear: whitecapCoverage(atBreak),
-    capFar: whitecapCoverage(w.speed),
-    stageDir: profile ? windStageDir(w.from, profile) : [...AUTHORED_WIND_STAGE],
-    label: `${compassPoint(w.from)} ${w.speed.toFixed(1)} m/s`,
+    capFar: whitecapCoverage(speed),
+    stageDir: profile ? windStageDir(from, profile) : [...AUTHORED_WIND_STAGE],
+    label: `${dirKnown ? compassPoint(from) : 'var'} ${speed.toFixed(1)} m/s${gustNote}`,
   };
 }

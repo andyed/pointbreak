@@ -68,6 +68,7 @@ ITEMS = [
     ('shared/params.js',               'sim/shared/params.js'),
     ('shared/model-glsl.js',           'sim/shared/model-glsl.js'),
     ('shared/cdip.js',                 'sim/shared/cdip.js'),
+    ('shared/live-weather.js',         'sim/shared/live-weather.js'),
     ('shared/breaker-profile-glsl.js', 'sim/shared/breaker-profile-glsl.js'),  # imported by the profile explorer
     ('shared/point-map-model.js',      'sim/shared/point-map-model.js'),       # imported by the whole-point swell map
     ('shared/ocean-cutaway-model.js',  'sim/shared/ocean-cutaway-model.js'),   # imported by the underwater cutaway
