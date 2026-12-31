@@ -305,6 +305,10 @@ export function createTideStrip(canvas, { tideRange = DEFAULT_TIDE_RANGE, onSele
       if (s.tideM < minSample) minSample = s.tideM;
       if (s.tideM > maxSample) maxSample = s.tideM;
     }
+    if (props.clockActive && Number.isFinite(props.observedTideM)) {
+      if (props.observedTideM < minSample) minSample = props.observedTideM;
+      if (props.observedTideM > maxSample) maxSample = props.observedTideM;
+    }
     const yMin = Math.min(tideRange[0] - 0.18, minSample - 0.14, -1.05);
     const yMax = Math.max(tideRange[1] + 0.18, maxSample + 0.16, 0.95);
 
@@ -317,9 +321,9 @@ export function createTideStrip(canvas, { tideRange = DEFAULT_TIDE_RANGE, onSele
 
     // 2. Working tide band for the active break & swell (bed mode 0 = reef)
     const withReef = (props.bedShape || 0) === 0;
-    const evalTideM = props.clockActive
-      ? clampTide(tideAt(refMs), tideRange).drawn
-      : (props.manualTideM ?? 0);
+    const evalTideM = Number.isFinite(props.drawnTideM)
+      ? props.drawnTideM
+      : (props.clockActive ? clampTide(tideAt(refMs), tideRange).drawn : (props.manualTideM ?? 0));
     const work = withReef
       ? reefWorkingTideBand({
           spotKey: props.spotKey, H0: props.H0, T: props.T, rawH0: props.rawH0, tideRange,
@@ -527,23 +531,46 @@ export function createTideStrip(canvas, { tideRange = DEFAULT_TIDE_RANGE, onSele
 
     // 7. Active time cursor dot (drawn on top of curve and pills)
     if (props.clockActive) {
-      const clamped = clampTide(predTide, tideRange);
-      if (clamped.clamped) {
-        const cDrawnY = sy(clamped.drawn);
+      if (Number.isFinite(props.observedTideM)) {
+        const obsY = Math.min(pad.t + ph, Math.max(pad.t, sy(props.observedTideM)));
+        if (Math.abs(props.observedTideM - predTide) >= 0.04) {
+          ctx.strokeStyle = '#79dcff';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx, obsY);
+          ctx.stroke();
+        }
         ctx.beginPath();
-        ctx.arc(cx, cDrawnY, 3.2, 0, Math.PI * 2);
-        ctx.strokeStyle = SAND;
+        ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = FOAM;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, obsY, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#79dcff';
+        ctx.fill();
         ctx.lineWidth = 1.5;
+        ctx.strokeStyle = BG;
+        ctx.stroke();
+      } else {
+        const clamped = clampTide(predTide, tideRange);
+        if (clamped.clamped) {
+          const cDrawnY = sy(clamped.drawn);
+          ctx.beginPath();
+          ctx.arc(cx, cDrawnY, 3.2, 0, Math.PI * 2);
+          ctx.strokeStyle = SAND;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+        ctx.fillStyle = FOAM;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = BG;
         ctx.stroke();
       }
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-      ctx.fillStyle = FOAM;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = BG;
-      ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);

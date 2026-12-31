@@ -48,21 +48,40 @@ export function deshoalH0(hsSite, T, siteDepthM = SC116_SITE_DEPTH_M) {
 
 // Both live and monthly observations enter on the site-Hs axis. The retired
 // monthly table also carries its old precomputed H0 for exact default parity.
+// `setPeakFactor` (1 by default; LIVE_SET_PEAK_FACTOR = 1.27 on live SC116)
+// maps significant wave height Hs onto the shader's set-envelope peak H0.
 // Conversion precedes the model's range and peel-floor clamps; the caller can
 // therefore disclose both the physical request and what the renderer draws.
 export function derivedOceanForcing(hsSite, T, {
-  enabled = false, legacyH0 = hsSite,
+  enabled = false, legacyH0 = hsSite, setPeakFactor = 1,
 } = {}) {
   if (!Number.isFinite(hsSite) || hsSite < 0 || !Number.isFinite(T) || T <= 0
-      || !Number.isFinite(legacyH0)) return null;
-  const H0 = enabled ? deshoalH0(hsSite, T) : legacyH0;
-  if (!Number.isFinite(H0)) return null;
-  return { hsSite, T, H0, corrected: enabled,
-    Ks: enabled ? shoalingKs(T, SC116_SITE_DEPTH_M) : null };
+      || !Number.isFinite(legacyH0) || !Number.isFinite(setPeakFactor) || setPeakFactor <= 0) return null;
+  const baseH0 = enabled ? deshoalH0(hsSite, T) : legacyH0;
+  if (!Number.isFinite(baseH0)) return null;
+  const H0 = baseH0 * setPeakFactor;
+  const out = {
+    hsSite, T, H0, corrected: enabled,
+    Ks: enabled ? shoalingKs(T, SC116_SITE_DEPTH_M) : null,
+  };
+  if (setPeakFactor !== 1) out.setPeakFactor = setPeakFactor;
+  return out;
 }
 
 export function describeForcing(forcing, drawnH0) {
-  if (!forcing?.corrected) return '';
-  return `Hs(15 m) ${forcing.hsSite.toFixed(2)} m → H₀ = Hs/Ks(${forcing.Ks.toFixed(3)})`
-    + ` = ${forcing.H0.toFixed(2)} m · drawn ${drawnH0.toFixed(2)} m`;
+  if (!forcing) return '';
+  const hasScale = Number.isFinite(forcing.setPeakFactor) && forcing.setPeakFactor !== 1;
+  if (forcing.corrected && hasScale) {
+    return `Hs(15 m) ${forcing.hsSite.toFixed(2)} m → H₁/₁₀ set H₀ = ${forcing.setPeakFactor.toFixed(2)}·Hs/Ks(${forcing.Ks.toFixed(3)})`
+      + ` = ${forcing.H0.toFixed(2)} m · drawn ${drawnH0.toFixed(2)} m`;
+  }
+  if (forcing.corrected) {
+    return `Hs(15 m) ${forcing.hsSite.toFixed(2)} m → H₀ = Hs/Ks(${forcing.Ks.toFixed(3)})`
+      + ` = ${forcing.H0.toFixed(2)} m · drawn ${drawnH0.toFixed(2)} m`;
+  }
+  if (hasScale) {
+    return `SC116 Hs ${forcing.hsSite.toFixed(2)} m → H₁/₁₀ set peak H₀ = ${forcing.setPeakFactor.toFixed(2)}·Hs`
+      + ` = ${forcing.H0.toFixed(2)} m · drawn ${drawnH0.toFixed(2)} m`;
+  }
+  return '';
 }
