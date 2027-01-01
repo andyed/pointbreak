@@ -1199,7 +1199,7 @@ area = "water"
 title = "Waves vary one to the next from a seed, and sets have lulls, labelled as authored"
 kind = "feature"
 asked = "backlog the rest"
-notes = "This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md). 2026-12-29: two unmerged branches hold a wave-set benchmark that would supply the second criterion: bench/duck-lidar-wave-sets (ba96c10, 1197d3b) and bench/cdip-wave-sets (bea1bba). 2026-12-31: both landed on main as one script (36d7bea, item wave-set-benchmark); the benchmark criterion here still waits on the seeded height sequence. Andy asked of it on 2026-12-10: \"does the sim still look too metronomic\". docs/research/PP_SPECTRAL_SETS.md found that the local spectra cannot supply the spacing of sets, so it stays authored."
+notes = "This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md). 2026-12-29: two unmerged branches hold a wave-set benchmark that would supply the second criterion: bench/duck-lidar-wave-sets (d5dabee, de3bbb7) and bench/cdip-wave-sets (bea1bba). 2026-12-31: both landed on main as one script (634aed6, item wave-set-benchmark); the benchmark criterion here still waits on the seeded height sequence. Andy asked of it on 2026-12-10: \"does the sim still look too metronomic\". docs/research/PP_SPECTRAL_SETS.md found that the local spectra cannot supply the spacing of sets, so it stays authored."
 done_when = [
   { id = "vary", text = "Ten waves in a row at Second Peak differ in height and in where they first break, and a reload at the same clock gives the same ten. Checked by a node test." },
   { id = "benchmark", text = "The simulated height sequence is put through the wave-set benchmark beside the Duck and CDIP records, and the figure says whether it is still more regular than they are." },
@@ -1366,14 +1366,14 @@ done_when = [
 
 [[item.wave-set-benchmark.receipt]]
 kind = "commit"
-ref = "36d7bea"
+ref = "634aed6"
 at = 2026-12-31
 by = "agent"
 
 [[item.wave-set-benchmark.receipt]]
 criterion = "indexed"
 kind = "commit"
-ref = "825f36a"
+ref = "f5e0339"
 at = 2026-12-31
 by = "agent"
 
