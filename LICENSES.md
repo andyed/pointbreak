@@ -99,8 +99,7 @@ redistribution with acknowledgement but add: "Use or reproduction of these
 data for commercial purposes is prohibited without prior written permission."
 This repository does not carry that condition, so the bursts and their bulk
 table are gitignored and `scripts/bench_wave_sets.py` fetches them on first
-run. They were in the tree for commits `36d7bea` to `aca7188` and remain in
-that history. What is committed from them is derived: the manifest (source
+run. What is committed from them is derived: the manifest (source
 URL, selection, file hashes), the summaries and the figure.
 
 The summaries, manifests and figures made from all of these records are this
