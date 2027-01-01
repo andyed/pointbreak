@@ -22,7 +22,7 @@ This is a visualization of one point break across tides and seasons. It is not v
 | Breaker type and lip | Authored | Look only | ξ 0.35–1.15 per break drives the bend and the curtain. | The gridded bed alone gives ξ 0.11–0.44, spilling everywhere. The one clip of Second Peak never opens a tube. |
 | Wave height | Modelled | Unvalidated | Depth-limited at γ = 0.78, drawn at physical scale. | No measured wave height at the break. |
 | Currents, setup, swash | Not modelled as flow | None | Wave setup lifts the water level; nothing moves water alongshore. | Rips and the down-point drift are absent. |
-| Sets | Authored | Look only | Two swell components beating, 125–167 s per break. | A recorded negative result on set structure ([PP_SPECTRAL_SETS](research/PP_SPECTRAL_SETS.md)). |
+| Sets | Authored | Look only | Two swell components beating, 125–167 s per break. | A recorded negative result on set structure ([PP_SPECTRAL_SETS](research/PP_SPECTRAL_SETS.md)). Measured against buoy and lidar records, the sim's crests are evenly spaced (spacing CV 0.00–0.01 against 0.19–0.56) and its successive heights more alike (r 0.73–0.86 against 0.52–0.55 at a matched peak period) ([wave-set benchmark](../data/benchmarks/README.md)). |
 
 ## What would move the most rows
 

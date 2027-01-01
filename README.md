@@ -112,6 +112,7 @@ Companion wave-science and audio work on the game's side:
   climatology, plus the generated profiles in `data/model/`
 - `docs/figures/` — the essay and its figure generators
 - `docs/research/` — data notes, citations, field days and measurement lessons
+- `data/benchmarks/` — the wave-set benchmark: the sim's wave train measured beside buoy and lidar records ([index](data/benchmarks/README.md))
 - `scripts/` — the dev server, capture rigs and measurement tools
 - `roadmap.toml` — the plan
 
@@ -169,5 +170,6 @@ could supply one.
 Code, docs and figures: **MIT** ([LICENSE](LICENSE)). The data carries its own
 terms: ODbL 1.0 for the OpenStreetMap-derived files, public domain for the
 NOAA NCEI bathymetry, MIT for vendored three.js and for the wind-chop code
-ported from ocean-simulation. [LICENSES.md](LICENSES.md) gives the
-file-by-file split.
+ported from ocean-simulation, and the archives' own terms for the CDIP and
+USACE FRF wave records in `data/benchmarks/`. [LICENSES.md](LICENSES.md) gives
+the file-by-file split.

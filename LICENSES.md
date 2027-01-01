@@ -73,6 +73,31 @@ public domain. The `*_pp_clip.tif` files are plain spatial subsets in the
 sources' own coordinate systems and carry no ODbL obligation. The full
 downloads under `candidates/*/raw/` are gitignored, not redistributed.
 
+## Wave records in `data/benchmarks/` — the archives' own terms
+
+The observed windows behind the wave-set benchmark are third-party
+measurements, redistributed unmodified apart from subsetting. They are **not**
+MIT. `data/benchmarks/README.md` indexes them; each `manifest.json` records the
+source URL, the terms and a hash of every file.
+
+| Files | Source | Terms, from the source file's `license` attribute |
+|---|---|---|
+| `data/benchmarks/cdip_433_duck17m/{window_*.csv,bulk_qc.json}`, `data/benchmarks/duck_waverider17m/{window_*.csv,station_meta.json}` | CDIP station 433, Duck FRF 17 m, deployment 13, thredds.cdip.ucsd.edu | "These data may be redistributed and used without restriction." |
+| `data/benchmarks/cdip_156_monterey/{window_*.csv,bulk_qc.json}` | CDIP station 156, Monterey Canyon Outer, deployment 12 | same |
+| `data/benchmarks/duck_lidar/{burst_*.csv,bulk_qc.json}` | USACE/CHL Field Research Facility, `lidarWaveGauge110`, June 2026, chldata.erdc.dren.mil | "These data may be redistributed and used without restriction. Data are intended for scholarly use by the research community, with the express agreement that users will properly acknowledge the USACE Field Research Facility and the supporting investigator(s). Use or reproduction of these data for commercial purposes is prohibited without prior written permission." |
+
+Acknowledgements, as the archives ask. CDIP: data furnished by the Coastal Data
+Information Program (CDIP), Integrative Oceanography Division, operated by the
+Scripps Institution of Oceanography, under the sponsorship of the U.S. Army
+Corps of Engineers and the California Department of Parks and Recreation. FRF:
+data are provided by the US Army Engineer Research & Development Center,
+Coastal and Hydraulics Laboratory's Field Research Facility in Duck, NC.
+
+The FRF lidar files carry a condition MIT does not: no commercial use or
+reproduction without written permission. Anyone reusing `data/benchmarks/duck_lidar/`
+takes that condition with it. The summaries, manifests and figures made from
+these records are this repository's own work and are MIT.
+
 ## Third-party and studio open-source code
 
 `web-three/vendor/three.module.js` and `web-three/vendor/OrbitControls.js` are
