@@ -4,17 +4,17 @@ Comparison status: **crest spacing and height correlation illustrative; sets and
 
 | metric | 156 2026-02-06T23Z | 156 2026-01-12T21Z | sim Second Peak | sim Sewers |
 |---|---|---|---|---|
-| **1. CREST-INTERVAL VARIABILITY** | **1. CREST-INTERVAL VARIABILITY** | **1. CREST-INTERVAL VARIABILITY** | **1. CREST-INTERVAL VARIABILITY** | **1. CREST-INTERVAL VARIABILITY** |
+| **1. CREST-INTERVAL VARIABILITY** |  |  |  |  |
 | waves kept | 129 | 144 | 124 | 116 |
 | crest spacing, median (s) | 13.22 | 12.41 | 13.99 | 14.97 |
 | crest spacing p10–p90 (s) | 10.3–17.1 | 6.7–16.6 | 14.0–14.1 | 14.9–15.2 |
 | crest spacing CV | 0.19 | 0.30 | 0.00 | 0.01 |
-| **2. SUCCESSIVE-HEIGHT CORRELATION** | **2. SUCCESSIVE-HEIGHT CORRELATION** | **2. SUCCESSIVE-HEIGHT CORRELATION** | **2. SUCCESSIVE-HEIGHT CORRELATION** | **2. SUCCESSIVE-HEIGHT CORRELATION** |
+| **2. SUCCESSIVE-HEIGHT CORRELATION** |  |  |  |  |
 | H mean / H1/3 / Hmax (m) | 2.50 / 3.74 / 5.65 | 1.33 / 2.07 / 3.28 | 1.35 / 2.15 / 2.32 | 1.96 / 3.11 / 3.38 |
 | wave height CV | 0.44 | 0.48 | 0.51 | 0.51 |
 | r_HH, successive heights | 0.55 | 0.53 | 0.86 | 0.73 |
 | r_HH if heights were shuffled (95%) | -0.18 to +0.16 | -0.17 to +0.16 | -0.18 to +0.16 | -0.19 to +0.17 |
-| **3a. SETS AND LULLS, H ≥ H1/3** | **3a. SETS AND LULLS, H ≥ H1/3** | **3a. SETS AND LULLS, H ≥ H1/3** | **3a. SETS AND LULLS, H ≥ H1/3** | **3a. SETS AND LULLS, H ≥ H1/3** |
+| **3a. SETS AND LULLS, H ≥ H1/3** |  |  |  |  |
 | sets (complete + censored) | 4 + 1 | 4 + 0 | 10 + 1 | 9 + 1 |
 | sets if shuffled, mean (95%) | 2.3 (0–5) | 2.1 (0–4) | 3.6 (1–6) | 3.8 (1–6) |
 | waves per set, mean (max) | 2.6 (3) | 2.0 (2) | 2.2 (3) | 2.0 (2) |
@@ -26,7 +26,7 @@ Comparison status: **crest spacing and height correlation illustrative; sets and
 | lull, median (waves) | 24.5 | 7.0 | 10.0 | 6.0 |
 | set-to-set start cadence, median (s) | 355 | 125 | 168 | 120 |
 | lone high waves | 6 | 11 | 0 | 4 |
-| **3b. SETS AND LULLS, H ≥ MEDIAN** | **3b. SETS AND LULLS, H ≥ MEDIAN** | **3b. SETS AND LULLS, H ≥ MEDIAN** | **3b. SETS AND LULLS, H ≥ MEDIAN** | **3b. SETS AND LULLS, H ≥ MEDIAN** |
+| **3b. SETS AND LULLS, H ≥ MEDIAN** |  |  |  |  |
 | sets (complete + censored) | 16 + 2 | 14 + 0 | 10 + 1 | 13 + 1 |
 | sets if shuffled, mean (95%) | 16.4 (12–20) | 18.1 (14–22) | 15.7 (12–19) | 14.6 (11–18) |
 | waves per set, mean (max) | 3.4 (11) | 4.7 (11) | 5.6 (6) | 4.1 (5) |

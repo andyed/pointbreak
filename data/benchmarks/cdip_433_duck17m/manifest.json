@@ -1,10 +1,10 @@
 {
  "benchmark": "Wave-set benchmark: CDIP 433, Duck FRF 17 m, NC vs. the sim height path",
  "command": "uv run scripts/bench_wave_sets.py --station 433",
- "generated_utc": "2026-12-10T18:08:41Z",
- "git_commit_base": "1a87d6b0b945f6901f91b9fdfb87d3dbe90bf628",
+ "generated_utc": "2027-01-01T03:28:42Z",
+ "git_commit_base": "f4fb6f02530dc647fe7f4629976319c2418a62b9",
  "scripts": {
-  "scripts/bench_wave_sets.py": "3d2bd2764902ec432e2e68d6a4758f5bb863974416a1d84e08077347a898ae57",
+  "scripts/bench_wave_sets.py": "9d609e80876fe852861daee30726769663b091e8adbe4114b28366f7863756c6",
   "scripts/export_sim_elevation.mjs": "d8482e79b8e8c55561d3f73e11c9c56e910c97ba3077f7157eb139bb15d0e044"
  },
  "comparison": {
@@ -52,6 +52,7 @@
   "note_on_xyz_qc": "CDIP does not evaluate recovered displacement sample by sample, so it carries flag 2 (not_evaluated). 'QC-good' here means: the half-hour wave record's primary flag is 1, and no displacement sample in the window is a fill value or flagged outside the accepted set.",
   "selection_rule": "per sim preset: wave records with primary flag 1; Tp in the spectral band nearest the preset T; longest Ta; skip any record within 24 h of a window already chosen; first remaining record whose displacement window has no missing samples. The displacement series is read only for that missing-sample check.",
   "note_on_instrument_response": "a moored buoy follows the surface and its onboard filter shapes the record; crests are rounder than a fixed gauge would see. The 0.04-0.5 Hz band used here sits inside the buoy's response.",
+  "source_license": "These data may be redistributed and used without restriction.",
   "license_acknowledgement": "Data furnished by the Coastal Data Information Program (CDIP), Integrative Oceanography Division, operated by the Scripps Institution of Oceanography, under the sponsorship of the U.S. Army Corps of Engineers and the California Department of Parks and Recreation.",
   "windows": [
    {

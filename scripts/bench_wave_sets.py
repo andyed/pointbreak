@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
 # ///
-"""Wave-set benchmark against CDIP buoy displacement. Measurement only: nothing here tunes anything.
+"""Wave-set benchmark: observed surface elevation vs. the sim height path. Measurement only: nothing here tunes anything.
 
 QUESTION
 When the observed sea has a peak period like the sim's and is measured offshore
@@ -16,18 +16,32 @@ differently:
 This tests the measurement and the sim's regularity. It is not a calibration of
 Pleasure Point and says nothing about breaker height, reef peel or surfability.
 
-ONE COMMAND PER STATION
+ONE COMMAND PER OBSERVED SOURCE (each writes its own data/benchmarks/<dir>/ and figure)
+  period-matched CDIP buoy windows, offshore, unbroken waves:
     uv run scripts/bench_wave_sets.py --station 433   # Duck FRF 17 m, NC (18 m of water)
     uv run scripts/bench_wave_sets.py --station 156   # Monterey Canyon Outer, CA (133 m)
-    (add --refetch to re-pull the subset over OPeNDAP; otherwise cached, offline)
+  the Duck gauges, windows fixed by coverage and calendar, sea state unmatched:
+    uv run scripts/bench_wave_sets.py                        # FRF lidar gauge, inner surf zone
+    uv run scripts/bench_wave_sets.py --gauge waverider17m   # CDIP 433 at the lidar bursts' instants, a year earlier
+  (add --refetch to re-pull the subset over OPeNDAP; otherwise cached, offline)
 
-Each run (1) checks the extractor on a synthetic fixture with known spacing and
+The lidar run came first: it showed that one extractor could take an observed
+and a simulated trace, and that broken waves at the lidar gauge leave too few
+complete sets to compare (3 and 4 at H >= H1/3). --gauge waverider17m moved
+the same instants seaward of the surf zone; --station then chose the observed
+half hours by peak period so the comparison is at least period-matched.
+
+Each --station run (1) checks the extractor on a synthetic fixture with known spacing and
 a deliberate gap and stops if it fails, (2) picks two observed half hours by
 published bulk parameters only, one per sim preset, (3) exports the two sim
 traces at the same length and cadence, (4) puts all four through the SAME
 functions, (5) writes manifest.json, summary.json, summary.md and one figure.
 
-WINDOW SELECTION (never reads the displacement series)
+Each --gauge run does the same with its own two observed windows: the lidar
+gauge takes the two bursts with both QC flags good and the least missing data;
+the Waverider takes those bursts' start instants moved back 365 days.
+
+WINDOW SELECTION, --station (never reads the displacement series)
 For each sim preset: among the deployment's half-hour records whose primary wave
 QC flag is 1 (good), keep those whose published peak period Tp is in the
 spectral band nearest the preset's T; of those take the one with the longest
@@ -42,8 +56,11 @@ THE PROCEDURE (identical for every trace; constants in PROC)
   gaps      Missing samples are never interpolated. A trace is cut into
             contiguous segments at every missing sample; segments under
             MIN_SEGMENT_S are dropped and reported.
-  band      Each segment is linearly detrended and band-passed to 0.04-0.5 Hz,
-            zero phase, by FFT with raised-cosine edges, after reflect-padding.
+  band      Each segment is linearly detrended and band-passed to 0.04-0.5 Hz
+            (the FRF archive's own waveHs band), zero phase, by FFT with
+            raised-cosine edges, after reflect-padding. Infragravity motion is
+            excluded on purpose: at the lidar gauge it is nearly as large as the
+            swell and a zero crossing taken on it would count surf beat.
   waves     Zero-DOWN-crossing with hysteresis (delta = HYST_FRAC * 4 sigma).
             One wave = one down-crossing to the next. H = crest - trough.
             Crest time = parabolic refinement of the maximum sample.
@@ -96,6 +113,42 @@ STATIONS = {
 DATA = ROOT / "data" / "benchmarks"     # reassigned in main()
 FIG = ROOT / "docs" / "figures"
 DATASET = ""
+
+# The `license` global attribute of each source file, verbatim, read 2026-12-31.
+# It is written into every manifest beside the acknowledgement; LICENSES.md
+# and data/benchmarks/README.md carry the same text.
+CDIP_LICENSE = "These data may be redistributed and used without restriction."
+FRF_LICENSE = ("These data may be redistributed and used without restriction. Data are intended for scholarly use by the "
+               "research community, with the express agreement that users will properly acknowledge the USACE Field Research "
+               "Facility and the supporting investigator(s). Use or reproduction of these data for commercial purposes is "
+               "prohibited without prior written permission.")
+
+# ---- the Duck gauges (--gauge): no window selection by sea state ----
+# lidar110 is the inner-surf-zone gauge the benchmark started with;
+# waverider17m is the same site seaward of the surf zone, at the same two
+# calendar instants one year earlier, added because broken waves at the lidar
+# gauge left too few sets to compare.
+GAUGES = {
+    "lidar110": {"dir": "duck_lidar", "fig": "duck_lidar_wave_sets.png",
+                 "label": "Duck lidar gauge (inner surf zone)"},
+    "waverider17m": {"dir": "duck_waverider17m", "fig": "duck_waverider17m_wave_sets.png",
+                     "label": "Duck 17 m Waverider (seaward of the surf zone)"},
+}
+LIDAR_DIR = ROOT / "data" / "benchmarks" / "duck_lidar"
+LIDAR_DATASET = ("https://chldata.erdc.dren.mil/thredds/dodsC/frf/oceanography/waves/"
+                 "lidarWaveGauge110/2026/FRF-ocean_waves_lidarWaveGauge110_202606.nc")
+BULK_VARS = ["time", "waterLevel", "minWaterLevel", "maxWaterLevel", "waveHs", "waveHsIG",
+             "waveTp", "waveTm", "waveHsTotal", "waterLevelQCFlag", "qcFlagE",
+             "percentTimeSeriesMissing", "medianTimeSeriesGap"]
+N_BURSTS = 2
+# Deployment 13 (2023-10-11 to 2025-07-25) is the most recent one whose
+# displacement record has been recovered from the buoy. The realtime file for
+# the deployment in the water during the lidar bursts (June 2026) was checked
+# first: its xyz samples are flagged missing almost throughout, so it cannot
+# supply the same hours.
+CDIP433 = "https://thredds.cdip.ucsd.edu/thredds/dodsC/cdip/archive/433p1/433p1_d13.nc"
+WAVERIDER_SHIFT_DAYS = 365             # lidar burst instants, one year earlier
+WAVERIDER_OK_FLAGS = (1, 2)            # the archive marks recovered xyz 2 = not_evaluated
 
 PROC = {
     "band_hz": [0.04, 0.5],
@@ -468,8 +521,8 @@ def check_fixture(n: int, dt_s: float) -> dict:
 # --------------------------------------------------------------------------
 # observed windows: CDIP displacement, subset over OPeNDAP, cached
 # --------------------------------------------------------------------------
-def _get(constraint: str) -> str:
-    url = f"{DATASET}.ascii?{constraint}".replace("[", "%5B").replace("]", "%5D")
+def _get(constraint: str, dataset: str | None = None) -> str:
+    url = f"{dataset or DATASET}.ascii?{constraint}".replace("[", "%5B").replace("]", "%5D")
     # curl, not urllib: the uv-managed Python ships its own CA bundle and
     # rejects thredds.cdip.ucsd.edu's chain, while curl uses the system trust
     # store. Verification stays on either way.
@@ -491,6 +544,11 @@ def iso(epoch: float) -> str:
     return dt.datetime.fromtimestamp(epoch, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def iso_cs(epoch: float) -> str:
+    """Centisecond stamp: the lidar bursts start 25-26 s past the hour, with a fraction."""
+    return dt.datetime.fromtimestamp(epoch, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")[:-4] + "Z"
+
+
 def rank_candidates(bulk: dict, preset: str) -> list[int]:
     """Bulk parameters only: Tp in the band nearest the preset's T, then longest Ta."""
     T = PRESET_FORCING[preset]["T_s"]
@@ -501,7 +559,7 @@ def rank_candidates(bulk: dict, preset: str) -> list[int]:
     return sorted(band, key=lambda i: (-bulk["waveTa"][i], bulk["waveTime"][i]))
 
 
-def load_observed(station: str, refetch: bool) -> dict:
+def load_cdip(station: str, refetch: bool) -> dict:
     cfg = STATIONS[station]
     DATA.mkdir(parents=True, exist_ok=True)
     bulk_path = DATA / "bulk_qc.json"
@@ -600,6 +658,7 @@ def load_observed(station: str, refetch: bool) -> dict:
         "note_on_xyz_qc": "CDIP does not evaluate recovered displacement sample by sample, so it carries flag 2 (not_evaluated). 'QC-good' here means: the half-hour wave record's primary flag is 1, and no displacement sample in the window is a fill value or flagged outside the accepted set.",
         "selection_rule": "per sim preset: wave records with primary flag 1; Tp in the spectral band nearest the preset T; longest Ta; skip any record within 24 h of a window already chosen; first remaining record whose displacement window has no missing samples. The displacement series is read only for that missing-sample check.",
         "note_on_instrument_response": "a moored buoy follows the surface and its onboard filter shapes the record; crests are rounder than a fixed gauge would see. The 0.04-0.5 Hz band used here sits inside the buoy's response.",
+        "source_license": CDIP_LICENSE,
         "license_acknowledgement": "Data furnished by the Coastal Data Information Program (CDIP), Integrative Oceanography Division, operated by the Scripps Institution of Oceanography, under the sponsorship of the U.S. Army Corps of Engineers and the California Department of Parks and Recreation.",
     }
     confounds = [
@@ -614,6 +673,193 @@ def load_observed(station: str, refetch: bool) -> dict:
         "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface.",
     ]
     return {"bursts": bursts, "dt_s": dt_s, "n": n, "observed": observed, "reasons": confounds}
+
+
+# --------------------------------------------------------------------------
+# observed bursts: the Duck lidar gauge and the 17 m Waverider at its instants
+# --------------------------------------------------------------------------
+def select_bursts(bulk: dict) -> tuple[list[int], list[dict]]:
+    """Coverage and quality only. The series is never looked at here."""
+    n = len(bulk["time"])
+    cand = [i for i in range(n)
+            if bulk["waterLevelQCFlag"][i] == 1 and bulk["qcFlagE"][i] == 1
+            and bulk["waveHs"][i] > 0 and bulk["waveTp"][i] > 0]
+    cand.sort(key=lambda i: (bulk["percentTimeSeriesMissing"][i], bulk["time"][i]))
+    table = [{"index": i, "utc": iso_cs(bulk["time"][i]),
+              "missing_fraction": bulk["percentTimeSeriesMissing"][i],
+              "waterLevelQCFlag": bulk["waterLevelQCFlag"][i], "qcFlagE": bulk["qcFlagE"][i]}
+             for i in cand[:10]]
+    return cand[:N_BURSTS], table
+
+
+def load_lidar(refetch: bool) -> dict:
+    LIDAR_DIR.mkdir(parents=True, exist_ok=True)
+    bulk_path = LIDAR_DIR / "bulk_qc.json"
+    if refetch or not bulk_path.exists():
+        text = _get(",".join(["station_name", "latitude", "longitude", "xFRF", "yFRF"] + BULK_VARS), LIDAR_DATASET)
+        bulk = {v: _vec(text, v) for v in BULK_VARS}
+        for k in ["latitude", "longitude", "xFRF", "yFRF"]:
+            bulk[k] = float(re.search(rf"\n{k}, ([^\n]*)", text).group(1))
+        bulk["station_name"] = re.search(r'\nstation_name, "([^"]*)"', text).group(1)
+        bulk["tsTime"] = _vec(_get("tsTime", LIDAR_DATASET), "tsTime")
+        bulk["fetched_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        bulk_path.write_text(json.dumps(bulk))
+    bulk = json.loads(bulk_path.read_text())
+    picked, table = select_bursts(bulk)
+    ts = np.asarray(bulk["tsTime"])
+    bursts = []
+    for i in picked:
+        stamp = dt.datetime.fromtimestamp(bulk["time"][i], dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        path = LIDAR_DIR / f"burst_{stamp}.csv"
+        if refetch or not path.exists():
+            text = _get(f"waterLevelTimeSeries.waterLevelTimeSeries[{i}][0:1:{ts.size - 1}]", LIDAR_DATASET)
+            vals = [float(v) for v in re.search(r"\n\[0\], ([^\n]*)", text).group(1).split(",")]
+            lines = ["# USACE FRF lidarWaveGauge110, waterLevelTimeSeries, m NAVD88; blank = fill value",
+                     f"# burst start {iso_cs(bulk['time'][i])}; source {LIDAR_DATASET}", "tsTime_s,waterLevel_m"]
+            lines += [f"{t:.6f},{'' if v == FILL else f'{v:.4f}'}" for t, v in zip(ts, vals)]
+            path.write_text("\n".join(lines) + "\n")
+        raw = np.genfromtxt(path, delimiter=",", comments="#", skip_header=3, filling_values=np.nan)
+        eta = raw[:, 1]
+        bad = np.flatnonzero(~np.isfinite(eta))
+        valid = np.flatnonzero(np.isfinite(eta))
+        bursts.append({
+            "index": i, "file": str(path.relative_to(ROOT)), "sha256": sha(path),
+            "burst_start_utc": iso_cs(bulk["time"][i]),
+            "valid_window_utc": [iso_cs(bulk["time"][i] + ts[valid[0]]), iso_cs(bulk["time"][i] + ts[valid[-1]])],
+            "n_samples": int(eta.size), "n_missing": int(bad.size),
+            "missing_fraction_recomputed": float(bad.size / eta.size),
+            "missing_fraction_published": bulk["percentTimeSeriesMissing"][i],
+            "missing_runs_sample_index": [[int(a), int(b)] for a, b in _runs(bad)],
+            "median_gap_s_published": None if bulk["medianTimeSeriesGap"][i] == FILL else bulk["medianTimeSeriesGap"][i],
+            "waterLevelQCFlag": bulk["waterLevelQCFlag"][i], "qcFlagE": bulk["qcFlagE"][i],
+            "published_bulk": {k: bulk[k][i] for k in ["waterLevel", "minWaterLevel", "maxWaterLevel", "waveHs",
+                                                       "waveHsIG", "waveTp", "waveTm", "waveHsTotal"]},
+            # the bed is at or below the lowest surface the lidar returned
+            "depth_lower_bound_m": bulk["waterLevel"][i] - bulk["minWaterLevel"][i],
+            "eta": eta,
+        })
+    dt_s = float(np.median(np.diff(ts)))
+    for b in bursts:
+        pb = b["published_bulk"]
+        b["short"] = f"Duck {b['burst_start_utc'][5:13]}Z"
+        b["title"] = (f"OBSERVED  Duck lidar gauge x=110 m, burst {b['burst_start_utc'][:19]}Z  ·  archive Hs {pb['waveHs']:.2f} m, "
+                      f"Tp {pb['waveTp']:.1f} s, infragravity Hs {pb['waveHsIG']:.2f} m  ·  depth ≥ {b['depth_lower_bound_m']:.2f} m (bed not in this file)")
+    b = bulk
+    observed = {
+        "station": b["station_name"], "operator": "USACE/CHL Field Research Facility, Duck, NC",
+        "instrument": "Riegl VZ-1000 or VZ-2000 terrestrial lidar, North lidar tower; virtual gauge at 110 m cross-shore",
+        "latitude": b["latitude"], "longitude": b["longitude"], "xFRF_m": b["xFRF"], "yFRF_m": b["yFRF"],
+        "vertical_datum": "NAVD88 (geoid12b)", "dataset_url": LIDAR_DATASET, "fetched_utc": b["fetched_utc"],
+        "access": "OPeNDAP ASCII subset: bulk and QC vectors for every burst, tsTime, and waterLevelTimeSeries for the selected bursts only",
+        "sample_cadence_s": dt_s, "sample_rate_hz": 1 / dt_s, "samples_per_burst": len(b["tsTime"]),
+        "burst_length_s": b["tsTime"][-1] - b["tsTime"][0], "bursts_in_file": len(b["time"]),
+        "qc_flag_meanings": "1=good, 2=not_evaluated, 3=questionable, 4=bad, 9=missing",
+        "qc_counts_in_file": {
+            "waterLevelQCFlag": {str(int(v)): b["waterLevelQCFlag"].count(v) for v in sorted(set(b["waterLevelQCFlag"]))},
+            "qcFlagE": {str(int(v)): b["qcFlagE"].count(v) for v in sorted(set(b["qcFlagE"]))}},
+        "note_on_percentTimeSeriesMissing": "despite the name the archive stores a fraction (0-1); the recomputed fill-value count matches it",
+        "note_on_upstream_gridding": "the archive publishes each burst on a fixed 7 Hz grid; what the provider did to raw lidar returns before gridding is not recoverable from this file, so 'no interpolation' here means none added by this benchmark",
+        "selection_rule": "both QC flags = 1 and published Hs and Tp present; sort by missing fraction, then time; take the first two. The elevation series is not read during selection.",
+        "ranked_candidates": table,
+        "source_license": FRF_LICENSE,
+        "license_acknowledgement": "Data are provided by the US Army Engineer Research & Development Center, Coastal and Hydraulics Laboratory's Field Research Facility in Duck, NC.",
+    }
+    # every lidar trace is cut to the shorter valid run of the two bursts
+    n = min(int(np.flatnonzero(np.isfinite(x["eta"]))[-1]) + 1 for x in bursts)
+    return {"bulk": bulk, "bursts": bursts, "dt_s": dt_s, "n": n, "observed": observed,
+            "reasons": [
+                "forcing is not matched: the bursts are short-period beach swell with strong infragravity motion; the sim traces are 14-15 s presets",
+                "depth is not matched: the lidar file carries no bed elevation (only a lower bound from the lowest return), and the sim height path has no depth at the gauge",
+                "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface",
+            ]}
+
+
+def load_waverider(refetch: bool, lidar: dict) -> dict:
+    """CDIP 433, the Datawell Waverider in about 18 m off Duck: unbroken waves.
+
+    The record is continuous, so there is no burst to choose, and the series
+    is never read to pick a window. The windows are the two lidar bursts' start
+    instants moved back WAVERIDER_SHIFT_DAYS (the same hours cannot be used:
+    see the CDIP433 note) and the lidar trace length. A sample that is a fill
+    value or whose primary QC flag is outside WAVERIDER_OK_FLAGS becomes a gap;
+    it is never interpolated.
+    """
+    DATA.mkdir(parents=True, exist_ok=True)
+    meta_path = DATA / "station_meta.json"
+    if refetch or not meta_path.exists():
+        text = _get("xyzStartTime,xyzSampleRate,xyzFilterDelay,metaWaterDepth,metaDeployLatitude,metaDeployLongitude,metaStationName", CDIP433)
+        meta = {k: float(re.search(rf"\n{k}, ([^\n]*)", text).group(1)) for k in
+                ["xyzStartTime", "xyzSampleRate", "xyzFilterDelay", "metaWaterDepth", "metaDeployLatitude", "metaDeployLongitude"]}
+        meta["metaStationName"] = re.search(r'\nmetaStationName, "([^"]*)"', text).group(1)
+        meta["fetched_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        meta_path.write_text(json.dumps(meta, indent=1) + "\n")
+    meta = json.loads(meta_path.read_text())
+    rate = meta["xyzSampleRate"]
+    dt_s = 1.0 / rate
+    length_s = (lidar["n"] - 1) * lidar["dt_s"]
+    n = int(np.floor(length_s * rate)) + 1
+    bursts = []
+    for lb in lidar["bursts"]:
+        t0 = lidar["bulk"]["time"][lb["index"]] - WAVERIDER_SHIFT_DAYS * 86400.0
+        # archive rule: sample time = xyzStartTime + index/rate - xyzFilterDelay
+        i0 = int(np.ceil((t0 - meta["xyzStartTime"] + meta["xyzFilterDelay"]) * rate))
+        i1 = i0 + n - 1
+        t_first = meta["xyzStartTime"] + i0 / rate - meta["xyzFilterDelay"]
+        stamp = dt.datetime.fromtimestamp(t_first, dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        path = DATA / f"window_{stamp}.csv"
+        if refetch or not path.exists():
+            text = _get(f"xyzZDisplacement[{i0}:1:{i1}],xyzFlagPrimary[{i0}:1:{i1}],xyzFlagSecondary[{i0}:1:{i1}]", CDIP433)
+            z, f1, f2 = (_vec(text, k) for k in ["xyzZDisplacement", "xyzFlagPrimary", "xyzFlagSecondary"])
+            lines = ["# CDIP station 433 (Duck FRF 17 m), xyzZDisplacement, m about the mean sea surface",
+                     f"# first sample {iso_cs(t_first)}, array index {i0}; source {CDIP433}",
+                     "t_s,z_m,flagPrimary,flagSecondary"]
+            lines += [f"{k * dt_s:.6f},{v:.3f},{int(a)},{int(b_)}" for k, (v, a, b_) in enumerate(zip(z, f1, f2))]
+            path.write_text("\n".join(lines) + "\n")
+        raw = np.genfromtxt(path, delimiter=",", comments="#", skip_header=3)
+        eta = raw[:, 1].copy()
+        bad = ~np.isin(raw[:, 2], WAVERIDER_OK_FLAGS) | (eta < -900)
+        eta[bad] = np.nan
+        idx = np.flatnonzero(bad)
+        bursts.append({
+            "file": str(path.relative_to(ROOT)), "sha256": sha(path),
+            "lidar_burst_utc_it_is_offset_from": lb["burst_start_utc"], "offset_days": -WAVERIDER_SHIFT_DAYS,
+            "valid_window_utc": [iso_cs(t_first), iso_cs(t_first + (n - 1) * dt_s)],
+            "array_index": [i0, i1], "n_samples": int(eta.size), "n_missing": int(idx.size),
+            "missing_fraction_recomputed": float(idx.size / eta.size),
+            "missing_runs_sample_index": [[int(a), int(b_)] for a, b_ in _runs(idx)],
+            "flagPrimary_counts": {str(int(v)): int(np.sum(raw[:, 2] == v)) for v in np.unique(raw[:, 2])},
+            "flagSecondary_counts": {str(int(v)): int(np.sum(raw[:, 3] == v)) for v in np.unique(raw[:, 3])},
+            "Hm0_4sigma_raw_m": float(4 * np.nanstd(eta)) if np.isfinite(eta).any() else None,
+            "eta": eta, "short": f"Duck 17 m {iso_cs(t_first)[5:13]}Z",
+            "title": (f"OBSERVED  Duck 17 m Waverider (CDIP 433), {iso_cs(t_first)[:19]}Z  ·  water depth {meta['metaWaterDepth']:.1f} m  ·  "
+                      + (f"4σ height {4 * np.nanstd(eta):.2f} m  ·  " if np.isfinite(eta).any() else "")
+                      + f"{idx.size} of {eta.size} samples missing"),
+        })
+    observed = {
+        "station": meta["metaStationName"], "operator": "Coastal Data Information Program (CDIP), Scripps Institution of Oceanography; buoy maintained with USACE FRF",
+        "instrument": "Datawell DWR-M4 directional Waverider buoy",
+        "latitude": meta["metaDeployLatitude"], "longitude": meta["metaDeployLongitude"],
+        "water_depth_m": meta["metaWaterDepth"], "vertical_reference": "displacement about the buoy's mean position (sea surface)",
+        "dataset_url": CDIP433, "fetched_utc": meta["fetched_utc"],
+        "access": "OPeNDAP ASCII subset: timing scalars, then xyzZDisplacement and both xyz QC flags for the two windows only",
+        "sample_cadence_s": dt_s, "sample_rate_hz": rate, "filter_delay_s": meta["xyzFilterDelay"],
+        "time_rule": "sample time = xyzStartTime + index/xyzSampleRate - xyzFilterDelay (from the variable's own comment)",
+        "qc_flag_meanings": "primary: 1=good, 2=not_evaluated, 3=questionable, 4=bad, 9=missing",
+        "qc_flags_accepted": list(WAVERIDER_OK_FLAGS),
+        "note_on_qc": "CDIP does not evaluate recovered displacement sample by sample; a 2000-point decimated scan of deployment 13 found every sample flagged 2. Accepting only flag 1 would leave no data.",
+        "deployment": "433p1_d13, 2023-10-11 to 2025-07-25",
+        "why_not_the_lidar_hours": "the realtime file covering June 2026 has its displacement samples flagged missing almost throughout (decimated scan: no good samples in any month)",
+        "selection_rule": "no selection on this series: the windows are the two lidar bursts' start instants moved back 365 days, and the lidar common trace length. Fill values and samples flagged outside the accepted set become gaps.",
+        "note_on_instrument_response": "a moored buoy follows the surface and its onboard filter shapes the record; crests are rounder than a fixed gauge would see. The 0.04-0.5 Hz band used here sits inside the buoy's response.",
+        "source_license": CDIP_LICENSE,
+        "license_acknowledgement": "Data furnished by the Coastal Data Information Program (CDIP), Integrative Oceanography Division, operated by the Scripps Institution of Oceanography, under the sponsorship of the U.S. Army Corps of Engineers and the California Department of Parks and Recreation.",
+    }
+    return {"bursts": bursts, "dt_s": dt_s, "n": n, "observed": observed,
+            "reasons": [
+                "forcing is not matched: the windows are whatever sea was running at Duck in those two half hours; the sim traces are 14-15 s presets",
+                f"depth is not matched: the buoy sits in {meta['metaWaterDepth']:.1f} m, and the sim height path has no depth at its gauge point (its only implied depth is the ~2-3 m breaking depth 40 m inshore)",
+                "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface",
+            ]}
 
 
 def _runs(idx: np.ndarray) -> list[tuple[int, int]]:
@@ -798,17 +1044,35 @@ def draw(traces: list[dict], fixture: dict, dt_s: float, status: dict) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--station", choices=list(STATIONS), required=True)
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--station", choices=list(STATIONS),
+                     help="CDIP buoy, observed windows matched to each preset's peak period")
+    src.add_argument("--gauge", choices=list(GAUGES),
+                     help="Duck gauge, windows fixed by coverage and calendar (default: lidar110)")
     ap.add_argument("--refetch", action="store_true", help="re-pull the observed subset over OPeNDAP")
     args = ap.parse_args()
     global DATA, FIG, DATASET
-    cfg = STATIONS[args.station]
+    gauge = None if args.station else (args.gauge or "lidar110")
+    cfg = STATIONS[args.station] if args.station else GAUGES[gauge]
     DATA = ROOT / "data" / "benchmarks" / cfg["dir"]
     FIG = ROOT / "docs" / "figures" / cfg["fig"]
-    DATASET = "https://thredds.cdip.ucsd.edu/thredds/dodsC/cdip/" + cfg["file"]
     rel = f"data/benchmarks/{cfg['dir']}"
 
-    obs = load_observed(args.station, args.refetch)
+    if args.station:
+        DATASET = "https://thredds.cdip.ucsd.edu/thredds/dodsC/cdip/" + cfg["file"]
+        obs = load_cdip(args.station, args.refetch)
+        command = f"uv run scripts/bench_wave_sets.py --station {args.station}"
+        matched = "peak period only, by published Tp band"
+        lead = ("Peak period is matched by published Tp; depth, height and spectral shape are not, "
+                "and the sim trace is the CPU height twin. Nothing here calibrates anything.")
+    else:
+        # The Waverider windows are defined by the lidar bursts, so the lidar
+        # cache is read either way; only a lidar run may refetch it.
+        lidar = load_lidar(args.refetch and gauge == "lidar110")
+        obs = lidar if gauge == "lidar110" else load_waverider(args.refetch, lidar)
+        command = "uv run scripts/bench_wave_sets.py" + ("" if gauge == "lidar110" else f" --gauge {gauge}")
+        matched = "nothing: forcing and depth are unmatched"
+        lead = "Forcing and depth are not matched and the sim trace is the CPU height twin, so nothing here calibrates anything."
     dt_s, n = obs["dt_s"], obs["n"]
 
     fixture = check_fixture(n, dt_s)
@@ -821,9 +1085,10 @@ def main() -> int:
 
     traces = []
     for k, b in enumerate(obs["bursts"]):
-        ex, summ = measure(b["eta"], dt_s)
+        eta = b["eta"][:n]   # the lidar bursts are cut to their common valid run; a no-op for the buoy windows
+        ex, summ = measure(eta, dt_s)
         traces.append({"kind": "observed", "short": b["short"], "ls": "-" if k == 0 else "--",
-                       "title": b["title"], "eta": b["eta"], "ex": ex, "summary": summ, "source": b})
+                       "title": b["title"], "eta": eta, "ex": ex, "summary": summ, "source": b})
     for k, preset in enumerate(SIM_PRESETS):
         sim = export_sim(preset, n, dt_s)
         ex, summ = measure(sim["eta"], dt_s)
@@ -845,9 +1110,9 @@ def main() -> int:
     status = {
         "title": f"Wave groups measured one way: {cfg['label']} vs. the sim's height path",
         "status": state, "crest_spacing_and_height_correlation": wave_state, "sets_and_lulls": set_state,
-        "matched": "peak period only, by published Tp band", "confounded_by": obs["reasons"],
+        "matched": matched, "confounded_by": obs["reasons"],
         "set_statistics_below_minimum_count": unsupported,
-        "one_line": ("Peak period is matched by published Tp; depth, height and spectral shape are not, and the sim trace is the CPU height twin. Nothing here calibrates anything."
+        "one_line": (lead
                      + (f"  Set and lull comparison is INCONCLUSIVE: fewer than {PROC['min_sets_for_set_stats']} complete sets in "
                         f"{', '.join(unsupported)}." if unsupported else "")),
     }
@@ -858,7 +1123,8 @@ def main() -> int:
     md = [f"# Wave-set benchmark — {cfg['label']} — summary", "",
           f"Comparison status: **{state}**. {status['one_line']}", "",
           "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-    md += ["| " + " | ".join(f"**{r[0]}**" if r[1] == "" else v for v in r) + " |" if r[1] == "" else "| " + " | ".join(r) + " |" for r in rows]
+    # a section header row is bold in the first cell and empty in the rest
+    md += ["| " + " | ".join([f"**{r[0]}**"] + r[1:] if r[1] == "" else r) + " |" for r in rows]
     md += ["", "Definitions are in the docstring of `scripts/bench_wave_sets.py`. Durations use complete sets and lulls only; "
                "censored ones are counted, never timed. 'Shuffled' is the same wave heights in random order.", "",
            "Confounded by:", ""] + [f"- {c}" for c in obs["reasons"]] + [""]
@@ -867,13 +1133,13 @@ def main() -> int:
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     manifest = {
         "benchmark": f"Wave-set benchmark: {cfg['label']} vs. the sim height path",
-        "command": f"uv run scripts/bench_wave_sets.py --station {args.station}",
+        "command": command,
         "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "git_commit_base": git,
         "scripts": {p: sha(ROOT / p) for p in ["scripts/bench_wave_sets.py", "scripts/export_sim_elevation.mjs"]},
         "comparison": status,
         "observed": {**obs["observed"],
-                     "windows": [strip({k: v for k, v in t["source"].items() if k not in ("eta", "title", "short")})
+                     ("bursts" if gauge else "windows"): [strip({k: v for k, v in t["source"].items() if k not in ("eta", "title", "short")})
                                  for t in traces if t["kind"] == "observed"]},
         "simulated": [t["source"] for t in traces if t["kind"] == "simulated"],
         "common_trace": {"n_samples": n, "dt_s": dt_s, "length_s": (n - 1) * dt_s},

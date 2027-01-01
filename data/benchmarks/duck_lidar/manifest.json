@@ -1,0 +1,476 @@
+{
+ "benchmark": "Wave-set benchmark: Duck lidar gauge (inner surf zone) vs. the sim height path",
+ "command": "uv run scripts/bench_wave_sets.py",
+ "generated_utc": "2027-01-01T03:28:46Z",
+ "git_commit_base": "f4fb6f02530dc647fe7f4629976319c2418a62b9",
+ "scripts": {
+  "scripts/bench_wave_sets.py": "9d609e80876fe852861daee30726769663b091e8adbe4114b28366f7863756c6",
+  "scripts/export_sim_elevation.mjs": "d8482e79b8e8c55561d3f73e11c9c56e910c97ba3077f7157eb139bb15d0e044"
+ },
+ "comparison": {
+  "title": "Wave groups measured one way: Duck lidar gauge (inner surf zone) vs. the sim's height path",
+  "status": "crest spacing and height correlation illustrative; sets and lulls inconclusive",
+  "crest_spacing_and_height_correlation": "illustrative",
+  "sets_and_lulls": "inconclusive",
+  "matched": "nothing: forcing and depth are unmatched",
+  "confounded_by": [
+   "forcing is not matched: the bursts are short-period beach swell with strong infragravity motion; the sim traces are 14-15 s presets",
+   "depth is not matched: the lidar file carries no bed elevation (only a lower bound from the lowest return), and the sim height path has no depth at the gauge",
+   "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface"
+  ],
+  "set_statistics_below_minimum_count": [
+   "Duck 06-01T04Z @ A_H13",
+   "Duck 06-24T14Z @ A_H13"
+  ],
+  "one_line": "Forcing and depth are not matched and the sim trace is the CPU height twin, so nothing here calibrates anything.  Set and lull comparison is INCONCLUSIVE: fewer than 5 complete sets in Duck 06-01T04Z @ A_H13, Duck 06-24T14Z @ A_H13."
+ },
+ "observed": {
+  "station": "lidarWaveGauge110",
+  "operator": "USACE/CHL Field Research Facility, Duck, NC",
+  "instrument": "Riegl VZ-1000 or VZ-2000 terrestrial lidar, North lidar tower; virtual gauge at 110 m cross-shore",
+  "latitude": 36.18599043088886,
+  "longitude": -75.75179239937984,
+  "xFRF_m": 110.0,
+  "yFRF_m": 944.0,
+  "vertical_datum": "NAVD88 (geoid12b)",
+  "dataset_url": "https://chldata.erdc.dren.mil/thredds/dodsC/frf/oceanography/waves/lidarWaveGauge110/2026/FRF-ocean_waves_lidarWaveGauge110_202606.nc",
+  "fetched_utc": "2026-12-10T17:49:57Z",
+  "access": "OPeNDAP ASCII subset: bulk and QC vectors for every burst, tsTime, and waterLevelTimeSeries for the selected bursts only",
+  "sample_cadence_s": 0.14285714285711038,
+  "sample_rate_hz": 7.000000000001592,
+  "samples_per_burst": 12601,
+  "burst_length_s": 1800.0,
+  "bursts_in_file": 222,
+  "qc_flag_meanings": "1=good, 2=not_evaluated, 3=questionable, 4=bad, 9=missing",
+  "qc_counts_in_file": {
+   "waterLevelQCFlag": {
+    "1": 144,
+    "3": 43,
+    "4": 35
+   },
+   "qcFlagE": {
+    "1": 15,
+    "3": 5,
+    "4": 202
+   }
+  },
+  "note_on_percentTimeSeriesMissing": "despite the name the archive stores a fraction (0-1); the recomputed fill-value count matches it",
+  "note_on_upstream_gridding": "the archive publishes each burst on a fixed 7 Hz grid; what the provider did to raw lidar returns before gridding is not recoverable from this file, so 'no interpolation' here means none added by this benchmark",
+  "selection_rule": "both QC flags = 1 and published Hs and Tp present; sort by missing fraction, then time; take the first two. The elevation series is not read during selection.",
+  "ranked_candidates": [
+   {
+    "index": 3,
+    "utc": "2026-06-01T04:00:25.661Z",
+    "missing_fraction": 0.0020633283072772003,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 221,
+    "utc": "2026-06-24T14:00:26.753Z",
+    "missing_fraction": 0.002142687088326323,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 12,
+    "utc": "2026-06-01T13:00:25.815Z",
+    "missing_fraction": 0.0024601222125228157,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 10,
+    "utc": "2026-06-01T11:00:26.608Z",
+    "missing_fraction": 0.0026188397746210617,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 2,
+    "utc": "2026-06-01T03:00:26.721Z",
+    "missing_fraction": 0.002698198555670185,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 11,
+    "utc": "2026-06-01T12:00:26.907Z",
+    "missing_fraction": 0.002777557336719308,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 21,
+    "utc": "2026-06-01T22:00:26.252Z",
+    "missing_fraction": 0.003015633679866677,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 9,
+    "utc": "2026-06-01T10:00:25.752Z",
+    "missing_fraction": 0.0031743512419649235,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 14,
+    "utc": "2026-06-01T15:00:26.990Z",
+    "missing_fraction": 0.0031743512419649235,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   },
+   {
+    "index": 220,
+    "utc": "2026-06-24T13:00:26.660Z",
+    "missing_fraction": 0.0032537100230140463,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0
+   }
+  ],
+  "source_license": "These data may be redistributed and used without restriction. Data are intended for scholarly use by the research community, with the express agreement that users will properly acknowledge the USACE Field Research Facility and the supporting investigator(s). Use or reproduction of these data for commercial purposes is prohibited without prior written permission.",
+  "license_acknowledgement": "Data are provided by the US Army Engineer Research & Development Center, Coastal and Hydraulics Laboratory's Field Research Facility in Duck, NC.",
+  "bursts": [
+   {
+    "index": 3,
+    "file": "data/benchmarks/duck_lidar/burst_20260601T040025Z.csv",
+    "sha256": "89327da64840336b8b7ae31c7abd62d83ffe1afa510edc07f95fd78454500ced",
+    "burst_start_utc": "2026-06-01T04:00:25.661Z",
+    "valid_window_utc": [
+     "2026-06-01T04:00:25.661Z",
+     "2026-06-01T04:30:21.946Z"
+    ],
+    "n_samples": 12601,
+    "n_missing": 26,
+    "missing_fraction_recomputed": 0.0020633283072772003,
+    "missing_fraction_published": 0.0020633283072772003,
+    "missing_runs_sample_index": [
+     [
+      12575,
+      12600
+     ]
+    ],
+    "median_gap_s_published": null,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0,
+    "published_bulk": {
+     "waterLevel": 0.1350138920272918,
+     "minWaterLevel": -0.35781961582578437,
+     "maxWaterLevel": 0.9879009595100621,
+     "waveHs": 0.49541390439712624,
+     "waveHsIG": 0.3862499296422397,
+     "waveTp": 12.639219782556644,
+     "waveTm": 5.819032630937247,
+     "waveHsTotal": 0.6896538936052071
+    },
+    "depth_lower_bound_m": 0.49283350785307617
+   },
+   {
+    "index": 221,
+    "file": "data/benchmarks/duck_lidar/burst_20260624T140026Z.csv",
+    "sha256": "542922522f2faefac2e6bc80142ea3caf9d4573b0aa4323eaaa69e1fd4e8cb84",
+    "burst_start_utc": "2026-06-24T14:00:26.753Z",
+    "valid_window_utc": [
+     "2026-06-24T14:00:26.753Z",
+     "2026-06-24T14:30:22.896Z"
+    ],
+    "n_samples": 12601,
+    "n_missing": 27,
+    "missing_fraction_recomputed": 0.002142687088326323,
+    "missing_fraction_published": 0.002142687088326323,
+    "missing_runs_sample_index": [
+     [
+      12574,
+      12600
+     ]
+    ],
+    "median_gap_s_published": null,
+    "waterLevelQCFlag": 1.0,
+    "qcFlagE": 1.0,
+    "published_bulk": {
+     "waterLevel": -0.3280049340394538,
+     "minWaterLevel": -0.5643157461083457,
+     "maxWaterLevel": 0.07544042758085734,
+     "waveHs": 0.26092366378739973,
+     "waveHsIG": 0.12817055456718202,
+     "waveTp": 10.001544324969718,
+     "waveTm": 5.853621299096179,
+     "waveHsTotal": 0.3300958770899404
+    },
+    "depth_lower_bound_m": 0.23631081206889187
+   }
+  ]
+ },
+ "simulated": [
+  {
+   "source": "web-three/js/model-js.js oceanH (CPU twin of the shader height path)",
+   "preset": "secondpeak",
+   "label": "Second Peak",
+   "T_s": 14,
+   "H0_m": 1.5,
+   "dF_hz": 0.006,
+   "chop": 0.1,
+   "setDepth": 0.425,
+   "envelopeFloor": 0.15000000000000002,
+   "vis": 1,
+   "setCycle_s": 166.66666666666666,
+   "displayWavelength_m": 90,
+   "gauge": {
+    "x_m": 80,
+    "z_m": -41.28,
+    "seawardOfBreakLine_m": 40
+   },
+   "breakingDepthAtLine_m": 1.923,
+   "depthAtGauge_m": null,
+   "dt_s": 0.14285714285711038,
+   "n": 12574,
+   "t0_s": 0,
+   "sha256_eta": "4e7bf15b2f4d0fa2863983767b712621979b2a2461d0148f56fa5e3a185c58fa",
+   "command": "node scripts/export_sim_elevation.mjs --preset=secondpeak --dt=0.14285714285711038 --n=12574"
+  },
+  {
+   "source": "web-three/js/model-js.js oceanH (CPU twin of the shader height path)",
+   "preset": "sewers",
+   "label": "Sewers",
+   "T_s": 15,
+   "H0_m": 2.2,
+   "dF_hz": 0.008,
+   "chop": 0.2,
+   "setDepth": 0.425,
+   "envelopeFloor": 0.15000000000000002,
+   "vis": 1,
+   "setCycle_s": 125,
+   "displayWavelength_m": 90,
+   "gauge": {
+    "x_m": 80,
+    "z_m": -41.28,
+    "seawardOfBreakLine_m": 40
+   },
+   "breakingDepthAtLine_m": 2.821,
+   "depthAtGauge_m": null,
+   "dt_s": 0.14285714285711038,
+   "n": 12574,
+   "t0_s": 0,
+   "sha256_eta": "8d28560463d7a196eb9834145d6ade240979962d4b0d87a83d8c3ccc12799d4a",
+   "command": "node scripts/export_sim_elevation.mjs --preset=sewers --dt=0.14285714285711038 --n=12574"
+  }
+ ],
+ "common_trace": {
+  "n_samples": 12574,
+  "dt_s": 0.14285714285711038,
+  "length_s": 1796.1428571424487
+ },
+ "procedure": {
+  "band_hz": [
+   0.04,
+   0.5
+  ],
+  "band_taper_hz": [
+   0.03,
+   0.6
+  ],
+  "reflect_pad_s": 60.0,
+  "min_segment_s": 120.0,
+  "edge_guard_s": 25.0,
+  "hysteresis_frac_of_4sigma": 0.02,
+  "set_min_waves": 2,
+  "thresholds": {
+   "A_H13": "mean of the highest third of wave heights",
+   "B_median": "median wave height"
+  },
+  "min_sets_for_set_stats": 5,
+  "null_shuffles": 2000,
+  "null_seed": 0,
+  "min_waves_for_wave_stats": 100
+ },
+ "fixture": {
+  "definition": {
+   "period_s": 10.0,
+   "lull_H": [
+    0.5,
+    0.5,
+    1.2,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "set_H": [
+    1.8,
+    2.8,
+    3.0,
+    2.8,
+    1.8
+   ],
+   "gap_s": [
+    690.0,
+    720.0
+   ]
+  },
+  "expected": {
+   "n_waves": 165,
+   "spacing_s": 10.0,
+   "per_threshold": {
+    "A_H13": {
+     "theta_m": 2.690909090909093,
+     "n_sets": 15,
+     "n_sets_censored": 0,
+     "n_lulls": 13,
+     "waves_per_set": 3,
+     "set_duration_s": 30.0,
+     "lull_duration_s": 80.0
+    },
+    "B_median": {
+     "theta_m": 1.2,
+     "n_sets": 14,
+     "n_sets_censored": 2,
+     "n_lulls": 14,
+     "waves_per_set": 5,
+     "set_duration_s": 50.0,
+     "lull_duration_s": 60.0
+    }
+   }
+  },
+  "checks": [
+   {
+    "check": "segments (the gap must split the trace)",
+    "measured": 2,
+    "expected": 2,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "waves kept",
+    "measured": 165,
+    "expected": 165,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "crest spacing mean, s",
+    "measured": 10.000765894127774,
+    "expected": 10.0,
+    "tol": 0.02,
+    "pass": true
+   },
+   {
+    "check": "crest spacing p10, s",
+    "measured": 9.916334879267037,
+    "expected": 10.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "crest spacing p90, s",
+    "measured": 10.080895420985462,
+    "expected": 10.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "largest wave height, m",
+    "measured": 2.9819780820058037,
+    "expected": 3.0,
+    "tol": 0.15,
+    "pass": true
+   },
+   {
+    "check": "crests reported inside the gap or its guard band",
+    "measured": 0,
+    "expected": 0,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: complete sets",
+    "measured": 15,
+    "expected": 15,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: censored sets (the gap cuts one)",
+    "measured": 0,
+    "expected": 0,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: complete lulls",
+    "measured": 13,
+    "expected": 13,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: waves per set",
+    "measured": 3.0,
+    "expected": 3,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "A_H13: set duration, s",
+    "measured": 29.857709368290216,
+    "expected": 30.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "A_H13: lull duration, s",
+    "measured": 80.14230219355841,
+    "expected": 80.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "B_median: complete sets",
+    "measured": 14,
+    "expected": 14,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: censored sets (the gap cuts one)",
+    "measured": 2,
+    "expected": 2,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: complete lulls",
+    "measured": 14,
+    "expected": 14,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: waves per set",
+    "measured": 5.0,
+    "expected": 5,
+    "tol": 0,
+    "pass": true
+   },
+   {
+    "check": "B_median: set duration, s",
+    "measured": 49.694815021885915,
+    "expected": 50.0,
+    "tol": 0.5,
+    "pass": true
+   },
+   {
+    "check": "B_median: lull duration, s",
+    "measured": 60.305147105283595,
+    "expected": 60.0,
+    "tol": 0.5,
+    "pass": true
+   }
+  ],
+  "pass": true
+ },
+ "outputs": {
+  "figure": "docs/figures/duck_lidar_wave_sets.png",
+  "summary_md": "data/benchmarks/duck_lidar/summary.md",
+  "summary_json": "data/benchmarks/duck_lidar/summary.json"
+ }
+}

@@ -1,0 +1,525 @@
+{
+ "comparison": {
+  "title": "Wave groups measured one way: Duck lidar gauge (inner surf zone) vs. the sim's height path",
+  "status": "crest spacing and height correlation illustrative; sets and lulls inconclusive",
+  "crest_spacing_and_height_correlation": "illustrative",
+  "sets_and_lulls": "inconclusive",
+  "matched": "nothing: forcing and depth are unmatched",
+  "confounded_by": [
+   "forcing is not matched: the bursts are short-period beach swell with strong infragravity motion; the sim traces are 14-15 s presets",
+   "depth is not matched: the lidar file carries no bed elevation (only a lower bound from the lowest return), and the sim height path has no depth at the gauge",
+   "the sim trace is the CPU height twin, which shares the carrier and set envelope with the shader but is not the drawn surface"
+  ],
+  "set_statistics_below_minimum_count": [
+   "Duck 06-01T04Z @ A_H13",
+   "Duck 06-24T14Z @ A_H13"
+  ],
+  "one_line": "Forcing and depth are not matched and the sim trace is the CPU height twin, so nothing here calibrates anything.  Set and lull comparison is INCONCLUSIVE: fewer than 5 complete sets in Duck 06-01T04Z @ A_H13, Duck 06-24T14Z @ A_H13."
+ },
+ "traces": [
+  {
+   "kind": "observed",
+   "name": "Duck 06-01T04Z",
+   "n_segments": 1,
+   "n_waves": 277,
+   "usable_s": 1739.6642631071384,
+   "Hm0_4sigma_m": 0.4909763288244123,
+   "H_mean_m": 0.31645266583428233,
+   "H_13_m": 0.5077704697803866,
+   "H_median_m": 0.32074869734179307,
+   "H_max_m": 0.7357191342742343,
+   "H_cv": 0.5375385792406527,
+   "Tz_mean_s": 6.2803764011088035,
+   "crest_spacing_s": {
+    "n": 276,
+    "mean": 6.282669534280174,
+    "median": 5.500140220125047,
+    "p10": 2.314638457961223,
+    "p90": 11.873623720070213,
+    "cv": 0.561151401735661
+   },
+   "r_HH_lag1": -0.20677947700044336,
+   "thresholds": {
+    "A_H13": {
+     "theta_m": 0.5077704697803866,
+     "shuffled": {
+      "n_sets_mean": 4.4055,
+      "n_sets_95": [
+       1.0,
+       8.0
+      ],
+      "waves_per_set_mean": 2.1619818616814106,
+      "waves_per_set_95": [
+       2.0,
+       2.75
+      ],
+      "frac_waves_in_sets_mean": 0.03422021660649819
+     },
+     "n_sets_all": 3,
+     "waves_per_set_all_mean": 2.0,
+     "n_sets": 3,
+     "n_sets_censored": 0,
+     "n_lulls": 2,
+     "n_lulls_censored": 2,
+     "isolated_high_waves": 32,
+     "frac_waves_in_sets": 0.021660649819494584,
+     "sets_per_hour": 6.208094417431207,
+     "waves_per_set": {
+      "mean": 2.0,
+      "median": 2.0,
+      "max": 2
+     },
+     "set_duration_s": {
+      "median": 15.71329262632878,
+      "max": 18.871262269463955
+     },
+     "lull_duration_s": {
+      "median": 117.81566831883168,
+      "p90": 138.61560786218595,
+      "max": 143.81559274802453
+     },
+     "lull_waves": {
+      "median": 24.5,
+      "max": 32
+     },
+     "set_to_set_s": {
+      "n": 2,
+      "median": 131.82911451246213
+     },
+     "set_stats_supported": false
+    },
+    "B_median": {
+     "theta_m": 0.32074869734179307,
+     "shuffled": {
+      "n_sets_mean": 34.7255,
+      "n_sets_95": [
+       29.0,
+       41.0
+      ],
+      "waves_per_set_mean": 3.0095547283791593,
+      "waves_per_set_95": [
+       2.640972222222222,
+       3.466666666666667
+      ],
+      "frac_waves_in_sets_mean": 0.3754638989169675
+     },
+     "n_sets_all": 26,
+     "waves_per_set_all_mean": 3.0384615384615383,
+     "n_sets": 25,
+     "n_sets_censored": 1,
+     "n_lulls": 25,
+     "n_lulls_censored": 1,
+     "isolated_high_waves": 60,
+     "frac_waves_in_sets": 0.2851985559566787,
+     "sets_per_hour": 53.80348495107046,
+     "waves_per_set": {
+      "mean": 3.04,
+      "median": 2.0,
+      "max": 10
+     },
+     "set_duration_s": {
+      "median": 22.637786785071853,
+      "max": 106.10714935953797
+     },
+     "lull_duration_s": {
+      "median": 19.698335681575657,
+      "p90": 76.01696148253106,
+      "max": 267.28298615272274
+     },
+     "lull_waves": {
+      "median": 4.0,
+      "max": 49
+     },
+     "set_to_set_s": {
+      "n": 25,
+      "median": 47.28093189766446
+     },
+     "set_stats_supported": true
+    }
+   },
+   "r_HH_shuffled_95": [
+    -0.12101285604906216,
+    0.11297341913215604
+   ],
+   "wave_stats_supported": true
+  },
+  {
+   "kind": "observed",
+   "name": "Duck 06-24T14Z",
+   "n_segments": 1,
+   "n_waves": 325,
+   "usable_s": 1742.5813976483698,
+   "Hm0_4sigma_m": 0.2689165344127632,
+   "H_mean_m": 0.17472534168733392,
+   "H_13_m": 0.25443508431407574,
+   "H_median_m": 0.17535139813956227,
+   "H_max_m": 0.3732027432222543,
+   "H_cv": 0.41269444299741354,
+   "Tz_mean_s": 5.361788915841139,
+   "crest_spacing_s": {
+    "n": 324,
+    "mean": 5.358461434561091,
+    "median": 4.945853574545069,
+    "p10": 2.3466955129914027,
+    "p90": 8.884496011959799,
+    "cv": 0.4507522474328164
+   },
+   "r_HH_lag1": -0.04647273393218471,
+   "thresholds": {
+    "A_H13": {
+     "theta_m": 0.25443508431407574,
+     "shuffled": {
+      "n_sets_mean": 4.0355,
+      "n_sets_95": [
+       1.0,
+       7.0
+      ],
+      "waves_per_set_mean": 2.1316281769743886,
+      "waves_per_set_95": [
+       2.0,
+       2.6666666666666665
+      ],
+      "frac_waves_in_sets_mean": 0.026410769230769234
+     },
+     "n_sets_all": 4,
+     "waves_per_set_all_mean": 2.0,
+     "n_sets": 4,
+     "n_sets_censored": 0,
+     "n_lulls": 3,
+     "n_lulls_censored": 2,
+     "isolated_high_waves": 31,
+     "frac_waves_in_sets": 0.024615384615384615,
+     "sets_per_hour": 8.263602503408412,
+     "waves_per_set": {
+      "mean": 2.0,
+      "median": 2.0,
+      "max": 2
+     },
+     "set_duration_s": {
+      "median": 17.640323044266893,
+      "max": 21.64326295684441
+     },
+     "lull_duration_s": {
+      "median": 289.44079748437,
+      "p90": 684.7309617620313,
+      "max": 783.5535028314465
+     },
+     "lull_waves": {
+      "median": 49.0,
+      "max": 149
+     },
+     "set_to_set_s": {
+      "n": 3,
+      "median": 308.51202321866367
+     },
+     "set_stats_supported": false
+    },
+    "B_median": {
+     "theta_m": 0.17535139813956227,
+     "shuffled": {
+      "n_sets_mean": 40.6875,
+      "n_sets_95": [
+       34.0,
+       47.0
+      ],
+      "waves_per_set_mean": 3.0106862797405256,
+      "waves_per_set_95": [
+       2.6666666666666665,
+       3.4285714285714284
+      ],
+      "frac_waves_in_sets_mean": 0.37536
+     },
+     "n_sets_all": 39,
+     "waves_per_set_all_mean": 3.076923076923077,
+     "n_sets": 38,
+     "n_sets_censored": 1,
+     "n_lulls": 38,
+     "n_lulls_censored": 1,
+     "isolated_high_waves": 43,
+     "frac_waves_in_sets": 0.36923076923076925,
+     "sets_per_hour": 80.57012440823203,
+     "waves_per_set": {
+      "mean": 3.026315789473684,
+      "median": 3.0,
+      "max": 7
+     },
+     "set_duration_s": {
+      "median": 20.008276775961917,
+      "max": 54.37135310625909
+     },
+     "lull_duration_s": {
+      "median": 17.379596732499692,
+      "p90": 50.572321248731576,
+      "max": 86.30775640231815
+     },
+     "lull_waves": {
+      "median": 4.0,
+      "max": 17
+     },
+     "set_to_set_s": {
+      "n": 38,
+      "median": 39.42636220236261
+     },
+     "set_stats_supported": true
+    }
+   },
+   "r_HH_shuffled_95": [
+    -0.10940634256177183,
+    0.1080172651679294
+   ],
+   "wave_stats_supported": true
+  },
+  {
+   "kind": "simulated",
+   "name": "sim Second Peak",
+   "n_segments": 1,
+   "n_waves": 124,
+   "usable_s": 1735.9693531411933,
+   "Hm0_4sigma_m": 2.174473325817988,
+   "H_mean_m": 1.3645291150044982,
+   "H_13_m": 2.1646782467623362,
+   "H_median_m": 1.384393050647283,
+   "H_max_m": 2.32599451522964,
+   "H_cv": 0.5057279416680798,
+   "Tz_mean_s": 13.99975284791285,
+   "crest_spacing_s": {
+    "n": 123,
+    "mean": 13.99918297117369,
+    "median": 13.983954634911925,
+    "p10": 13.95589627056855,
+    "p90": 14.06139165661789,
+    "cv": 0.0038839059405725274
+   },
+   "r_HH_lag1": 0.8637897589794529,
+   "thresholds": {
+    "A_H13": {
+     "theta_m": 2.1646782467623362,
+     "shuffled": {
+      "n_sets_mean": 3.6155,
+      "n_sets_95": [
+       1.0,
+       6.0
+      ],
+      "waves_per_set_mean": 2.2246296561775742,
+      "waves_per_set_95": [
+       2.0,
+       3.0
+      ],
+      "frac_waves_in_sets_mean": 0.06444354838709677
+     },
+     "n_sets_all": 11,
+     "waves_per_set_all_mean": 2.1818181818181817,
+     "n_sets": 10,
+     "n_sets_censored": 1,
+     "n_lulls": 10,
+     "n_lulls_censored": 1,
+     "isolated_high_waves": 0,
+     "frac_waves_in_sets": 0.1935483870967742,
+     "sets_per_hour": 22.811462615019547,
+     "waves_per_set": {
+      "mean": 2.2,
+      "median": 2.0,
+      "max": 3
+     },
+     "set_duration_s": {
+      "median": 28.009282074522474,
+      "max": 41.99928341912903
+     },
+     "lull_duration_s": {
+      "median": 139.98539606053527,
+      "p90": 140.00924465245083,
+      "max": 140.01956777392184
+     },
+     "lull_waves": {
+      "median": 10.0,
+      "max": 10
+     },
+     "set_to_set_s": {
+      "n": 10,
+      "median": 167.99876612702838
+     },
+     "set_stats_supported": true
+    },
+    "B_median": {
+     "theta_m": 1.384393050647283,
+     "shuffled": {
+      "n_sets_mean": 15.694,
+      "n_sets_95": [
+       12.0,
+       19.0
+      ],
+      "waves_per_set_mean": 2.977640053649051,
+      "waves_per_set_95": [
+       2.473684210526316,
+       3.6666666666666665
+      ],
+      "frac_waves_in_sets_mean": 0.37287096774193546
+     },
+     "n_sets_all": 11,
+     "waves_per_set_all_mean": 5.636363636363637,
+     "n_sets": 10,
+     "n_sets_censored": 1,
+     "n_lulls": 10,
+     "n_lulls_censored": 1,
+     "isolated_high_waves": 0,
+     "frac_waves_in_sets": 0.5,
+     "sets_per_hour": 22.811462615019547,
+     "waves_per_set": {
+      "mean": 5.8,
+      "median": 6.0,
+      "max": 6
+     },
+     "set_duration_s": {
+      "median": 83.99050698964459,
+      "max": 84.04050398739219
+     },
+     "lull_duration_s": {
+      "median": 84.0159415464663,
+      "p90": 85.42546234482153,
+      "max": 98.00473160613853
+     },
+     "lull_waves": {
+      "median": 6.0,
+      "max": 7
+     },
+     "set_to_set_s": {
+      "n": 10,
+      "median": 167.99523582691256
+     },
+     "set_stats_supported": true
+    }
+   },
+   "r_HH_shuffled_95": [
+    -0.18345206930821553,
+    0.15906283328042092
+   ],
+   "wave_stats_supported": true
+  },
+  {
+   "kind": "simulated",
+   "name": "sim Sewers",
+   "n_segments": 1,
+   "n_waves": 116,
+   "usable_s": 1739.9705928157175,
+   "Hm0_4sigma_m": 3.171979421716975,
+   "H_mean_m": 1.9740764577931658,
+   "H_13_m": 3.1382121549653847,
+   "H_median_m": 2.031512274636758,
+   "H_max_m": 3.3848675865608646,
+   "H_cv": 0.5067608928918252,
+   "Tz_mean_s": 14.999746489790668,
+   "crest_spacing_s": {
+    "n": 115,
+    "mean": 15.00050817979689,
+    "median": 14.975355720194102,
+    "p10": 14.915430255297746,
+    "p90": 15.17124621074131,
+    "cv": 0.006753814711055734
+   },
+   "r_HH_lag1": 0.729942817010117,
+   "thresholds": {
+    "A_H13": {
+     "theta_m": 3.1382121549653847,
+     "shuffled": {
+      "n_sets_mean": 3.7665,
+      "n_sets_95": [
+       1.0,
+       6.0
+      ],
+      "waves_per_set_mean": 2.2606701055547593,
+      "waves_per_set_95": [
+       2.0,
+       3.0
+      ],
+      "frac_waves_in_sets_mean": 0.07272413793103448
+     },
+     "n_sets_all": 10,
+     "waves_per_set_all_mean": 2.0,
+     "n_sets": 9,
+     "n_sets_censored": 1,
+     "n_lulls": 9,
+     "n_lulls_censored": 1,
+     "isolated_high_waves": 4,
+     "frac_waves_in_sets": 0.1724137931034483,
+     "sets_per_hour": 20.690004847577793,
+     "waves_per_set": {
+      "mean": 2.0,
+      "median": 2.0,
+      "max": 2
+     },
+     "set_duration_s": {
+      "median": 30.00450298622468,
+      "max": 30.028829566153377
+     },
+     "lull_duration_s": {
+      "median": 90.03376540089562,
+      "p90": 224.99940362417559,
+      "max": 225.00407021467618
+     },
+     "lull_waves": {
+      "median": 6.0,
+      "max": 15
+     },
+     "set_to_set_s": {
+      "n": 9,
+      "median": 120.02974734337818
+     },
+     "set_stats_supported": true
+    },
+    "B_median": {
+     "theta_m": 2.031512274636758,
+     "shuffled": {
+      "n_sets_mean": 14.6105,
+      "n_sets_95": [
+       11.0,
+       18.0
+      ],
+      "waves_per_set_mean": 2.982772700495669,
+      "waves_per_set_95": [
+       2.4705882352941178,
+       3.8
+      ],
+      "frac_waves_in_sets_mean": 0.37127155172413795
+     },
+     "n_sets_all": 14,
+     "waves_per_set_all_mean": 4.071428571428571,
+     "n_sets": 13,
+     "n_sets_censored": 1,
+     "n_lulls": 13,
+     "n_lulls_censored": 1,
+     "isolated_high_waves": 1,
+     "frac_waves_in_sets": 0.49137931034482757,
+     "sets_per_hour": 28.966006786608908,
+     "waves_per_set": {
+      "mean": 4.153846153846154,
+      "median": 4.0,
+      "max": 5
+     },
+     "set_duration_s": {
+      "median": 60.01090615761268,
+      "max": 75.01691156051493
+     },
+     "lull_duration_s": {
+      "median": 60.02110357285255,
+      "p90": 72.01025774037049,
+      "max": 75.00900750726407
+     },
+     "lull_waves": {
+      "median": 4.0,
+      "max": 5
+     },
+     "set_to_set_s": {
+      "n": 13,
+      "median": 120.02794107287065
+     },
+     "set_stats_supported": true
+    }
+   },
+   "r_HH_shuffled_95": [
+    -0.18680709011666044,
+    0.16662563908174444
+   ],
+   "wave_stats_supported": true
+  }
+ ]
+}
