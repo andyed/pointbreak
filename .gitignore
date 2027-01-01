@@ -232,3 +232,10 @@ qa/tube-v2-2026-09-24/probe-tube/*
 qa/pocket-scoop-2026-12-20/*
 !qa/pocket-scoop-2026-12-20/*.jpg
 !qa/pocket-scoop-2026-12-20/*.json
+
+# USACE FRF lidar records for the wave-set benchmark. Not committed: the
+# archive bars commercial use without written permission (LICENSES.md).
+# scripts/bench_wave_sets.py fetches them on first run; manifest.json holds
+# the hashes they must match.
+data/benchmarks/duck_lidar/burst_*.csv
+data/benchmarks/duck_lidar/bulk_qc.json

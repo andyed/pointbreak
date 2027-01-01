@@ -18,8 +18,10 @@ of Pleasure Point.
 uv run scripts/bench_wave_sets.py --station 433
 ```
 
-Runs are offline from the cached windows here; `--refetch` pulls them again
-over OPeNDAP. The sim traces come from `scripts/export_sim_elevation.mjs`, the
+The CDIP runs are offline from the cached windows here; `--refetch` pulls them
+again over OPeNDAP. The two Duck gauge runs fetch the FRF lidar bursts on first
+use (about 0.8 MB from chldata.erdc.dren.mil), because those files are not
+committed; `duck_lidar/manifest.json` holds the hashes a fetch must match. The sim traces come from `scripts/export_sim_elevation.mjs`, the
 CPU twin of the shader's height path, sampled 40 m seaward of the break line.
 
 ## What it found
@@ -50,8 +52,9 @@ chosen from.
 
 ## Sources and terms
 
-The observed windows are third-party data, redistributed here under the terms
-each archive states in its file's `license` attribute. They are not MIT; see
+The observed windows are third-party data. The CDIP windows are redistributed
+here under the terms CDIP states in each file's `license` attribute; they are
+not MIT. The FRF lidar bursts are not redistributed. See
 [LICENSES.md](../../LICENSES.md).
 
 **CDIP** (`cdip_433_duck17m/`, `cdip_156_monterey/`, `duck_waverider17m/`).
@@ -62,12 +65,14 @@ sponsorship of the U.S. Army Corps of Engineers and the California Department
 of Parks and Recreation. Station 433 is operated in the field by USACE FRF;
 station 156 with SCCOOS. https://cdip.ucsd.edu
 
-**USACE Field Research Facility** (`duck_lidar/`). Data are provided by the US
+**USACE Field Research Facility** (`duck_lidar/`, fetched, not committed). The
+summary, manifest and figure here are derived from it. Data are provided by the US
 Army Engineer Research & Development Center, Coastal and Hydraulics
 Laboratory's Field Research Facility in Duck, NC. The archive's terms: "These
 data may be redistributed and used without restriction. Data are intended for
 scholarly use by the research community, with the express agreement that users
 will properly acknowledge the USACE Field Research Facility and the supporting
 investigator(s). Use or reproduction of these data for commercial purposes is
-prohibited without prior written permission."
+prohibited without prior written permission." That last condition is why the
+bursts are left out of this repository.
 https://frfdataportal.erdc.dren.mil
