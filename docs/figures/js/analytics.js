@@ -11,7 +11,7 @@
   'use strict';
 
   var KEY = 'phc_UtkQeyklDA8wNmaQ3ZTDYNl9wJ9ExUs3BF1dX22hcJY';  // MindBendingPixels (357099)
-  var SCHEMA = 'pleasurepoint-2026-08-10-v1';
+  var SCHEMA = 'pleasurepoint-2026-12-31-v2';
 
   try {
     if (new URLSearchParams(window.location.search).get('ph') === '0') return;
@@ -49,10 +49,8 @@
   });
 
   // ---- ReadingDoppler ----
-  // Paragraph dwell decomposed into viewport bands. Observing <main> rather
-  // than a single .prose block so the figure captions and the limitations list
-  // are measured too — on this page a reader lingering in a figure caption is
-  // exactly the signal worth having.
+  // The opening prose and simulation caption precede <main>. Observe both
+  // in reading order with one clock, leaving the footer and iframe out.
   // This guard used to `return` silently, and that cost a full investigation on
   // 2026-08-16: reading_doppler_* went quiet after launch day while the sibling
   // capture below (`sim embed loaded`, same script, same posthog) kept arriving
@@ -62,6 +60,7 @@
   // are different diagnoses and the data has to be able to tell them apart.
   function startReading() {
     var lib = window.ReadingDopplerLib;
+    var intro = document.querySelector('.essay-header');
     var container = document.querySelector('main');
     var missing = !lib ? 'lib'
       : !lib.ReadingDoppler ? 'tracker'
@@ -84,18 +83,19 @@
       capture: function (event, props) {
         var ph = window.posthog;
         if (!ph || typeof ph.capture !== 'function') return;
-        if (/_summary$/.test(event)) ph.capture(event, props, { transport: 'sendBeacon' });
+        if (/_summary$/.test(event)) ph.capture(event, props, { transport: 'sendBeacon', send_instantly: true });
         else ph.capture(event, props);
       }
     });
     var rd = new lib.ReadingDoppler({ onFlush: adapter.onFlush });
+    if (intro) rd.observe(intro);
     rd.observe(container);
     // One per pageview. At this page's volume that is a rounding error, and it
     // is the only way to know the tracker was alive on a visit that never
     // reached the 10 s flush tick.
     try {
       window.posthog.capture('reading_doppler_started', {
-        rd_paragraphs: container.querySelectorAll('p').length,
+        rd_paragraphs: container.querySelectorAll('p').length + (intro ? intro.querySelectorAll('p').length : 0),
       });
     } catch (e) { /* as above */ }
 
@@ -103,14 +103,19 @@
     function finish() {
       if (done) return;
       done = true;
-      try { adapter.onDestroy(rd.summary()); rd.destroy(); } catch (e) { /* leaving anyway */ }
+      try {
+        var summary = rd.summary();
+        if (summary) adapter.onDestroy(summary);
+        else window.posthog.capture('reading_doppler_empty', {}, { transport: 'sendBeacon', send_instantly: true });
+      } catch (e) { /* leaving anyway */ }
+      finally { rd.destroy(); }
     }
-    // pagehide beats beforeunload on mobile Safari, which may never fire the
-    // latter; visibilitychange catches tab-switch-then-close.
+    // Snapshot before v0.2.2's hide handler clears pending paragraph timers.
+    // Without capture, a short stationary visit can lose its entire interval.
     window.addEventListener('pagehide', finish);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') finish();
-    });
+    }, true);
   }
 
   // ---- did the work-in-progress sim actually get seen? ----
