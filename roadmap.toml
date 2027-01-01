@@ -1199,7 +1199,7 @@ area = "water"
 title = "Waves vary one to the next from a seed, and sets have lulls, labelled as authored"
 kind = "feature"
 asked = "backlog the rest"
-notes = "This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md). 2026-12-29: two unmerged branches hold a wave-set benchmark that would supply the second criterion: bench/duck-lidar-wave-sets (ba96c10, 1197d3b) and bench/cdip-wave-sets (bea1bba). Andy asked of it on 2026-12-10: \"does the sim still look too metronomic\". docs/research/PP_SPECTRAL_SETS.md found that the local spectra cannot supply the spacing of sets, so it stays authored."
+notes = "This repo has a set envelope and a recorded negative result on set structure (docs/research/PP_SPECTRAL_SETS.md). 2026-12-29: two unmerged branches hold a wave-set benchmark that would supply the second criterion: bench/duck-lidar-wave-sets (ba96c10, 1197d3b) and bench/cdip-wave-sets (bea1bba). 2026-12-31: both landed on main as one script (36d7bea, item wave-set-benchmark); the benchmark criterion here still waits on the seeded height sequence. Andy asked of it on 2026-12-10: \"does the sim still look too metronomic\". docs/research/PP_SPECTRAL_SETS.md found that the local spectra cannot supply the spacing of sets, so it stays authored."
 done_when = [
   { id = "vary", text = "Ten waves in a row at Second Peak differ in height and in where they first break, and a reload at the same clock gives the same ten. Checked by a node test." },
   { id = "benchmark", text = "The simulated height sequence is put through the wave-set benchmark beside the Duck and CDIP records, and the figure says whether it is still more regular than they are." },
@@ -1346,6 +1346,34 @@ done_when = [
 [[item.deshoal-default.receipt]]
 kind = "commit"
 ref = "be8930a"
+at = 2026-12-31
+by = "agent"
+
+[item.wave-set-benchmark]
+area = "science"
+title = "The sim's wave train is measured beside buoy and lidar records with one set-and-lull procedure"
+kind = "feature"
+asked = "Andy, 2026-12-10, of the benchmark: \"does the sim still look too metronomic\". Landing it on main came on 2026-12-31 through the session running his branch cleanup; that brief is not his wording."
+spec = "data/benchmarks/README.md"
+docs = ["scripts/bench_wave_sets.py", "scripts/export_sim_elevation.mjs", "docs/SCORECARD.md", "LICENSES.md"]
+relates = ["bp-seeded-variation"]
+notes = "Unplaced. Built 2026-12-10 on two local branches that never reached main, landed 2026-12-31 as one script. scripts/bench_wave_sets.py puts two observed half hours and the Second Peak and Sewers height-twin traces through one zero-down-crossing, set and lull procedure, gated by a synthetic fixture. Four runs: CDIP 433 Duck 17 m and CDIP 156 Monterey with windows matched to each preset's peak period (--station), the USACE FRF lidar gauge in the inner surf zone (default), and CDIP 433 at the lidar bursts' instants a year earlier (--gauge waverider17m). Rerun against f18ea6b on 2026-12-31: every committed number reproduced. Result: the sim is more regular than every record. Crest-spacing CV 0.00-0.01 against 0.19-0.56; successive-height correlation 0.73-0.86 against 0.52-0.55 in the period-matched windows; 9-10 complete sets at H >= H1/3 in 30 minutes against 4-6. Depth, height and spectral shape are unmatched and the sim trace is the CPU height twin, not the drawn surface. Measurement only; nothing is tuned from it. The FRF lidar CSVs carry the archive's no-commercial-use condition (LICENSES.md). The figures are in docs/figures/ and are not in the site bundle."
+done_when = [
+  { id = "one-procedure", text = "Observed and simulated traces go through the same extractor, and a run stops if the extractor does not recover a synthetic fixture with known spacing and a gap." },
+  { id = "reproduces", text = "Each of the four runs, from the cached windows, reproduces its committed summary.json against the current simulation." },
+  { id = "indexed", text = "One page lists the runs, their figures and summaries, what they found and the terms of the observed data." },
+]
+
+[[item.wave-set-benchmark.receipt]]
+kind = "commit"
+ref = "36d7bea"
+at = 2026-12-31
+by = "agent"
+
+[[item.wave-set-benchmark.receipt]]
+criterion = "indexed"
+kind = "commit"
+ref = "825f36a"
 at = 2026-12-31
 by = "agent"
 
