@@ -1,0 +1,89 @@
+{
+  "source": "/workspace/data/bathy/pp_bathy_ncei13_wide.json",
+  "source_note": "NOAA NCEI monterey_13_navd88_2012.nc (1/3 arc-second), OPeNDAP subset Band1[13284:13770][4536:5292], fetched 2026-09-01",
+  "datum_in": "NAVD88 metres, negative below datum",
+  "conversion": {
+    "MSL_minus_NAVD88_m": 0.905,
+    "formula": "depth = (0.905 + tide_MSL) - bed_NAVD88",
+    "tides_m_MSL": {
+      "mllw": -0.862,
+      "msl": 0.0,
+      "mhhw": 0.764
+    }
+  },
+  "stage_window": {
+    "x": [
+      -500.0,
+      1000.0
+    ],
+    "y": [
+      -1700.0,
+      450.0
+    ]
+  },
+  "funwave_axes": "+x = stage north (shoreward), +y = stage east",
+  "dx": 5.0,
+  "dy": 5.0,
+  "smoothing": "bilinear resample from 8.228 x 10.296 m posts, then gaussian sigma=0.6 cells",
+  "land": "DEM elevations above still water kept as negative depth; MinDepth=0.05 m",
+  "wavemaker": {
+    "type": "WK_REG",
+    "stage_y": -1380.0,
+    "Tperiod": 14.0,
+    "AMP_WK": 0.9,
+    "H": 1.8,
+    "Theta_WK_deg": 14.0,
+    "direction_note": "SC116 median Dp 194 deg from; propagation toward 14 deg; Theta_WK is degrees from FUNWAVE +x (north) toward +y (east)",
+    "flatten_half_width_m": 60.0
+  },
+  "sponge_m": {
+    "west": 220.0,
+    "east": 0.0,
+    "south": 160.0,
+    "north": 160.0
+  },
+  "breaking": "VISCOSITY_BREAKING Cbrk1=0.45 Cbrk2=0.35 (Choi et al. 2018 defaults)",
+  "cases": {
+    "mllw": {
+      "tide_m_MSL": -0.862,
+      "water_level_NAVD88": 0.04300000000000004,
+      "Mglob": 431,
+      "Nglob": 301,
+      "DEP_WK": 17.960867905145083,
+      "Xc_WK": 320.0,
+      "n_stations": 28,
+      "depth_min": -13.220660088202434,
+      "depth_max": 21.84102096974732,
+      "wet_fraction": 0.9032151143520053,
+      "firstpeak_depth": 1.6849776202421323
+    },
+    "msl": {
+      "tide_m_MSL": 0.0,
+      "water_level_NAVD88": 0.905,
+      "Mglob": 431,
+      "Nglob": 301,
+      "DEP_WK": 18.82286790514509,
+      "Xc_WK": 320.0,
+      "n_stations": 28,
+      "depth_min": -12.358660088202434,
+      "depth_max": 22.703020969747318,
+      "wet_fraction": 0.9066221643246409,
+      "firstpeak_depth": 2.5469776202421324
+    },
+    "mhhw": {
+      "tide_m_MSL": 0.764,
+      "water_level_NAVD88": 1.669,
+      "Mglob": 431,
+      "Nglob": 301,
+      "DEP_WK": 19.586867905145088,
+      "Xc_WK": 320.0,
+      "n_stations": 28,
+      "depth_min": -11.594660088202433,
+      "depth_max": 23.46702096974732,
+      "wet_fraction": 0.9082563149902491,
+      "firstpeak_depth": 3.3109776202421326
+    }
+  },
+  "Mglob": 431,
+  "Nglob": 301
+}

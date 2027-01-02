@@ -1,0 +1,271 @@
+{
+  "cases": {
+    "mllw": {
+      "funwave": {
+        "Hs_offshore_15m": 2.101475317151395,
+        "Hs_firstpeak": 0.7646024823483059,
+        "eta_max_firstpeak": 0.4376,
+        "u_rms_firstpeak": 0.4125405427728425,
+        "v_rms_firstpeak": 0.27918075183722996,
+        "depth_firstpeak": 1.684999942779541,
+        "nubrk_max": 0.0,
+        "age_max": 0.0,
+        "derived_Hh_onset_firstpeak_transect": {
+          "y_stage": 175.0,
+          "x_stage": 465.0,
+          "depth_m": 0.39899998903274536,
+          "H_m": 0.3140644431114197,
+          "H_over_h": 0.7871289253234863
+        },
+        "derived_Hs_onset_firstpeak_transect": {
+          "y_stage": 175.0,
+          "x_stage": 465.0,
+          "depth_m": 0.39899998903274536,
+          "Hs_m": 0.31928226351737976,
+          "Hs_over_h": 0.800206184387207
+        },
+        "shoreline_y_firstpeak_transect": 230.0,
+        "derived_breaking_wet_fraction": 0.014355864896024596
+      },
+      "kinematic": {
+        "break_z_stage_m": -132.86436462402344,
+        "break_enu": [
+          565.753290189885,
+          -32.83444607068465
+        ],
+        "node_depth_m": 1.1819333903789522,
+        "alpha_deg": 35.90338666773451,
+        "onset_shore_normal": {
+          "z_stage": -132,
+          "x_enu": 565.1030324000001,
+          "y_enu": -32.264980519999995,
+          "depth_m": 3.2126198816482843,
+          "Hshoal_m": 2.5843282977412274
+        },
+        "shoreline_z": 95.33333333333331
+      },
+      "stations": [
+        {
+          "name": "offshore_15m_firstpeak",
+          "x_stage": 465.8,
+          "y_stage": -825.0,
+          "i": 176,
+          "j": 194,
+          "depth_m": 14.139100074768066,
+          "Hs_m": 2.101475317151395,
+          "eta_max_m": 0.90243,
+          "eta_min_m": -0.65438,
+          "u_rms": 0.4160293062669623,
+          "v_rms": 0.04812423023820737,
+          "H_over_h": 0.11010672473973118
+        },
+        {
+          "name": "firstpeak_osm",
+          "x_stage": 465.8,
+          "y_stage": 54.7,
+          "i": 352,
+          "j": 194,
+          "depth_m": 1.684999942779541,
+          "Hs_m": 0.7646024823483059,
+          "eta_max_m": 0.4376,
+          "eta_min_m": -0.23824,
+          "u_rms": 0.4125405427728425,
+          "v_rms": 0.27918075183722996,
+          "H_over_h": 0.4010920017511385
+        },
+        {
+          "name": "secondpeak_osm",
+          "x_stage": 532.9,
+          "y_stage": 158.5,
+          "i": 373,
+          "j": 208,
+          "depth_m": 1.3503999710083008,
+          "Hs_m": 0.60592908184267,
+          "eta_max_m": 0.3489,
+          "eta_min_m": -0.14391,
+          "u_rms": 0.367836481059293,
+          "v_rms": 0.27331667056387915,
+          "H_over_h": 0.3649363230006843
+        }
+      ]
+    },
+    "msl": {
+      "funwave": {
+        "Hs_offshore_15m": 2.065381975634609,
+        "Hs_firstpeak": 0.8676289343797927,
+        "eta_max_firstpeak": 0.64823,
+        "u_rms_firstpeak": 0.4108388200105426,
+        "v_rms_firstpeak": 0.3726078142198317,
+        "depth_firstpeak": 2.546999931335449,
+        "nubrk_max": 0.0,
+        "age_max": 0.0,
+        "derived_Hh_onset_firstpeak_transect": {
+          "y_stage": 240.0,
+          "x_stage": 465.0,
+          "depth_m": 0.30880001187324524,
+          "H_m": 0.5355378985404968,
+          "H_over_h": 1.7342548370361328
+        },
+        "derived_Hs_onset_firstpeak_transect": {
+          "y_stage": 240.0,
+          "x_stage": 465.0,
+          "depth_m": 0.30880001187324524,
+          "Hs_m": 0.6041759252548218,
+          "Hs_over_h": 1.9565281867980957
+        },
+        "shoreline_y_firstpeak_transect": 245.0,
+        "derived_breaking_wet_fraction": 0.001964269011317931
+      },
+      "kinematic": {
+        "break_z_stage_m": -123.0817642211914,
+        "break_enu": [
+          558.3938819720162,
+          -26.3894183929026
+        ],
+        "node_depth_m": 2.0439333903789523,
+        "alpha_deg": 45.38000927431068,
+        "onset_shore_normal": {
+          "z_stage": -122,
+          "x_enu": 557.5800754,
+          "y_enu": -25.676724419999985,
+          "depth_m": 3.20604497361642,
+          "Hshoal_m": 2.5855726787075755
+        },
+        "shoreline_z": 104
+      },
+      "stations": [
+        {
+          "name": "offshore_15m_firstpeak",
+          "x_stage": 465.8,
+          "y_stage": -825.0,
+          "i": 176,
+          "j": 194,
+          "depth_m": 15.001099586486816,
+          "Hs_m": 2.065381975634609,
+          "eta_max_m": 0.8707,
+          "eta_min_m": -0.66174,
+          "u_rms": 0.40767591415706333,
+          "v_rms": 0.02108330238072311,
+          "H_over_h": 0.10215517810310663
+        },
+        {
+          "name": "firstpeak_osm",
+          "x_stage": 465.8,
+          "y_stage": 54.7,
+          "i": 352,
+          "j": 194,
+          "depth_m": 2.546999931335449,
+          "Hs_m": 0.8676289343797927,
+          "eta_max_m": 0.64823,
+          "eta_min_m": -0.23186,
+          "u_rms": 0.4108388200105426,
+          "v_rms": 0.3726078142198317,
+          "H_over_h": 0.34553986012027454
+        },
+        {
+          "name": "secondpeak_osm",
+          "x_stage": 532.9,
+          "y_stage": 158.5,
+          "i": 373,
+          "j": 208,
+          "depth_m": 2.212399959564209,
+          "Hs_m": 0.8992832711179589,
+          "eta_max_m": 0.56423,
+          "eta_min_m": -0.25119,
+          "u_rms": 0.4245699218409935,
+          "v_rms": 0.3190960458842132,
+          "H_over_h": 0.36856807760953797
+        }
+      ]
+    },
+    "mhhw": {
+      "funwave": {
+        "Hs_offshore_15m": 2.0736978197205302,
+        "Hs_firstpeak": 1.3821543957537632,
+        "eta_max_firstpeak": 0.73667,
+        "u_rms_firstpeak": 0.3796804850767673,
+        "v_rms_firstpeak": 0.30278521626141686,
+        "depth_firstpeak": 3.311000108718872,
+        "nubrk_max": 0.0,
+        "age_max": 0.0,
+        "derived_Hh_onset_firstpeak_transect": {
+          "y_stage": 245.0,
+          "x_stage": 465.0,
+          "depth_m": 0.4968000054359436,
+          "H_m": 0.9777796864509583,
+          "H_over_h": 1.9681555032730103
+        },
+        "derived_Hs_onset_firstpeak_transect": {
+          "y_stage": 240.0,
+          "x_stage": 465.0,
+          "depth_m": 1.0728000402450562,
+          "Hs_m": 0.8773890137672424,
+          "Hs_over_h": 0.8178495168685913
+        },
+        "shoreline_y_firstpeak_transect": 250.0,
+        "derived_breaking_wet_fraction": 0.0018250033953551542
+      },
+      "kinematic": {
+        "break_z_stage_m": -109.11185836791992,
+        "break_enu": [
+          547.8843818691952,
+          -17.185686647478434
+        ],
+        "node_depth_m": 2.807933390378952,
+        "alpha_deg": 38.000468506365145,
+        "onset_shore_normal": {
+          "z_stage": -108,
+          "x_enu": 547.0479356000001,
+          "y_enu": -16.453165879999986,
+          "depth_m": 3.258150858383913,
+          "Hshoal_m": 2.575801132627938
+        },
+        "shoreline_z": 104
+      },
+      "stations": [
+        {
+          "name": "offshore_15m_firstpeak",
+          "x_stage": 465.8,
+          "y_stage": -825.0,
+          "i": 176,
+          "j": 194,
+          "depth_m": 15.76509952545166,
+          "Hs_m": 2.0736978197205302,
+          "eta_max_m": 0.86846,
+          "eta_min_m": -0.66629,
+          "u_rms": 0.40564596191843055,
+          "v_rms": 0.013737209431957378,
+          "H_over_h": 0.09735111392872925
+        },
+        {
+          "name": "firstpeak_osm",
+          "x_stage": 465.8,
+          "y_stage": 54.7,
+          "i": 352,
+          "j": 194,
+          "depth_m": 3.311000108718872,
+          "Hs_m": 1.3821543957537632,
+          "eta_max_m": 0.73667,
+          "eta_min_m": -0.40541,
+          "u_rms": 0.3796804850767673,
+          "v_rms": 0.30278521626141686,
+          "H_over_h": 0.3449350536088946
+        },
+        {
+          "name": "secondpeak_osm",
+          "x_stage": 532.9,
+          "y_stage": 158.5,
+          "i": 373,
+          "j": 208,
+          "depth_m": 2.9763998985290527,
+          "Hs_m": 1.7672917777241615,
+          "eta_max_m": 0.93379,
+          "eta_min_m": -0.50838,
+          "u_rms": 0.49989608344710723,
+          "v_rms": 0.17370304322558386,
+          "H_over_h": 0.4845350252540747
+        }
+      ]
+    }
+  }
+}

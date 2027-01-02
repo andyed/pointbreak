@@ -1,0 +1,168 @@
+{
+  "basis": "FUNWAVE-TVD 3.6 on the wide NCEI interpolant, First Peak card forcing H=1.8 m T=14 s, analysis window 240-420 s",
+  "note": "Field samples at the nearest 5 m cell. These are not each break card. The Hook, Sharks Cove and Privates lie outside the computational window.",
+  "cases": {
+    "mllw": [
+      {
+        "spot": "Sewer Peak",
+        "x_stage_m": 294.8,
+        "y_stage_m": -62.7,
+        "sample_x_m": 295.0,
+        "sample_y_m": -65.0,
+        "depth_m": 1.611,
+        "H_m": 0.544,
+        "Hs_m": 0.644,
+        "H_over_h": 0.338,
+        "u_rms_north_mps": 0.415,
+        "v_rms_east_mps": 0.137
+      },
+      {
+        "spot": "First Peak",
+        "x_stage_m": 465.8,
+        "y_stage_m": 54.7,
+        "sample_x_m": 465.0,
+        "sample_y_m": 55.0,
+        "depth_m": 1.685,
+        "H_m": 0.668,
+        "Hs_m": 0.737,
+        "H_over_h": 0.396,
+        "u_rms_north_mps": 0.402,
+        "v_rms_east_mps": 0.273
+      },
+      {
+        "spot": "Second Peak",
+        "x_stage_m": 532.9,
+        "y_stage_m": 158.5,
+        "sample_x_m": 535.0,
+        "sample_y_m": 160.0,
+        "depth_m": 1.35,
+        "H_m": 0.485,
+        "Hs_m": 0.606,
+        "H_over_h": 0.359,
+        "u_rms_north_mps": 0.37,
+        "v_rms_east_mps": 0.274
+      },
+      {
+        "spot": "Jack's",
+        "x_stage_m": 750.4,
+        "y_stage_m": 377.9,
+        "sample_x_m": 750.0,
+        "sample_y_m": 380.0,
+        "depth_m": 0.927,
+        "H_m": 0.505,
+        "Hs_m": 0.425,
+        "H_over_h": 0.544,
+        "u_rms_north_mps": 0.391,
+        "v_rms_east_mps": 0.42
+      }
+    ],
+    "msl": [
+      {
+        "spot": "Sewer Peak",
+        "x_stage_m": 294.8,
+        "y_stage_m": -62.7,
+        "sample_x_m": 295.0,
+        "sample_y_m": -65.0,
+        "depth_m": 2.473,
+        "H_m": 0.83,
+        "Hs_m": 0.977,
+        "H_over_h": 0.336,
+        "u_rms_north_mps": 0.538,
+        "v_rms_east_mps": 0.091
+      },
+      {
+        "spot": "First Peak",
+        "x_stage_m": 465.8,
+        "y_stage_m": 54.7,
+        "sample_x_m": 465.0,
+        "sample_y_m": 55.0,
+        "depth_m": 2.547,
+        "H_m": 0.88,
+        "Hs_m": 0.885,
+        "H_over_h": 0.346,
+        "u_rms_north_mps": 0.417,
+        "v_rms_east_mps": 0.377
+      },
+      {
+        "spot": "Second Peak",
+        "x_stage_m": 532.9,
+        "y_stage_m": 158.5,
+        "sample_x_m": 535.0,
+        "sample_y_m": 160.0,
+        "depth_m": 2.212,
+        "H_m": 0.789,
+        "Hs_m": 0.937,
+        "H_over_h": 0.357,
+        "u_rms_north_mps": 0.442,
+        "v_rms_east_mps": 0.324
+      },
+      {
+        "spot": "Jack's",
+        "x_stage_m": 750.4,
+        "y_stage_m": 377.9,
+        "sample_x_m": 750.0,
+        "sample_y_m": 380.0,
+        "depth_m": 1.789,
+        "H_m": 0.45,
+        "Hs_m": 0.412,
+        "H_over_h": 0.252,
+        "u_rms_north_mps": 0.523,
+        "v_rms_east_mps": 0.335
+      }
+    ],
+    "mhhw": [
+      {
+        "spot": "Sewer Peak",
+        "x_stage_m": 294.8,
+        "y_stage_m": -62.7,
+        "sample_x_m": 295.0,
+        "sample_y_m": -65.0,
+        "depth_m": 3.237,
+        "H_m": 1.048,
+        "Hs_m": 1.357,
+        "H_over_h": 0.324,
+        "u_rms_north_mps": 0.639,
+        "v_rms_east_mps": 0.09
+      },
+      {
+        "spot": "First Peak",
+        "x_stage_m": 465.8,
+        "y_stage_m": 54.7,
+        "sample_x_m": 465.0,
+        "sample_y_m": 55.0,
+        "depth_m": 3.311,
+        "H_m": 1.063,
+        "Hs_m": 1.369,
+        "H_over_h": 0.321,
+        "u_rms_north_mps": 0.375,
+        "v_rms_east_mps": 0.295
+      },
+      {
+        "spot": "Second Peak",
+        "x_stage_m": 532.9,
+        "y_stage_m": 158.5,
+        "sample_x_m": 535.0,
+        "sample_y_m": 160.0,
+        "depth_m": 2.976,
+        "H_m": 1.444,
+        "Hs_m": 1.75,
+        "H_over_h": 0.485,
+        "u_rms_north_mps": 0.493,
+        "v_rms_east_mps": 0.175
+      },
+      {
+        "spot": "Jack's",
+        "x_stage_m": 750.4,
+        "y_stage_m": 377.9,
+        "sample_x_m": 750.0,
+        "sample_y_m": 380.0,
+        "depth_m": 2.553,
+        "H_m": 1.125,
+        "Hs_m": 1.439,
+        "H_over_h": 0.441,
+        "u_rms_north_mps": 0.277,
+        "v_rms_east_mps": 0.323
+      }
+    ]
+  }
+}
